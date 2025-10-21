@@ -1,7 +1,7 @@
 package nx.pingwheel.common;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import nx.pingwheel.common.compat.LegacyMigrationHandler;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.core.GameContext;
@@ -70,8 +70,8 @@ public class CommonClient {
 		PingController.pollPingAction(ctx.tickDelta);
 	}
 
-	public void onRenderGUI(PoseStack poseStack, float tickDelta) {
-		OverlayRenderer.draw(poseStack, tickDelta);
+	public void onRenderGUI(GuiGraphics guiGraphics, float tickDelta) {
+		OverlayRenderer.draw(guiGraphics, tickDelta);
 	}
 
 	public void onPingLocationPacket(PingLocationS2CPacket packet) {
