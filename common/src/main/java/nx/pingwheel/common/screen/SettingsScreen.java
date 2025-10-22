@@ -1,13 +1,11 @@
 package nx.pingwheel.common.screen;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.OptionsSubScreen;
+import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -22,32 +20,34 @@ import nx.pingwheel.common.resource.LanguageUtils;
 import static nx.pingwheel.common.CommonClient.Game;
 import static nx.pingwheel.common.config.ClientConfig.*;
 
-public class SettingsScreen extends OptionsSubScreen {
-
-	private static final int WHITE = 0xFFFFFF;
+public class SettingsScreen extends Screen {
 
 	private final ClientConfig config = ClientConfig.HANDLER.getConfig();
+	private final Screen parent;
 
 	private CustomOptionsList list;
-	private EditBox channelTextField;
 
 	public SettingsScreen() {
 		this(null);
 	}
 
 	public SettingsScreen(Screen parent) {
-		super(parent, Minecraft.getInstance().options, LanguageUtils.settings("title").get());
+		super(LanguageUtils.settings("title").get());
+		this.parent = parent;
 	}
 
 	@Override
-	public void tick() {
-		this.channelTextField.tick();
+	public void onClose() {
+		this.minecraft.setScreen(this.parent);
 	}
 
 	@Override
 	protected void init() {
+		final var layout = new HeaderAndFooterLayout(this);
+		layout.addTitleHeader(this.title, this.font);
+
 		final double scroll = this.list == null ? 0 : this.list.getScrollAmount();
-		this.list = this.addRenderableWidget(new CustomOptionsList(this.minecraft, this.width, this.height));
+		this.list = layout.addToContents(new CustomOptionsList(this.minecraft, layout));
 
 		this.list.addHeader(LanguageUtils.settings("section.general").get());
 		this.list.addSmall(getPingVolumeOption(), getPingDurationOption());
@@ -63,29 +63,22 @@ public class SettingsScreen extends OptionsSubScreen {
 
 		final var channel = LanguageUtils.settings("channel");
 		this.list.addHeader(channel.get());
-		this.channelTextField = this.list.addTextField(channel.get());
-		this.channelTextField.setMaxLength(MAX_CHANNEL_LENGTH);
-		this.channelTextField.setValue(config.getChannel());
-		this.channelTextField.setHint(getChannelPlaceholder());
-		this.channelTextField.setTooltip(Tooltip.create(channel.path("tooltip").get()));
-		this.channelTextField.setResponder(config::setChannel);
+		final EditBox channelTextField = this.list.addTextField(channel.get());
+		channelTextField.setMaxLength(MAX_CHANNEL_LENGTH);
+		channelTextField.setValue(config.getChannel());
+		channelTextField.setHint(getChannelPlaceholder());
+		channelTextField.setTooltip(Tooltip.create(channel.path("tooltip").get()));
+		channelTextField.setResponder(config::setChannel);
 		this.list.setScrollAmount(scroll);
 
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, (button) -> onClose())
-			.bounds(this.width / 2 - 100, this.height - 27, 200, 20)
-			.build());
+		layout.addToFooter(Button.builder(CommonComponents.GUI_DONE, (button) -> onClose()).width(200).build());
+		layout.visitWidgets(this::addRenderableWidget);
+		layout.arrangeElements();
 	}
 
 	@Override
 	public void removed() {
 		ClientConfig.HANDLER.save();
-	}
-
-	@Override
-	public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
-		this.renderBackground(ctx);
-		super.render(ctx, mouseX, mouseY, delta);
-		ctx.drawCenteredString(this.font, this.title, this.width / 2, 20, WHITE);
 	}
 
 	private MutableComponent getChannelPlaceholder() {
@@ -214,7 +207,7 @@ public class SettingsScreen extends OptionsSubScreen {
 			(mode) -> {
 				if (mode != PlayerInfoMode.HOLD) return null;
 
-				final var key = this.options.keyPlayerList;
+				final var key = this.minecraft.options.keyPlayerList;
 				return Tooltip.create(LanguageUtils.settings("player_info_mode")
 					.path("hold", "tooltip")
 					.get(Component.translatable(key.getName()), key.getTranslatedKeyMessage()));

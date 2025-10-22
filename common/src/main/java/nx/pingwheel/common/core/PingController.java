@@ -1,7 +1,9 @@
 package nx.pingwheel.common.core;
 
+import dev.ryanhcode.sable.companion.SableCompanion;
 import lombok.Getter;
 import net.minecraft.client.Camera;
+import net.minecraft.core.Position;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -71,6 +73,18 @@ public class PingController {
 			}
 
 			return;
+		}
+
+		if (ModContext.HasSable && hitResult.getType() == HitResult.Type.BLOCK) {
+			var pos = hitResult.getLocation();
+			var subLevelAccess = SableCompanion.INSTANCE.getContainingClient(pos);
+
+			if (subLevelAccess != null) {
+				var realPos = SableCompanion.INSTANCE.projectOutOfSubLevel(Game.level, (Position)pos);
+				sendPing(realPos, null);
+
+				return;
+			}
 		}
 
 		UUID uuid = null;

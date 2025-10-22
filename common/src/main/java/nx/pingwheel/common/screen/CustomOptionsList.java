@@ -4,13 +4,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.*;
+import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
 final class CustomOptionsList extends ContainerObjectSelectionList<CustomOptionsList.Row> {
 
-	private static final int HEADER_FOOTER_HEIGHT = 32;
 	private static final int MIN_SIDE_MARGIN = 12;
 	private static final int SCROLLBAR_GAP = 4;
 
@@ -21,8 +21,8 @@ final class CustomOptionsList extends ContainerObjectSelectionList<CustomOptions
 
 	private static final int TEXT_FIELD_BORDER = 1;
 
-	CustomOptionsList(Minecraft minecraft, int width, int height) {
-		super(minecraft, width, height, HEADER_FOOTER_HEIGHT, height - HEADER_FOOTER_HEIGHT, ROW_HEIGHT);
+	CustomOptionsList(Minecraft minecraft, HeaderAndFooterLayout layout) {
+		super(minecraft, layout.getWidth(), layout.getContentHeight(), layout.getHeaderHeight(), ROW_HEIGHT);
 	}
 
 	@Override

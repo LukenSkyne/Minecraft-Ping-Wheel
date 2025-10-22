@@ -9,7 +9,12 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    mappings loom.officialMojangMappings()
+
+    mappings loom.layered {
+        officialMojangMappings()
+        parchment("org.parchmentmc.data:parchment-${parchment_minecraft}:${parchment_version}@zip")
+    }
+
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
 
@@ -20,6 +25,7 @@ dependencies {
 }
 
 loom {
+    mixin.useLegacyMixinAp = false
     runs.configureEach {
         setConfigName("Fabric ${it.name.capitalize()}")
         appendProjectPathToConfigName = false
@@ -30,4 +36,11 @@ loom {
 
 tasks.named("remapJar") {
     archiveClassifier = "${project.name}-${minecraft_version}"
+
+    // exclude Create from remapping classpath
+    classpath.setFrom(configurations.compileClasspath.incoming.artifactView {
+        componentFilter { id ->
+            !(id instanceof ModuleComponentIdentifier && id.group == "maven.modrinth" && id.module == "create")
+        }
+    }.files)
 }
