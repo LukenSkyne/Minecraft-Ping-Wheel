@@ -4,7 +4,9 @@
 	"package": "nx.pingwheel.common.mixin",
 	"compatibilityLevel": "JAVA_17",
 	"client": [
+		"GuiGraphicsAccessor",
 		"GuiMixin",
+		"GuiRendererMixin",
 		"LevelRendererMixin"
 	],
 	"injectors": {

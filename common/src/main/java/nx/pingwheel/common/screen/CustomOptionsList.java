@@ -36,13 +36,13 @@ final class CustomOptionsList extends ContainerObjectSelectionList<CustomOptions
 	}
 
 	@Override
-	protected int getScrollbarPosition() {
+	protected int scrollBarX() {
 		return getRowRight() + SCROLLBAR_GAP;
 	}
 
 	void addHeader(Component title) {
 		final var font = this.minecraft.font;
-		addEntry(new Row(new StringWidget(getRowLeft(), 0, getRowWidth(), font.lineHeight, title, font).alignLeft()));
+		addEntry(new Row(new StringWidget(getRowLeft(), 0, getRowWidth(), font.lineHeight, title, font)));
 	}
 
 	private int getColumnWidth() {
@@ -88,9 +88,9 @@ final class CustomOptionsList extends ContainerObjectSelectionList<CustomOptions
 		}
 
 		@Override
-		public void render(GuiGraphics ctx, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean hovered, float delta) {
+		public void renderContent(GuiGraphics ctx, int mouseX, int mouseY, boolean hovered, float delta) {
 			for (var widget : this.widgets) {
-				widget.setY(top + Math.max(0, height - widget.getHeight()));
+				widget.setY(getContentY() + Math.max(0, getContentHeight() - widget.getHeight()));
 				widget.render(ctx, mouseX, mouseY, delta);
 			}
 		}

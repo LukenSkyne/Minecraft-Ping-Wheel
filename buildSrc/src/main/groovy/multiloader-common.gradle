@@ -59,17 +59,8 @@ repositories {
         url = "https://api.modrinth.com/maven"
     }
     maven {
-        name = "Create"
-        url = "https://maven.createmod.net"
-        content { includeGroup "net.createmod.ponder" }
-    }
-    maven {
         name = "Simple Voice Chat"
         url = "https://maven.maxhenkel.de/repository/public"
-    }
-    maven {
-        name = "RyanHCode Maven"
-        url = "https://maven.ryanhcode.dev/releases"
     }
 }
 
@@ -91,15 +82,6 @@ dependencies {
     // FTB Teams
     // https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge
     compileOnly "curse.maven:ftbteams-404468:${ftbteams_version}"
-
-    // Create
-    // https://modrinth.com/mod/create
-    compileOnly "maven.modrinth:create:${minecraft_version}-${create_version}"
-    compileOnly("net.createmod.ponder:Ponder-NeoForge-${minecraft_version}:${ponder_version}") { transitive = false }
-
-    // Sable
-    // https://github.com/ryanhcode/sable-companion
-    compileOnly "dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_version}"
 }
 
 // Declare capabilities on the outgoing configurations.
