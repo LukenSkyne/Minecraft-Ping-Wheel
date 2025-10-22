@@ -51,9 +51,9 @@ public class PingController {
 	}
 
 	private static void performPingAction(Camera camera) {
-		var cameraEntity = camera.getEntity();
-		var origin = camera.getPosition();
-		var direction = new Vec3(camera.getLookVector()).normalize();
+		var cameraEntity = camera.entity();
+		var origin = camera.position();
+		var direction = new Vec3(camera.forwardVector()).normalize();
 		var hitResult = Raycast.traceDirectional(
 			cameraEntity, origin, direction,
 			Math.min(CLIENT_CONFIG.getRaycastDistance(), CLIENT_CONFIG.getPingDistance()),
