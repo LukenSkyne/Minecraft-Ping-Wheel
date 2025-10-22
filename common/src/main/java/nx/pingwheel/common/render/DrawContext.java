@@ -6,7 +6,7 @@ import net.minecraft.client.gui.render.state.GuiItemRenderState;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -94,7 +94,7 @@ public class DrawContext {
 		matrices.popMatrix();
 	}
 
-	public void renderTexture(ResourceLocation texture, int size, int color) {
+	public void renderTexture(Identifier texture, int size, int color) {
 		final var offset = size / -2;
 
 		guiGraphics.blit(

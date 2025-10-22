@@ -32,7 +32,7 @@ public class DirectionalSoundInstance extends AbstractTickableSoundInstance {
 			return;
 		}
 
-		var listenerPos = Game.gameRenderer.getMainCamera().getPosition();
+		var listenerPos = Game.gameRenderer.getMainCamera().position();
 		var vecBetween = listenerPos.vectorTo(this.pos);
 		var mappedDistance = Math.min(vecBetween.length(), 64.0) / 64.0 * 14.0;
 		var soundDirection = vecBetween.normalize().scale(mappedDistance);
