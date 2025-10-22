@@ -31,7 +31,7 @@ import static nx.pingwheel.common.resource.ResourceConstants.PING_SOUND_ID;
 @Environment(EnvType.CLIENT)
 public class FabricClient implements ClientModInitializer {
 
-	public static final ResourceLocation RELOAD_LISTENER_ID = new ResourceLocation(MOD_ID, "reload-listener");
+	public static final ResourceLocation RELOAD_LISTENER_ID = ResourceLocation.fromNamespaceAndPath(MOD_ID, "reload-listener");
 
 	@Override
 	public void onInitializeClient() {
@@ -42,9 +42,9 @@ public class FabricClient implements ClientModInitializer {
 
 		// packets
 		ClientPlayNetworking.registerGlobalReceiver(
-			PingLocationS2CPacket.PACKET_ID,
-			(a, b, packet, c)
-				-> CommonClient.INSTANCE.onPingLocationPacket(PingLocationS2CPacket.readSafe(packet))
+			PingLocationS2CPacket.PACKET_TYPE,
+			(packet, context)
+				-> CommonClient.INSTANCE.onPingLocationPacket(packet)
 		);
 
 		// resource reload
