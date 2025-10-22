@@ -7,9 +7,13 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.arguments.coordinates.Coordinates;
+import net.minecraft.commands.arguments.coordinates.LocalCoordinates;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.commands.arguments.coordinates.WorldCoordinates;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.core.PingController;
 import nx.pingwheel.common.core.PingManager;
@@ -36,7 +40,7 @@ public class ClientCommandBuilder {
 				}
 
 				var coordinates = context.getArgument("position", Coordinates.class);
-				PingController.sendPing(coordinates.getPosition(Game.player.createCommandSourceStack()), null);
+				PingController.sendPing(resolvePosition(coordinates, Game.player), null);
 				return 1;
 			}));
 
@@ -84,7 +88,7 @@ public class ClientCommandBuilder {
 
 		var cmdConfig = LiteralArgumentBuilder.<S>literal("config")
 			.executes((context) -> {
-				Game.tell(() -> Game.setScreen(new SettingsScreen()));
+				Game.schedule(() -> Game.setScreen(new SettingsScreen()));
 				return 1;
 			});
 
@@ -115,5 +119,21 @@ public class ClientCommandBuilder {
 			.then(cmdClear)
 			.then(cmdConfig)
 			.then(cmdChannel);
+	}
+
+	private static Vec3 resolvePosition(Coordinates coordinates, Player player) {
+		var origin = player.position();
+
+		if (coordinates instanceof LocalCoordinates local) {
+			var forward = player.getLookAngle();
+			var up = player.getUpVector(1f);
+			var left = up.cross(forward);
+
+			return origin.add(forward.scale(local.forwards())).add(up.scale(local.up())).add(left.scale(local.left()));
+		}
+
+		var world = (WorldCoordinates)coordinates;
+
+		return new Vec3(world.x().get(origin.x), world.y().get(origin.y), world.z().get(origin.z));
 	}
 }

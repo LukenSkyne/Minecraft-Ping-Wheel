@@ -13,6 +13,8 @@ import static nx.pingwheel.common.Global.MOD_ID;
 
 public class PlatformContextServiceImpl implements IPlatformContextService {
 
+	public static FMLJavaModLoadingContext context;
+
 	@Override
 	public String getSelfModVersion() {
 		return ModList.get().getModContainerById(MOD_ID)
@@ -32,10 +34,7 @@ public class PlatformContextServiceImpl implements IPlatformContextService {
 
 	@Override
 	public void registerKeyMapping(KeyMapping keyMapping) {
-		FMLJavaModLoadingContext
-			.get()
-			.getModEventBus()
-			.addListener((RegisterKeyMappingsEvent event) -> event.register(keyMapping));
+		RegisterKeyMappingsEvent.BUS.addListener((RegisterKeyMappingsEvent event) -> event.register(keyMapping));
 	}
 
 	@Override

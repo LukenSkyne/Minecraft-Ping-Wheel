@@ -46,7 +46,7 @@ public class SettingsScreen extends Screen {
 		final var layout = new HeaderAndFooterLayout(this);
 		layout.addTitleHeader(this.title, this.font);
 
-		final double scroll = this.list == null ? 0 : this.list.getScrollAmount();
+		final double scroll = this.list == null ? 0 : this.list.scrollAmount();
 		this.list = layout.addToContents(new CustomOptionsList(this.minecraft, layout));
 
 		this.list.addHeader(LanguageUtils.settings("section.general").get());

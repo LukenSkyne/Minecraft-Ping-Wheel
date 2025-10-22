@@ -30,9 +30,9 @@ public class PingLocationRenderer {
 		final var m = ctx.getMatrices();
 		final var pingScale = ping.getScale();
 
-		m.pushPose();
-		m.translate(screenPos.x, screenPos.y, 0);
-		m.scale(pingScale, pingScale, 1f);
+		m.pushMatrix();
+		m.translate(screenPos.x, screenPos.y);
+		m.scale(pingScale, pingScale);
 
 		final var labelUseTeamColor = CLIENT_CONFIG.getTeamColorMode() == TeamColorMode.FULL || CLIENT_CONFIG.getTeamColorMode() == TeamColorMode.LABELS_ONLY;
 		final var pingUseTeamColor = CLIENT_CONFIG.getTeamColorMode() == TeamColorMode.FULL || CLIENT_CONFIG.getTeamColorMode() == TeamColorMode.PING_ONLY;
@@ -55,12 +55,13 @@ public class PingLocationRenderer {
 		final var showVerbosePlayerInfo = CLIENT_CONFIG.getPlayerInfoMode() == PlayerInfoMode.ALWAYS || isPlayerListHeld;
 
 		if (showVerbosePlayerInfo && author != null) {
-			var displayName = PlayerTeam.formatNameForTeam(author.getTeam(), Component.literal(author.getProfile().getName()));
+			var displayName = PlayerTeam.formatNameForTeam(author.getTeam(), Component.literal(author.getProfile().name()));
+
 			if (!labelUseTeamColor) displayName = displayName.withStyle(ChatFormatting.RESET);
 
 			ctx.renderLabel(ping, displayName, 1.75f, author, WHITE);
 		}
 
-		m.popPose();
+		m.popMatrix();
 	}
 }
