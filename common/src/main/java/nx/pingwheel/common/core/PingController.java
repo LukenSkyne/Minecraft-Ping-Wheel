@@ -36,7 +36,7 @@ public class PingController {
 	}
 
 	public static void pollPingAction(Camera camera) {
-		if (!pingQueued || Game.level == null) {
+		if (!pingQueued || Game.level == null || camera.entity() == null) {
 			return;
 		}
 

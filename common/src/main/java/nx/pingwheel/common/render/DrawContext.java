@@ -1,10 +1,10 @@
 package nx.pingwheel.common.render;
 
 import lombok.Getter;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.render.state.GuiItemRenderState;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.gui.GuiItemRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -13,7 +13,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec2;
 import nx.pingwheel.common.core.PingView;
 import nx.pingwheel.common.math.MathUtils;
-import nx.pingwheel.common.mixin.GuiGraphicsAccessor;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fStack;
 
@@ -26,11 +25,11 @@ public class DrawContext {
 
 	private static final int SHADOW_BLACK = ARGB.color(64, 0, 0, 0);
 
-	private GuiGraphics guiGraphics;
+	private GuiGraphicsExtractor guiGraphics;
 	@Getter
 	private Matrix3x2fStack matrices;
 
-	public DrawContext(GuiGraphics guiGraphics) {
+	public DrawContext(GuiGraphicsExtractor guiGraphics) {
 		this.guiGraphics = guiGraphics;
 		this.matrices = guiGraphics.pose();
 	}
@@ -46,7 +45,7 @@ public class DrawContext {
 		matrices.pushMatrix();
 		matrices.translate(textOffset.x, textOffset.y);
 		guiGraphics.fill(-2, -2, (int)textMetrics.x + 1, (int)textMetrics.y, applyPingOpacity(ping, SHADOW_BLACK));
-		guiGraphics.drawString(Game.font, text, extraWidth, 0, applyPingOpacity(ping, color), false);
+		guiGraphics.text(Game.font, text, extraWidth, 0, applyPingOpacity(ping, color), false);
 
 		if (player != null) {
 			matrices.translate(-0.5f, -0.5f);
@@ -76,14 +75,14 @@ public class DrawContext {
 
 	private void renderGuiItemModel(ItemStack itemStack, int alpha) {
 		if (alpha == 255 || itemStack.isEmpty()) {
-			guiGraphics.renderItem(itemStack, -8, -8);
+			guiGraphics.item(itemStack, -8, -8);
 			return;
 		}
 
 		var model = new PingItemRenderState(alpha);
 		Game.getItemModelResolver().updateForTopItem(model, itemStack, ItemDisplayContext.GUI, Game.level, Game.player, 0);
-		var state = ((GuiGraphicsAccessor)guiGraphics).pingwheel$getGuiRenderState();
-		state.submitItem(new GuiItemRenderState(itemStack.getItem().getName().toString(), new Matrix3x2f(matrices), model, -8, -8, null));
+		var state = Game.gameRenderer.getGameRenderState().guiRenderState;
+		state.addItem(new GuiItemRenderState(new Matrix3x2f(matrices), model, -8, -8, null));
 	}
 
 	public void renderDefaultPingIcon(int color) {

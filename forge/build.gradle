@@ -1,39 +1,23 @@
 plugins {
     id "idea"
     id "multiloader-loader"
-    id "net.minecraftforge.gradle" version "[6.0.46,6.2)"
-    id "org.spongepowered.mixin" version "0.7-SNAPSHOT"
-}
-
-mixin {
-    config("${mod_id}.mixins.json")
+    id "net.minecraftforge.gradle" version "[7.0.11,8.0)"
 }
 
 minecraft {
     mappings channel: "official", version: minecraft_version
 
-    reobf = false
-    copyIdeResources = true
-
     runs {
+        configureEach {
+            args "-mixin.config=${mod_id}.mixins.json"
+        }
+
         client {
-            workingDirectory file("runs/client")
-            ideaModule "${rootProject.name}.${project.name}.main"
-            mods {
-                modClientRun {
-                    source sourceSets.main
-                }
-            }
+            workingDir = file('runs/client')
         }
 
         server {
-            workingDirectory file("runs/server")
-            ideaModule "${rootProject.name}.${project.name}.main"
-            mods {
-                modServerRun {
-                    source sourceSets.main
-                }
-            }
+            workingDir = file('runs/server')
         }
     }
 }
@@ -48,16 +32,20 @@ minecraft.runs.each { run ->
 
 sourceSets.main.resources.srcDir "src/generated/resources"
 
-dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
 }
 
-sourceSets.each {
-    def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
-    it.output.resourcesDir = dir
-    it.java.destinationDirectory = dir
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
 }
 
 jar {
+    manifest {
+        attributes["MixinConfigs"] = "${mod_id}.mixins.json"
+    }
+
     archiveClassifier = "${project.name}-${minecraft_version}"
 }
