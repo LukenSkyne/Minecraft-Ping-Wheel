@@ -81,7 +81,7 @@ public class DrawContext {
 
 		var model = new PingItemRenderState(alpha);
 		Game.getItemModelResolver().updateForTopItem(model, itemStack, ItemDisplayContext.GUI, Game.level, Game.player, 0);
-		var state = Game.gameRenderer.getGameRenderState().guiRenderState;
+		var state = Game.gameRenderer.gameRenderState().guiRenderState;
 		state.addItem(new GuiItemRenderState(new Matrix3x2f(matrices), model, -8, -8, null));
 	}
 

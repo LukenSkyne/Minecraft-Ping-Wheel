@@ -59,13 +59,13 @@ public class CommonClient {
 		}
 
 		if (KEY_BINDING_SETTINGS.consumeClick()) {
-			Game.setScreen(new SettingsScreen());
+			Game.gui.setScreen(new SettingsScreen());
 		}
 	}
 
 	public void onRenderWorld(WorldRenderContext ctx) {
 		PingManager.updatePings(ctx);
-		PingController.pollPingAction(Game.gameRenderer.getMainCamera());
+		PingController.pollPingAction(Game.gameRenderer.mainCamera());
 	}
 
 	public void onRenderGUI(GuiGraphicsExtractor guiGraphics, float tickDelta) {
