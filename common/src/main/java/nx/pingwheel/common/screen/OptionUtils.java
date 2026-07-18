@@ -2,7 +2,7 @@ package nx.pingwheel.common.screen;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.client.OptionInstance;
-import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -15,7 +15,7 @@ public class OptionUtils {
 
 	private static <T> OptionInstance.TooltipSupplier<T> tooltip(String key) {
 		final var tooltipKey = key + ".tooltip";
-		return I18n.exists(tooltipKey)
+		return Language.getInstance().has(tooltipKey)
 			? OptionInstance.cachedConstantTooltip(Component.translatable(tooltipKey))
 			: OptionInstance.noTooltip();
 	}
@@ -29,7 +29,7 @@ public class OptionUtils {
 				.xmap((value) -> value * step, (value) -> value / step, true),
 			Codec.intRange(min, max),
 			getter.get(),
-			setter
+			setter::accept
 		);
 	}
 
@@ -45,12 +45,12 @@ public class OptionUtils {
 				.xmap((value) -> value * step, (value) -> (int) (value / step), true),
 			Codec.floatRange(iMin, iMax),
 			getter.get(),
-			setter
+			setter::accept
 		);
 	}
 
 	public static OptionInstance<Boolean> ofBool(String key, Supplier<Boolean> getter, Consumer<Boolean> setter) {
-		return OptionInstance.createBoolean(key, tooltip(key), getter.get(), setter);
+		return OptionInstance.createBoolean(key, tooltip(key), getter.get(), setter::accept);
 	}
 
 	public static <E extends Enum<E>> OptionInstance<E> ofEnum(String key, Class<E> enumClass, Function<E, Component> formatter, OptionInstance.TooltipSupplier<E> tooltipSupplier, Supplier<E> getter, Consumer<E> setter) {
@@ -63,7 +63,7 @@ public class OptionUtils {
 				Enum::name
 			)),
 			getter.get(),
-			setter
+			setter::accept
 		);
 	}
 }

@@ -22,10 +22,10 @@ dependencies {
 loom {
     mixin.useLegacyMixinAp = false
     runs.configureEach {
-        setConfigName("Fabric ${it.name.capitalize()}")
-        appendProjectPathToConfigName = false
-        ideConfigGenerated(true)
-        runDir("runs/${it.name}")
+        displayName = "Fabric ${it.name.capitalize()}"
+        appendProjectPathToDisplayName = false
+        generateRunConfig = true
+        runDirectory = file("runs/${it.name}")
     }
 }
 
