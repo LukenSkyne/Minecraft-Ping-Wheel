@@ -125,9 +125,7 @@ public class ClientCommandBuilder {
 		var origin = player.position();
 
 		if (coordinates instanceof LocalCoordinates local) {
-			var offset = new Vec3(local.left(), local.up(), local.forwards());
-
-			return origin.add(Vec3.applyLocalCoordinatesToRotation(player.getRotationVector(), offset));
+			return local.apply(origin, player.getRotationVector());
 		}
 
 		var world = (WorldCoordinates)coordinates;
