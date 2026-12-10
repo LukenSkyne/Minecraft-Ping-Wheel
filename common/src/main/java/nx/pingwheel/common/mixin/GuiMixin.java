@@ -22,7 +22,7 @@ public abstract class GuiMixin {
 		method = "extractRenderState",
 		at = @At(
 			value = "INVOKE",
-			target = "Lnet/minecraft/client/gui/Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+			target = "Lnet/minecraft/client/gui/Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
 			shift = At.Shift.AFTER
 		),
 		remap = false
