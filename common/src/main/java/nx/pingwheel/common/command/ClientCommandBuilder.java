@@ -1,11 +1,11 @@
 package nx.pingwheel.common.command;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.coordinates.Coordinates;
 import net.minecraft.commands.arguments.coordinates.LocalCoordinates;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
@@ -64,7 +64,7 @@ public class ClientCommandBuilder {
 
 				return 1;
 			})
-			.then(RequiredArgumentBuilder.<S, String>argument("channel_name", StringArgumentType.string()).executes((context) -> {
+			.then(RequiredArgumentBuilder.<S, String>argument("channel_name", StringArgument.string()).executes((context) -> {
 				var newChannel = context.getArgument("channel_name", String.class);
 
 				if (newChannel.length() > MAX_CHANNEL_LENGTH) {
@@ -124,7 +124,7 @@ public class ClientCommandBuilder {
 	private static Vec3 resolvePosition(Coordinates coordinates, Player player) {
 		var origin = player.position();
 
-		if (coordinates instanceof LocalCoordinates local) {
+		if (coordinates instanceof LocalCoordinates.XYZ local) {
 			return local.apply(origin, player.getRotationVector());
 		}
 

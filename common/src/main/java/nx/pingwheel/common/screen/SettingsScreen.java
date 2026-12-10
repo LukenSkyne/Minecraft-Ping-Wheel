@@ -51,7 +51,12 @@ public class SettingsScreen extends OptionsSubScreen {
 		final var channel = LanguageUtils.settings("channel");
 		final var label = channel.get();
 		this.list.addHeader(label);
-		final var channelTextField = new EditBox(this.font, Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT, label);
+		final var channelTextField = new EditBox(this.font, Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT, label) {
+			@Override
+			public void setX(int x) {
+				super.setX(SettingsScreen.this.width / 2 - this.getWidth() / 2);
+			}
+		};
 		channelTextField.setMaxLength(MAX_CHANNEL_LENGTH);
 		channelTextField.setValue(config.getChannel());
 		channelTextField.setHint(getChannelPlaceholder());

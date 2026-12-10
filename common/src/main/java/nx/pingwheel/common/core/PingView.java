@@ -3,6 +3,7 @@ package nx.pingwheel.common.core;
 import lombok.Getter;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -123,7 +124,7 @@ public class PingView extends PingData {
 		this.locked = true;
 		Game.getSoundManager().play(
 			SimpleSoundInstance.forUI(
-				LOCK_SOUND_EVENT,
+				Holder.direct(LOCK_SOUND_EVENT),
 				1f,
 				0.25f * CLIENT_CONFIG.getPingVolume() / 100f
 			)
