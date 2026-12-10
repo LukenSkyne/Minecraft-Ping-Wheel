@@ -2,8 +2,8 @@ package nx.pingwheel.common.render;
 
 import lombok.Getter;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -53,8 +53,8 @@ public class DrawContext {
 
 	public void renderPlayerHead(PlayerInfo player) {
 		var texture = player.getSkin().body().texturePath();
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 8, 8, 8, 8, 64, 64);
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 40, 8, 8, 8, 64, 64); // Overlay (hat)
+		guiGraphics.blit(GuiPipeline.TEXTURED, texture, 0, 0, 8, 8, 8, 8, 64, 64);
+		guiGraphics.blit(GuiPipeline.TEXTURED, texture, 0, 0, 40, 8, 8, 8, 64, 64); // Overlay (hat)
 	}
 
 	public void renderPing(ItemStack itemStack, boolean drawItemIcon, int color) {
@@ -83,7 +83,7 @@ public class DrawContext {
 		final var offset = size / -2;
 
 		guiGraphics.blit(
-			RenderPipelines.GUI_TEXTURED,
+			GuiPipeline.TEXTURED,
 			texture,
 			offset,
 			offset,

@@ -1,17 +1,19 @@
 package nx.pingwheel.common.command;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.server.permissions.Permissions;
 import nx.pingwheel.common.config.ChannelMode;
 import nx.pingwheel.common.config.ServerConfig;
 import nx.pingwheel.common.resource.LanguageUtils;
@@ -41,13 +43,13 @@ public class ServerCommandBuilder {
 					.get(LanguageUtils.of("value", currentChannelMode.toString()).get().withStyle(ChatFormatting.YELLOW)));
 				return 1;
 			})
-			.then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("mode_name", StringArgumentType.string())
-				.suggests((context, builder) -> CompletableFuture.supplyAsync(() -> {
+			.then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("mode_name", StringArgument.string())
+				.suggests(SuggestionProviders.serverOnly((server, context, builder) -> CompletableFuture.supplyAsync(() -> {
 					for (var mode : validModeNames) {
 						builder.suggest(mode);
 					}
 					return builder.build();
-				}))
+				})))
 				.executes((context) -> {
 					var newModeStr = context.getArgument("mode_name", String.class);
 					var newMode = validModes.stream().filter(e -> e.name().equalsIgnoreCase(newModeStr)).findFirst().orElse(null);
@@ -74,7 +76,7 @@ public class ServerCommandBuilder {
 					.get(LanguageUtils.from(isPlayerTrackingEnabled).withStyle(ChatFormatting.YELLOW)));
 				return 1;
 			})
-			.then(RequiredArgumentBuilder.<CommandSourceStack, Boolean>argument("state", BoolArgumentType.bool())
+			.then(RequiredArgumentBuilder.<CommandSourceStack, Boolean>argument("state", BooleanArgument.bool())
 				.executes((context) -> {
 					var enablePlayerTracking = context.getArgument("state", Boolean.class);
 
@@ -94,7 +96,7 @@ public class ServerCommandBuilder {
 					.get(LanguageUtils.from(regenTime).withStyle(ChatFormatting.YELLOW)));
 				return 1;
 			})
-			.then(RequiredArgumentBuilder.<CommandSourceStack, Integer>argument("time", IntegerArgumentType.integer(0))
+			.then(RequiredArgumentBuilder.<CommandSourceStack, Integer>argument("time", IntegerArgument.integer(0))
 				.executes((context) -> {
 					var regenTime = context.getArgument("time", Integer.class);
 
@@ -114,7 +116,7 @@ public class ServerCommandBuilder {
 					.get(LanguageUtils.from(rateLimit).withStyle(ChatFormatting.YELLOW)));
 				return 1;
 			})
-			.then(RequiredArgumentBuilder.<CommandSourceStack, Integer>argument("limit", IntegerArgumentType.integer(0))
+			.then(RequiredArgumentBuilder.<CommandSourceStack, Integer>argument("limit", IntegerArgument.integer(0))
 				.executes((context) -> {
 					var rateLimit = context.getArgument("limit", Integer.class);
 
@@ -153,7 +155,7 @@ public class ServerCommandBuilder {
 			.executes(helpCallback);
 
 		return LiteralArgumentBuilder.<CommandSourceStack>literal("pingwheel:server")
-			.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+			.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 			.executes(helpCallback)
 			.then(cmdHelp)
 			.then(cmdDefaultChannel)

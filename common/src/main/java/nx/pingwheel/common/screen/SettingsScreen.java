@@ -102,26 +102,26 @@ public class SettingsScreen extends OptionsSubScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-		super.extractRenderState(ctx, mouseX, mouseY, delta);
-		this.list.extractRenderState(ctx, mouseX, mouseY, delta);
+	public void extractRenderState(GuiGraphicsExtractor ctx) {
+		super.extractRenderState(ctx);
+		this.list.extractRenderState(ctx);
 
 		final var yOffset = 50 + 25 * this.list.children().size();
 		this.channelTextField.setPosition(width / 2 - 100, yOffset);
 		ctx.text(this.font, LanguageUtils.settings("channel").get(), this.width / 2 - 100, this.channelTextField.getY() - 12, GRAY);
-		this.channelTextField.extractRenderState(ctx, mouseX, mouseY, delta);
+		this.channelTextField.extractRenderState(ctx);
 
 		if (this.channelTextField.getValue().isEmpty() && !this.channelTextField.isFocused()) {
 			ctx.text(this.font, getChannelPlaceholder(), this.width / 2 - 100 + 4, this.channelTextField.getY() + 6, WHITE);
 		}
 
-		if (this.channelTextField.isHoveredOrFocused() && !this.channelTextField.isFocused()) {
+		if (this.channelTextField.isHovered() && !this.channelTextField.isFocused()) {
 			final var clientTooltipComponentList = Tooltip.create(LanguageUtils.settings("channel.tooltip").get()).toCharSequence(Game)
 				.stream()
 				.map(ClientTooltipComponent::create)
 				.toList();
 
-			ctx.tooltip(this.font, clientTooltipComponentList, mouseX, mouseY, DefaultTooltipPositioner.INSTANCE, null, false);
+			ctx.tooltip(this.font, clientTooltipComponentList, ctx.mouseX(), ctx.mouseY(), DefaultTooltipPositioner.INSTANCE, null, 0);
 		}
 	}
 

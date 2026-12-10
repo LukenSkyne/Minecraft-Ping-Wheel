@@ -1,11 +1,11 @@
 package nx.pingwheel.common.command;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import nx.pingwheel.common.config.ClientConfig;
@@ -37,7 +37,7 @@ public class ClientCommandBuilder {
 
 				return 1;
 			})
-			.then(RequiredArgumentBuilder.<S, String>argument("channel_name", StringArgumentType.string()).executes((context) -> {
+			.then(RequiredArgumentBuilder.<S, String>argument("channel_name", StringArgument.string()).executes((context) -> {
 				var newChannel = context.getArgument("channel_name", String.class);
 
 				if (newChannel.length() > MAX_CHANNEL_LENGTH) {
