@@ -16,23 +16,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-import static nx.pingwheel.common.CommonClient.Game;
-
 public class Raycast {
 	private Raycast() {}
 
 	private static IDhApiTerrainDataCache terrainCache = null;
 	private static Instant lastCacheLoad = Instant.EPOCH;
 
-	public static void traceDistantAsync(Vec3 direction, float tickDelta, Consumer<BlockHitResult> callback) {
-		final var cameraEntity = Game.cameraEntity;
-
-		if (cameraEntity == null || cameraEntity.level() == null) {
-			return;
-		}
-
-		final var rayStartVec = cameraEntity.getEyePosition(tickDelta);
-
+	public static void traceDistantAsync(Vec3 rayStartVec, Vec3 direction, Consumer<BlockHitResult> callback) {
 		final var ft = CompletableFuture.supplyAsync(() -> {
 			if (DhApi.Delayed.worldProxy == null) {
 				return null;
@@ -69,22 +59,11 @@ public class Raycast {
 		ft.thenAccept(result -> Optional.ofNullable(result).ifPresent(callback));
 	}
 
-	public static HitResult traceDirectional(Vec3 direction,
-											 float tickDelta,
+	public static HitResult traceDirectional(Entity cameraEntity, Vec3 rayStartVec, Vec3 direction,
 											 double maxDistance,
 											 boolean hitTranslucent) {
-		var cameraEntity = Game.cameraEntity;
-
-		if (cameraEntity == null || cameraEntity.level() == null) {
-			return null;
-		}
-
-		var rayStartVec = cameraEntity.getEyePosition(tickDelta);
 		var rayEndVec = rayStartVec.add(direction.scale(maxDistance));
-		var boundingBox = cameraEntity
-			.getBoundingBox()
-			.expandTowards(cameraEntity.getViewVector(1.f).scale(maxDistance))
-			.inflate(1.0, 1.0, 1.0);
+		var boundingBox = new AABB(rayStartVec, rayEndVec).inflate(1.0);
 
 		var blockHitResult = cameraEntity.level().clip(
 			new ClipContext(

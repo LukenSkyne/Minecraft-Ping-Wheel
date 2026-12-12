@@ -67,7 +67,7 @@ public class CommonClient {
 
 	public void onRenderWorld(WorldRenderContext ctx) {
 		PingManager.updatePings(ctx);
-		PingController.pollPingAction(ctx.tickDelta);
+		PingController.pollPingAction(ctx.camera);
 	}
 
 	public void onRenderGUI(GuiGraphics guiGraphics, float tickDelta) {

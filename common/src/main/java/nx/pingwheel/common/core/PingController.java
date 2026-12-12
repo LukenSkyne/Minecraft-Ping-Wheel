@@ -1,8 +1,10 @@
 package nx.pingwheel.common.core;
 
 import lombok.Getter;
+import net.minecraft.client.Camera;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.integration.ModContext;
 import nx.pingwheel.common.math.Raycast;
@@ -33,7 +35,7 @@ public class PingController {
 		pingQueued = true;
 	}
 
-	public static void pollPingAction(float tickDelta) {
+	public static void pollPingAction(Camera camera) {
 		if (!pingQueued || Game.level == null) {
 			return;
 		}
@@ -46,26 +48,21 @@ public class PingController {
 
 		lastPing = time;
 		pingQueued = false;
-		performPingAction(tickDelta);
+		performPingAction(camera);
 	}
 
-	private static void performPingAction(float tickDelta) {
-		var cameraEntity = Game.cameraEntity;
-
-		if (cameraEntity == null || Game.level == null) {
-			return;
-		}
-
-		var cameraDirection = cameraEntity.getViewVector(tickDelta);
+	private static void performPingAction(Camera camera) {
+		var cameraEntity = camera.getEntity();
+		var origin = camera.getPosition();
+		var direction = new Vec3(camera.getLookVector()).normalize();
 		var hitResult = Raycast.traceDirectional(
-			cameraDirection,
-			tickDelta,
+			cameraEntity, origin, direction,
 			Math.min(CLIENT_CONFIG.getRaycastDistance(), CLIENT_CONFIG.getPingDistance()),
 			cameraEntity.isCrouching());
 
 		if (hitResult == null || hitResult.getType() == HitResult.Type.MISS) {
 			if (ModContext.HasDistantHorizons) {
-				Raycast.traceDistantAsync(cameraDirection, tickDelta, (distantHitResult) -> {
+				Raycast.traceDistantAsync(origin, direction, (distantHitResult) -> {
 					IPlatformNetworkService.INSTANCE.sendToServer(new PingLocationC2SPacket(CLIENT_CONFIG.getChannel(), distantHitResult.getLocation(), null, pingSequence, GameContext.getDimension()));
 				});
 			}
