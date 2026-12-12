@@ -14,6 +14,7 @@ public class ServerConfig implements IConfig {
 	ChannelMode defaultChannelMode = ChannelMode.AUTO;
 	boolean playerTrackingEnabled = true;
 	boolean otherEntityTrackingEnabled = true;
+	boolean allowSpectatorPing = false;
 	int msToRegenerate = 1000;
 	int rateLimit = 5;
 

@@ -52,6 +52,10 @@ public class ServerCore {
 			return;
 		}
 
+		if (player.isSpectator() && !SERVER_CONFIG.isAllowSpectatorPing()) {
+			return;
+		}
+
 		PLAYER_RATES.putIfAbsent(player.getUUID(), new RateLimiter());
 		final var rateLimiter = PLAYER_RATES.get(player.getUUID());
 
