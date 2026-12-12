@@ -38,6 +38,7 @@
 	"unit.pingwheel.meters": "%sm",
 	"unit.pingwheel.percent": "%s%%",
 
+	"command.pingwheel.ping.description": "ping a location at the given coordinates",
 	"command.pingwheel.config.description": "open configuration interface",
 	"command.pingwheel.channel.get.description": "get your current channel",
 	"command.pingwheel.channel.set.description": "set your channel, use \"\" for default channel",

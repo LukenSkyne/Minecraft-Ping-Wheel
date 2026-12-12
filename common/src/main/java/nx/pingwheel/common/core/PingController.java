@@ -40,6 +40,17 @@ public class PingController {
 			return;
 		}
 
+		pingQueued = false;
+		updatePingSequence();
+		performPingAction(camera);
+	}
+
+	public static void sendSequentialPing(Vec3 position) {
+		updatePingSequence();
+		sendPing(position, null);
+	}
+
+	private static void updatePingSequence() {
 		var time = (int)Game.level.getGameTime();
 
 		if (CLIENT_CONFIG.getCorrectionPeriod() < MAX_CORRECTION_PERIOD && time - lastPing > CLIENT_CONFIG.getCorrectionPeriod() * TPS) {
@@ -47,8 +58,6 @@ public class PingController {
 		}
 
 		lastPing = time;
-		pingQueued = false;
-		performPingAction(camera);
 	}
 
 	private static void performPingAction(Camera camera) {
@@ -62,9 +71,7 @@ public class PingController {
 
 		if (hitResult == null || hitResult.getType() == HitResult.Type.MISS) {
 			if (ModContext.HasDistantHorizons) {
-				Raycast.traceDistantAsync(origin, direction, (distantHitResult) -> {
-					IPlatformNetworkService.INSTANCE.sendToServer(new PingLocationC2SPacket(CLIENT_CONFIG.getChannel(), distantHitResult.getLocation(), null, pingSequence, GameContext.getDimension()));
-				});
+				Raycast.traceDistantAsync(origin, direction, (distantHitResult) -> sendPing(distantHitResult.getLocation(), null));
 			}
 
 			return;
@@ -76,6 +83,10 @@ public class PingController {
 			uuid = ((EntityHitResult)hitResult).getEntity().getUUID();
 		}
 
-		IPlatformNetworkService.INSTANCE.sendToServer(new PingLocationC2SPacket(CLIENT_CONFIG.getChannel(), hitResult.getLocation(), uuid, pingSequence, GameContext.getDimension()));
+		sendPing(hitResult.getLocation(), uuid);
+	}
+
+	private static void sendPing(Vec3 position, UUID uuid) {
+		IPlatformNetworkService.INSTANCE.sendToServer(new PingLocationC2SPacket(CLIENT_CONFIG.getChannel(), position, uuid, pingSequence, GameContext.getDimension()));
 	}
 }
