@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.core.PingController;
+import nx.pingwheel.common.core.PingManager;
 import nx.pingwheel.common.resource.LanguageUtils;
 import nx.pingwheel.common.screen.SettingsScreen;
 import org.apache.logging.log4j.util.TriConsumer;
@@ -25,6 +26,7 @@ public class ClientCommandBuilder {
 	public static <S> LiteralArgumentBuilder<S> build(TriConsumer<CommandContext<S>, Boolean, MutableComponent> responseHandler) {
 		var langConfig = LanguageUtils.command("config");
 		var langChannel = LanguageUtils.command("channel");
+		var langClear = LanguageUtils.command("clear");
 		var langPing = LanguageUtils.command("ping");
 
 		var cmdPing = LiteralArgumentBuilder.<S>literal("ping")
@@ -37,6 +39,12 @@ public class ClientCommandBuilder {
 				PingController.sendSequentialPing(coordinates.getPosition(Game.player.createCommandSourceStack()));
 				return 1;
 			}));
+
+		var cmdClear = LiteralArgumentBuilder.<S>literal("clear")
+			.executes((context) -> {
+				PingManager.clearPings();
+				return 1;
+			});
 
 		var cmdChannel = LiteralArgumentBuilder.<S>literal("channel")
 			.executes((context) -> {
@@ -85,6 +93,8 @@ public class ClientCommandBuilder {
 				Component.empty(),
 				Component.literal("/pingwheel ping <x> <y> <z>"),
 				langPing.path("description").wrapped().withStyle(ChatFormatting.GRAY),
+				Component.literal("/pingwheel clear"),
+				langClear.path("description").wrapped().withStyle(ChatFormatting.GRAY),
 				Component.literal("/pingwheel config"),
 				langConfig.path("description").wrapped().withStyle(ChatFormatting.GRAY),
 				Component.literal("/pingwheel channel"),
@@ -102,6 +112,7 @@ public class ClientCommandBuilder {
 			.executes(helpCallback)
 			.then(cmdHelp)
 			.then(cmdPing)
+			.then(cmdClear)
 			.then(cmdConfig)
 			.then(cmdChannel);
 	}
