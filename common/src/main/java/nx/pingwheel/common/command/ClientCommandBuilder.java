@@ -24,8 +24,8 @@ public class ClientCommandBuilder {
 	private ClientCommandBuilder() {}
 
 	public static <S> LiteralArgumentBuilder<S> build(TriConsumer<CommandContext<S>, Boolean, MutableComponent> responseHandler) {
-		var langConfig = LanguageUtils.command("config");
 		var langChannel = LanguageUtils.command("channel");
+		var langConfig = LanguageUtils.command("config");
 		var langClear = LanguageUtils.command("clear");
 		var langPing = LanguageUtils.command("ping");
 
