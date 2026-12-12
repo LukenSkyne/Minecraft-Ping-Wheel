@@ -11,7 +11,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import nx.pingwheel.common.config.ServerConfig;
 import nx.pingwheel.common.config.ChannelMode;
 import nx.pingwheel.common.config.ServerConfig;
 import nx.pingwheel.common.resource.LanguageUtils;
@@ -19,6 +18,8 @@ import org.apache.logging.log4j.util.TriConsumer;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 public class ServerCommandBuilder {
 	private ServerCommandBuilder() {}
@@ -28,6 +29,7 @@ public class ServerCommandBuilder {
 	public static LiteralArgumentBuilder<CommandSourceStack> build(TriConsumer<CommandContext<CommandSourceStack>, Boolean, MutableComponent> responseHandler) {
 		var langDefaultChannel = LanguageUtils.command("default_channel");
 		var langPlayerTracking = LanguageUtils.command("player_tracking");
+		var langOtherEntityTracking = LanguageUtils.command("other_entity_tracking");
 		var langRegenTime = LanguageUtils.command("regen_time");
 		var langRateLimit = LanguageUtils.command("rate_limit");
 		var validModes = List.of(ChannelMode.values());
@@ -63,26 +65,6 @@ public class ServerCommandBuilder {
 
 					responseHandler.accept(context, true, langDefaultChannel.path("set", "response")
 						.get(LanguageUtils.of("value", newMode.toString()).get().withStyle(ChatFormatting.YELLOW)));
-					return 1;
-				}));
-
-		var cmdPlayerTracking = LiteralArgumentBuilder.<CommandSourceStack>literal("player_tracking")
-			.executes((context) -> {
-				var isPlayerTrackingEnabled = Config.isPlayerTrackingEnabled();
-
-				responseHandler.accept(context, true, langPlayerTracking.path("get", "response")
-					.get(LanguageUtils.from(isPlayerTrackingEnabled).withStyle(ChatFormatting.YELLOW)));
-				return 1;
-			})
-			.then(RequiredArgumentBuilder.<CommandSourceStack, Boolean>argument("state", BoolArgumentType.bool())
-				.executes((context) -> {
-					var enablePlayerTracking = context.getArgument("state", Boolean.class);
-
-					Config.setPlayerTrackingEnabled(enablePlayerTracking);
-					ServerConfig.HANDLER.save();
-
-					responseHandler.accept(context, true, langPlayerTracking.path("set", "response")
-						.get(LanguageUtils.from(enablePlayerTracking).withStyle(ChatFormatting.YELLOW)));
 					return 1;
 				}));
 
@@ -137,6 +119,10 @@ public class ServerCommandBuilder {
 				langPlayerTracking.path("get", "description").wrapped().withStyle(ChatFormatting.GRAY),
 				Component.literal("/pingwheel:server player_tracking true|false"),
 				langPlayerTracking.path("set", "description").wrapped().withStyle(ChatFormatting.GRAY),
+				Component.literal("/pingwheel:server other_entity_tracking"),
+				langOtherEntityTracking.path("get", "description").wrapped().withStyle(ChatFormatting.GRAY),
+				Component.literal("/pingwheel:server other_entity_tracking true|false"),
+				langOtherEntityTracking.path("set", "description").wrapped().withStyle(ChatFormatting.GRAY),
 				Component.literal("/pingwheel:server regen_time"),
 				langRegenTime.path("get", "description").wrapped().withStyle(ChatFormatting.GRAY),
 				Component.literal("/pingwheel:server regen_time <milliseconds>"),
@@ -157,8 +143,35 @@ public class ServerCommandBuilder {
 			.executes(helpCallback)
 			.then(cmdHelp)
 			.then(cmdDefaultChannel)
-			.then(cmdPlayerTracking)
+			.then(trackingCommand("player_tracking", Config::isPlayerTrackingEnabled, Config::setPlayerTrackingEnabled, responseHandler))
+			.then(trackingCommand("other_entity_tracking", Config::isOtherEntityTrackingEnabled, Config::setOtherEntityTrackingEnabled, responseHandler))
 			.then(cmdRegenTime)
 			.then(cmdRateLimit);
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> trackingCommand(
+		String name, BooleanSupplier getter, Consumer<Boolean> setter,
+		TriConsumer<CommandContext<CommandSourceStack>, Boolean, MutableComponent> responseHandler
+	) {
+		var lang = LanguageUtils.command(name);
+		return LiteralArgumentBuilder.<CommandSourceStack>literal(name)
+			.executes((context) -> {
+				var enabled = getter.getAsBoolean();
+
+				responseHandler.accept(context, true, lang.path("get", "response")
+					.get(LanguageUtils.from(enabled).withStyle(ChatFormatting.YELLOW)));
+				return 1;
+			})
+			.then(RequiredArgumentBuilder.<CommandSourceStack, Boolean>argument("state", BoolArgumentType.bool())
+				.executes((context) -> {
+					var enabled = context.getArgument("state", Boolean.class);
+
+					setter.accept(enabled);
+					ServerConfig.HANDLER.save();
+
+					responseHandler.accept(context, true, lang.path("set", "response")
+						.get(LanguageUtils.from(enabled).withStyle(ChatFormatting.YELLOW)));
+					return 1;
+				}));
 	}
 }

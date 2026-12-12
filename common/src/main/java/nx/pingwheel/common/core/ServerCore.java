@@ -79,10 +79,10 @@ public class ServerCore {
 		PingLocationS2CPacket packetOut;
 		final var playerList = server.getPlayerList();
 
-		if (!SERVER_CONFIG.isPlayerTrackingEnabled() && targetEntityIsPlayer(packet, playerList)) {
-			packetOut = new PingLocationS2CPacket(packet.channel(), packet.pos(), null, packet.sequence(), packet.dimension(), player.getUUID());
-		} else {
+		if (isTrackingEnabled(packet.entity(), playerList)) {
 			packetOut = PingLocationS2CPacket.fromClientPacket(packet, player.getUUID());
+		} else {
+			packetOut = new PingLocationS2CPacket(packet.channel(), packet.pos(), null, packet.sequence(), packet.dimension(), player.getUUID());
 		}
 
 		for (ServerPlayer p : playerList.getPlayers()) {
@@ -98,14 +98,14 @@ public class ServerCore {
 		}
 	}
 
-	private static boolean targetEntityIsPlayer(PingLocationC2SPacket packet, PlayerList playerList) {
-		final var playerUUID = packet.entity();
-
-		if (playerUUID == null) {
-			return false;
+	private static boolean isTrackingEnabled(UUID targetId, PlayerList playerList) {
+		if (targetId == null) {
+			return true;
 		}
 
-		return playerList.getPlayer(playerUUID) != null;
+		return playerList.getPlayer(targetId) != null
+			? SERVER_CONFIG.isPlayerTrackingEnabled()
+			: SERVER_CONFIG.isOtherEntityTrackingEnabled();
 	}
 
 	private static void updatePlayerChannel(ServerPlayer player, String channel) {
