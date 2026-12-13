@@ -73,6 +73,10 @@ public class PingView extends PingData {
 			this.spawnTime = gameTime;
 		}
 
+		if (CLIENT_CONFIG.getPingDuration() >= MAX_PING_DURATION) {
+			this.locked = true;
+		}
+
 		this.age = gameTime - spawnTime;
 
 		final var connection = Game.getConnection();
@@ -122,7 +126,7 @@ public class PingView extends PingData {
 	}
 
 	public boolean isExpired() {
-		return !this.locked && this.age > CLIENT_CONFIG.getPingDuration() * TPS && CLIENT_CONFIG.getPingDuration() < MAX_PING_DURATION;
+		return !this.locked && this.age > CLIENT_CONFIG.getPingDuration() * TPS;
 	}
 
 	public boolean isTargeted() {
@@ -134,7 +138,7 @@ public class PingView extends PingData {
 	}
 
 	public boolean isCorrectable() {
-		return !this.locked && (CLIENT_CONFIG.getCorrectionPeriod() >= MAX_CORRECTION_PERIOD || this.age <= CLIENT_CONFIG.getCorrectionPeriod() * TPS);
+		return CLIENT_CONFIG.getCorrectionPeriod() >= MAX_CORRECTION_PERIOD || this.age <= CLIENT_CONFIG.getCorrectionPeriod() * TPS;
 	}
 
 	public float distanceToCenter() {

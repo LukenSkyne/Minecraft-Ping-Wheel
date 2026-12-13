@@ -32,9 +32,12 @@ public class PingManager {
 		int index = -1;
 
 		for (int i = 0; i < PING_REPO.size(); i++) {
-			var entry = PING_REPO.get(i);
+			final var entry = PING_REPO.get(i);
 
-			if (!entry.isLocked() && Objects.equals(entry.authorId, newPing.authorId) && entry.sequence == newPing.sequence) {
+			final var sameAuthorAndSequence = Objects.equals(entry.authorId, newPing.authorId) && entry.sequence == newPing.sequence;
+			final var unlockedOrCorrectable = !entry.isLocked() || entry.isCorrectable();
+
+			if (sameAuthorAndSequence && unlockedOrCorrectable) {
 				index = i;
 				break;
 			}
