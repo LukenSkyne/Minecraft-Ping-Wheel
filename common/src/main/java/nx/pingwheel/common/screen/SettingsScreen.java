@@ -57,13 +57,13 @@ public class SettingsScreen extends Screen {
 
 		this.list.addSmall(getPingVolumeOption(), getPingDurationOption());
 
-		this.list.addSmall(getPingDistanceOption(), getCorrectionPeriodOption());
+		this.list.addSmall(getPingDistanceOption(), getPingSizeOption());
+
+		this.list.addSmall(getCorrectionPeriodOption(), getCorrectionPeriodVisibleOption());
 
 		this.list.addSmall(getItemIconsVisibleOption(), getDirectionIndicatorVisibleOption());
 
 		this.list.addSmall(getPlayerInfoModeOption(), getTeamColorModeOption());
-
-		this.list.addSmall(getPingSizeOption(), null);
 
 		final var yOffset = 50 + 25 * this.list.children().size();
 		this.channelTextField = new EditBox(this.font, this.width / 2 - 100, yOffset, 200, 20, Component.empty());
@@ -202,6 +202,14 @@ public class SettingsScreen extends Screen {
 			},
 			config::getCorrectionPeriod,
 			config::setCorrectionPeriod
+		);
+	}
+
+	private OptionInstance<Boolean> getCorrectionPeriodVisibleOption() {
+		return OptionUtils.ofBool(
+			LanguageUtils.settings("correction_period_visible").getKey(),
+			config::isCorrectionPeriodVisible,
+			config::setCorrectionPeriodVisible
 		);
 	}
 

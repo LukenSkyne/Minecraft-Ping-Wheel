@@ -1,5 +1,6 @@
 package nx.pingwheel.common.core;
 
+import lombok.Getter;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.network.PingLocationS2CPacket;
 import nx.pingwheel.common.render.WorldRenderContext;
@@ -18,7 +19,12 @@ public class PingManager {
 
 	public static final ArrayList<PingView> PING_REPO = new ArrayList<>();
 
+	@Getter
+	private static PingView target;
+
 	public static void clearPings() {
+		target = null;
+		PingController.revokePingAction();
 		PING_REPO.clear();
 	}
 
@@ -28,7 +34,7 @@ public class PingManager {
 		for (int i = 0; i < PING_REPO.size(); i++) {
 			var entry = PING_REPO.get(i);
 
-			if (Objects.equals(entry.authorId, newPing.authorId) && entry.sequence == newPing.sequence) {
+			if (!entry.isLocked() && Objects.equals(entry.authorId, newPing.authorId) && entry.sequence == newPing.sequence) {
 				index = i;
 				break;
 			}
@@ -47,7 +53,7 @@ public class PingManager {
 		}
 
 		final var time = (int)Game.level.getGameTime();
-		PingView target = null;
+		target = null;
 
 		for (var iter = PING_REPO.iterator(); iter.hasNext(); ) {
 			final var ping = iter.next();
@@ -56,13 +62,19 @@ public class PingManager {
 
 			if (ping.isExpired()) {
 				iter.remove();
-			} else if (PingController.isPingQueued() && ping.isRemovable() && ping.isCloserToCenter(target)) {
+			} else if (!ping.isCorrectable() && ping.isTargeted() && ping.isCloserToCenter(target)) {
 				target = ping;
 			}
 		}
 
-		if (target != null && PING_REPO.remove(target)) {
+		if (PingController.isPingQueued() && target != null) {
 			PingController.revokePingAction();
+			if (target.isLocked()) {
+				PING_REPO.remove(target);
+				target = null;
+			} else {
+				target.lock();
+			}
 		}
 
 		PING_REPO.sort((a, b) -> Double.compare(b.getDistance(), a.getDistance()));

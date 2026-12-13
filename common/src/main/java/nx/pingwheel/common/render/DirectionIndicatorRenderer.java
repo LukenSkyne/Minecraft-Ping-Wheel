@@ -67,7 +67,7 @@ public class DirectionIndicatorRenderer {
 			{
 				m.scale(pingScale, pingScale, 1f);
 				m.translate(indicatorOffsetX, indicatorOffsetY, 0);
-				ctx.renderPing(ping.getItemStack(), CLIENT_CONFIG.isItemIconVisible(), pingColor);
+				ctx.renderPing(ping, CLIENT_CONFIG.isItemIconVisible(), pingColor);
 			}
 			m.popPose();
 
@@ -78,7 +78,7 @@ public class DirectionIndicatorRenderer {
 
 				m.scale(0.25f, 0.25f, 1f);
 				m.translate(-5f, 0f, 0f);
-				ctx.renderArrowIcon(pingColor);
+				ctx.renderArrowIcon(ping, pingColor);
 			}
 			m.popPose();
 		}

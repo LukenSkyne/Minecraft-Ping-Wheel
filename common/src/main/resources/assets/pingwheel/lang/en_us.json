@@ -9,6 +9,7 @@
 	"settings.pingwheel.ping_duration": "Ping Duration: %s",
 	"settings.pingwheel.ping_distance": "Ping Distance: %s",
 	"settings.pingwheel.correction_period": "Correction Period: %s",
+	"settings.pingwheel.correction_period_visible": "Visualize Correction Period",
 	"settings.pingwheel.item_icon_visible": "Item Icons",
 	"settings.pingwheel.direction_indicator_visible": "Direction Indicator",
 	"settings.pingwheel.player_info_mode": "Player Info",

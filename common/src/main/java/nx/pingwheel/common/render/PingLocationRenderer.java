@@ -6,10 +6,13 @@ import net.minecraft.world.scores.PlayerTeam;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.config.PlayerInfoMode;
 import nx.pingwheel.common.config.TeamColorMode;
+import nx.pingwheel.common.core.PingManager;
 import nx.pingwheel.common.core.PingView;
 import nx.pingwheel.common.resource.LanguageUtils;
 
 import static nx.pingwheel.common.CommonClient.Game;
+import static nx.pingwheel.common.resource.ResourceConstants.CROSS_TEXTURE_ID;
+import static nx.pingwheel.common.resource.ResourceConstants.LOCK_TEXTURE_ID;
 
 public class PingLocationRenderer {
 	private PingLocationRenderer() {}
@@ -40,8 +43,13 @@ public class PingLocationRenderer {
 		final var compactPlayerInfo = CLIENT_CONFIG.getPlayerInfoMode() == PlayerInfoMode.COMPACT ? author : null;
 
 		final var distanceText = LanguageUtils.UNIT_METERS.get("%,.1f".formatted(ping.getDistance()));
-		ctx.renderLabel(distanceText, -1.5f, compactPlayerInfo, distanceColor);
-		ctx.renderPing(ping.getItemStack(), CLIENT_CONFIG.isItemIconVisible(), pingColor);
+		ctx.renderLabel(ping, distanceText, -1.5f, compactPlayerInfo, distanceColor);
+
+		if (ping == PingManager.getTarget()) {
+			ctx.renderTexture(ping.isLocked() ? CROSS_TEXTURE_ID : LOCK_TEXTURE_ID, 12, pingColor);
+		} else {
+			ctx.renderPing(ping, CLIENT_CONFIG.isItemIconVisible(), pingColor);
+		}
 
 		final var isPlayerListHeld = CLIENT_CONFIG.getPlayerInfoMode() == PlayerInfoMode.HOLD && Game.options.keyPlayerList.isDown();
 		final var showVerbosePlayerInfo = CLIENT_CONFIG.getPlayerInfoMode() == PlayerInfoMode.ALWAYS || isPlayerListHeld;
@@ -50,7 +58,7 @@ public class PingLocationRenderer {
 			var displayName = PlayerTeam.formatNameForTeam(author.getTeam(), Component.literal(author.getProfile().getName()));
 			if (!labelUseTeamColor) displayName = displayName.withStyle(ChatFormatting.RESET);
 
-			ctx.renderLabel(displayName, 1.75f, author, WHITE);
+			ctx.renderLabel(ping, displayName, 1.75f, author, WHITE);
 		}
 
 		m.popPose();

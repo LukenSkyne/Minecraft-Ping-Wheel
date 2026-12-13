@@ -1,5 +1,6 @@
 package nx.pingwheel.common.config;
 
+import com.google.gson.annotations.SerializedName;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -22,6 +23,7 @@ public class ClientConfig implements IConfig {
 	int pingDuration = 7;
 	int pingDistance = 2048;
 	float correctionPeriod = 1f;
+	boolean correctionPeriodVisible = false;
 	boolean itemIconVisible = true;
 	boolean directionIndicatorVisible = true;
 	PlayerInfoMode playerInfoMode = PlayerInfoMode.HOLD;
@@ -31,7 +33,8 @@ public class ClientConfig implements IConfig {
 	Map<String, String> serverChannels = new HashMap<>();
 
 	// hidden from the settings screen
-	int removeRadius = 10;
+	@SerializedName(value = "interactionRadius", alternate = "removeRadius")
+	int interactionRadius = 10;
 	int raycastDistance = 1024;
 	int safeZoneLeft = 5;
 	int safeZoneRight = 5;

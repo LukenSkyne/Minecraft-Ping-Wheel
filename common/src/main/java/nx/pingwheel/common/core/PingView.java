@@ -2,6 +2,8 @@ package nx.pingwheel.common.core;
 
 import lombok.Getter;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -29,6 +31,8 @@ public class PingView extends PingData {
 
 	private int spawnTime;
 	private int age;
+	@Getter
+	private boolean locked;
 	@Getter
 	private @Nullable PlayerInfo playerInfo;
 	@Getter
@@ -110,12 +114,27 @@ public class PingView extends PingData {
 		);
 	}
 
-	public boolean isExpired() {
-		return this.age > CLIENT_CONFIG.getPingDuration() * TPS && CLIENT_CONFIG.getPingDuration() < MAX_PING_DURATION;
+	public void lock() {
+		if (this.locked) return;
+
+		this.locked = true;
+		Game.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.3f, 0.25f * CLIENT_CONFIG.getPingVolume() / 100f));
 	}
 
-	public boolean isRemovable() {
-		return (CLIENT_CONFIG.getCorrectionPeriod() >= MAX_CORRECTION_PERIOD || this.age > CLIENT_CONFIG.getCorrectionPeriod() * TPS) && this.distanceToCenter() < CLIENT_CONFIG.getRemoveRadius();
+	public boolean isExpired() {
+		return !this.locked && this.age > CLIENT_CONFIG.getPingDuration() * TPS && CLIENT_CONFIG.getPingDuration() < MAX_PING_DURATION;
+	}
+
+	public boolean isTargeted() {
+		return this.dimension == GameContext.getDimension() && this.screenPos != null && this.distanceToCenter() < CLIENT_CONFIG.getInteractionRadius();
+	}
+
+	public float getOpacity() {
+		return CLIENT_CONFIG.isCorrectionPeriodVisible() && isCorrectable() ? 0.5f : 1f;
+	}
+
+	public boolean isCorrectable() {
+		return !this.locked && (CLIENT_CONFIG.getCorrectionPeriod() >= MAX_CORRECTION_PERIOD || this.age <= CLIENT_CONFIG.getCorrectionPeriod() * TPS);
 	}
 
 	public float distanceToCenter() {
