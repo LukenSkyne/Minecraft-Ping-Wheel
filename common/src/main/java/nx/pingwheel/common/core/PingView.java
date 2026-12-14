@@ -3,7 +3,6 @@ package nx.pingwheel.common.core;
 import lombok.Getter;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -22,6 +21,7 @@ import java.util.UUID;
 
 import static nx.pingwheel.common.CommonClient.Game;
 import static nx.pingwheel.common.config.ClientConfig.*;
+import static nx.pingwheel.common.resource.ResourceConstants.LOCK_SOUND_EVENT;
 import static nx.pingwheel.common.resource.ResourceConstants.PING_SOUND_EVENT;
 
 public class PingView extends PingData {
@@ -122,7 +122,13 @@ public class PingView extends PingData {
 		if (this.locked) return;
 
 		this.locked = true;
-		Game.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.3f, 0.25f * CLIENT_CONFIG.getPingVolume() / 100f));
+		Game.getSoundManager().play(
+			SimpleSoundInstance.forUI(
+				LOCK_SOUND_EVENT,
+				1f,
+				0.25f * CLIENT_CONFIG.getPingVolume() / 100f
+			)
+		);
 	}
 
 	public boolean isExpired() {

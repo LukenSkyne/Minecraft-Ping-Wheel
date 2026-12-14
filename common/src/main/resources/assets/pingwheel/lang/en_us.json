@@ -3,6 +3,7 @@
 	"key.pingwheel.ping_location": "Ping Location",
 	"key.pingwheel.open_settings": "Open Settings",
 	"subtitles.pingwheel.ping": "Location Ping Alert",
+	"subtitles.pingwheel.lock": "Ping locked",
 
 	"settings.pingwheel.title": "Ping Wheel Settings",
 	"settings.pingwheel.ping_volume": "Ping Volume: %s",

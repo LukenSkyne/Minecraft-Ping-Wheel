@@ -23,6 +23,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 import static nx.pingwheel.common.Global.MOD_ID;
+import static nx.pingwheel.common.resource.ResourceConstants.LOCK_SOUND_EVENT;
+import static nx.pingwheel.common.resource.ResourceConstants.LOCK_SOUND_ID;
 import static nx.pingwheel.common.resource.ResourceConstants.PING_SOUND_EVENT;
 import static nx.pingwheel.common.resource.ResourceConstants.PING_SOUND_ID;
 
@@ -36,6 +38,7 @@ public class FabricClient implements ClientModInitializer {
 		CommonClient.INSTANCE.onInit();
 
 		Registry.register(BuiltInRegistries.SOUND_EVENT, PING_SOUND_ID, PING_SOUND_EVENT);
+		Registry.register(BuiltInRegistries.SOUND_EVENT, LOCK_SOUND_ID, LOCK_SOUND_EVENT);
 
 		// packets
 		ClientPlayNetworking.registerGlobalReceiver(
