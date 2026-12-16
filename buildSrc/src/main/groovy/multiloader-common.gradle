@@ -69,6 +69,10 @@ dependencies {
     // FTB Teams
     // https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge
     compileOnly "curse.maven:ftbteams-404468:${ftbteams_version}"
+
+    // Create
+    // https://modrinth.com/mod/create
+    compileOnly "maven.modrinth:create:${minecraft_version}-${create_version}"
 }
 
 // Declare capabilities on the outgoing configurations.

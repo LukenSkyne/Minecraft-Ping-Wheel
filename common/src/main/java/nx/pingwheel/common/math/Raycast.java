@@ -1,13 +1,12 @@
 package nx.pingwheel.common.math;
 
-
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
+import nx.pingwheel.common.integration.CustomClipContext;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -66,12 +65,12 @@ public class Raycast {
 		var boundingBox = new AABB(rayStartVec, rayEndVec).inflate(1.0);
 
 		var blockHitResult = cameraEntity.level().clip(
-			new ClipContext(
+			new CustomClipContext(
 				rayStartVec,
 				rayEndVec,
-				hitTranslucent ? ClipContext.Block.OUTLINE : ClipContext.Block.VISUAL,
-				hitTranslucent ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE,
-				cameraEntity)
+				cameraEntity,
+				hitTranslucent
+			)
 		);
 
 		var entityHitResult = traceEntity(

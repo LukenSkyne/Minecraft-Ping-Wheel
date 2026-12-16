@@ -11,11 +11,13 @@ public class ModContext {
 	public static boolean HasDistantHorizons = false;
 	public static boolean HasVoiceChat = false;
 	public static boolean HasFTBTeams = false;
+	public static boolean HasCreate = false;
 
 	public static void indexMods() {
 		HasDistantHorizons = IPlatformContextService.INSTANCE.isModLoaded("distanthorizons");
 		HasVoiceChat = IPlatformContextService.INSTANCE.isModLoaded("voicechat");
 		HasFTBTeams = IPlatformContextService.INSTANCE.isModLoaded("ftbteams");
+		HasCreate = IPlatformContextService.INSTANCE.isModLoaded("create");
 
 		if (HasDistantHorizons) {
 			LOGGER.info("Distant Horizons API Version: %s.%s.%s".formatted(DhApi.getApiMajorVersion(), DhApi.getApiMinorVersion(), DhApi.getApiPatchVersion()));
