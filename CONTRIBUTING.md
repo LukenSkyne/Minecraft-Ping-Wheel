@@ -7,7 +7,7 @@ To ensure a smooth process, please follow these guidelines.
 
 ## 📌 Branches and Versions
 
-### **Default Branch (1.18.2)**
+### **Default Branch (1.20.1)**
 - This is the **primary development branch** and the only one where new features are built.
 - All pull requests (PRs) **must** target this branch unless explicitly stated otherwise.
 
