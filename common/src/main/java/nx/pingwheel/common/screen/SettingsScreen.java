@@ -1,12 +1,13 @@
 package nx.pingwheel.common.screen;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.OptionsSubScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -21,94 +22,70 @@ import nx.pingwheel.common.resource.LanguageUtils;
 import static nx.pingwheel.common.CommonClient.Game;
 import static nx.pingwheel.common.config.ClientConfig.*;
 
-public class SettingsScreen extends Screen {
+public class SettingsScreen extends OptionsSubScreen {
 
 	private static final int WHITE = 0xFFFFFF;
-	private static final int GRAY = 0xA0A0A0;
 
-	private final ClientConfig config;
+	private final ClientConfig config = ClientConfig.HANDLER.getConfig();
 
-	private Screen parent;
-	private OptionsList list;
+	private CustomOptionsList list;
 	private EditBox channelTextField;
 
 	public SettingsScreen() {
-		super(LanguageUtils.settings("title").get());
-		this.config = ClientConfig.HANDLER.getConfig();
+		this(null);
 	}
 
 	public SettingsScreen(Screen parent) {
-		this();
-		this.parent = parent;
+		super(parent, Minecraft.getInstance().options, LanguageUtils.settings("title").get());
 	}
 
 	@Override
 	public void tick() {
 		this.channelTextField.tick();
-
-		if (this.channelTextField.isFocused() && this.getFocused() != this.channelTextField) {
-			this.setFocused(this.channelTextField);
-		}
 	}
 
 	@Override
 	protected void init() {
-		this.list = new OptionsList(this.minecraft, this.width, this.height, 32, this.height - 32, 25);
+		final double scroll = this.list == null ? 0 : this.list.getScrollAmount();
+		this.list = this.addRenderableWidget(new CustomOptionsList(this.minecraft, this.width, this.height));
 
+		this.list.addHeader(LanguageUtils.settings("section.general").get());
 		this.list.addSmall(getPingVolumeOption(), getPingDurationOption());
+		this.list.addSmall(getPingDistanceOption());
 
-		this.list.addSmall(getPingDistanceOption(), getPingSizeOption());
+		this.list.addHeader(LanguageUtils.settings("section.appearance").get());
+		this.list.addSmall(getPingSizeOption(), getPlayerInfoModeOption());
+		this.list.addSmall(getDirectionIndicatorVisibleOption(), getItemIconsVisibleOption());
+		this.list.addSmall(getTeamColorModeOption());
 
+		this.list.addHeader(LanguageUtils.settings("section.correction").get());
 		this.list.addSmall(getCorrectionPeriodOption(), getCorrectionPeriodVisibleOption());
 
-		this.list.addSmall(getItemIconsVisibleOption(), getDirectionIndicatorVisibleOption());
-
-		this.list.addSmall(getPlayerInfoModeOption(), getTeamColorModeOption());
-
-		final var yOffset = 50 + 25 * this.list.children().size();
-		this.channelTextField = new EditBox(this.font, this.width / 2 - 100, yOffset, 200, 20, Component.empty());
+		final var channel = LanguageUtils.settings("channel");
+		this.list.addHeader(channel.get());
+		this.channelTextField = this.list.addTextField(channel.get());
 		this.channelTextField.setMaxLength(MAX_CHANNEL_LENGTH);
 		this.channelTextField.setValue(config.getChannel());
+		this.channelTextField.setHint(getChannelPlaceholder());
+		this.channelTextField.setTooltip(Tooltip.create(channel.path("tooltip").get()));
 		this.channelTextField.setResponder(config::setChannel);
-		this.addWidget(this.channelTextField);
-
-		this.addWidget(this.list);
+		this.list.setScrollAmount(scroll);
 
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, (button) -> onClose())
-			.pos(this.width / 2 - 100, this.height - 27)
-			.size(200, 20)
+			.bounds(this.width / 2 - 100, this.height - 27, 200, 20)
 			.build());
 	}
 
 	@Override
-	public void onClose() {
+	public void removed() {
 		ClientConfig.HANDLER.save();
-
-		if (parent != null && this.minecraft != null) {
-			this.minecraft.setScreen(parent);
-		} else {
-			super.onClose();
-		}
 	}
 
 	@Override
 	public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
 		this.renderBackground(ctx);
-		this.list.render(ctx, mouseX, mouseY, delta);
-		ctx.drawCenteredString(this.font, this.title, this.width / 2, 20, WHITE);
-
-		ctx.drawString(this.font, LanguageUtils.settings("channel").get(), this.width / 2 - 100, this.channelTextField.getY() - 12, GRAY);
-		this.channelTextField.render(ctx, mouseX, mouseY, delta);
-
-		if (this.channelTextField.getValue().isEmpty()) {
-			ctx.drawString(this.font, getChannelPlaceholder(), this.width / 2 - 100 + 4, this.channelTextField.getY() + 6, WHITE);
-		}
-
 		super.render(ctx, mouseX, mouseY, delta);
-
-		if (this.channelTextField.isHoveredOrFocused() && !this.channelTextField.isFocused()) {
-			ctx.renderTooltip(this.font, Tooltip.create(LanguageUtils.settings("channel.tooltip").get()).toCharSequence(Game), mouseX, mouseY);
-		}
+		ctx.drawCenteredString(this.font, this.title, this.width / 2, 20, WHITE);
 	}
 
 	private MutableComponent getChannelPlaceholder() {
@@ -235,14 +212,12 @@ public class SettingsScreen extends Screen {
 			PlayerInfoMode.class,
 			(mode) -> LanguageUtils.of("value", mode.toString()).get(),
 			(mode) -> {
-				if (mode != PlayerInfoMode.HOLD) return Component.empty();
+				if (mode != PlayerInfoMode.HOLD) return null;
 
-				final var kayPlayerListTitle = Component.translatable(Game.options.keyPlayerList.getName());
-				final var kayPlayerListName = Game.options.keyPlayerList.getTranslatedKeyMessage();
-
-				return LanguageUtils.settings("player_info_mode")
+				final var key = this.options.keyPlayerList;
+				return Tooltip.create(LanguageUtils.settings("player_info_mode")
 					.path("hold", "tooltip")
-					.get(kayPlayerListTitle, kayPlayerListName);
+					.get(Component.translatable(key.getName()), key.getTranslatedKeyMessage()));
 			},
 			config::getPlayerInfoMode,
 			config::setPlayerInfoMode
@@ -254,7 +229,7 @@ public class SettingsScreen extends Screen {
 			LanguageUtils.settings("team_color_mode").getKey(),
 			TeamColorMode.class,
 			(mode) -> LanguageUtils.of("value", mode.toString()).get(),
-			(mode) -> Component.empty(),
+			OptionInstance.noTooltip(),
 			config::getTeamColorMode,
 			config::setTeamColorMode
 		);
