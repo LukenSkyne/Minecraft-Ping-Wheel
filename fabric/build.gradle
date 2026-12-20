@@ -20,19 +20,11 @@ dependencies {
 }
 
 loom {
-    runs {
-        client {
-            client()
-            setConfigName("Fabric Client")
-            ideConfigGenerated(true)
-            runDir("runs/client")
-        }
-        server {
-            server()
-            setConfigName("Fabric Server")
-            ideConfigGenerated(true)
-            runDir("runs/server")
-        }
+    runs.configureEach {
+        setConfigName("Fabric ${it.name.capitalize()}")
+        appendProjectPathToConfigName = false
+        ideConfigGenerated(true)
+        runDir("runs/${it.name}")
     }
 }
 

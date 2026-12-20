@@ -14,7 +14,6 @@ minecraft {
         client {
             workingDirectory file("runs/client")
             ideaModule "${rootProject.name}.${project.name}.main"
-            taskName "Client"
             mods {
                 modClientRun {
                     source sourceSets.main
@@ -25,25 +24,20 @@ minecraft {
         server {
             workingDirectory file("runs/server")
             ideaModule "${rootProject.name}.${project.name}.main"
-            taskName "Server"
             mods {
                 modServerRun {
                     source sourceSets.main
                 }
             }
         }
+    }
+}
 
-        data {
-            workingDirectory file("runs/data")
-            ideaModule "${rootProject.name}.${project.name}.main"
-            args "--mod", mod_id, "--all", "--output", file("src/generated/resources/"), "--existing", file("src/main/resources/")
-            taskName "Data"
-            mods {
-                modDataRun {
-                    source sourceSets.main
-                }
-            }
-        }
+minecraft.runs.each { run ->
+    def environment = run.name.capitalize()
+    rootProject.idea.project.settings.runConfigurations.create("Forge ${environment}", org.jetbrains.gradle.ext.Gradle) {
+        projectPath = rootDir.absolutePath
+        taskNames = [":forge:run" + environment]
     }
 }
 
