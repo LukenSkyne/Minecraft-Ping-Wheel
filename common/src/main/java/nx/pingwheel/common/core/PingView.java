@@ -73,10 +73,6 @@ public class PingView extends PingData {
 			this.spawnTime = gameTime;
 		}
 
-		if (CLIENT_CONFIG.getPingDuration() >= MAX_PING_DURATION) {
-			this.locked = true;
-		}
-
 		this.age = gameTime - spawnTime;
 
 		final var connection = Game.getConnection();
@@ -118,8 +114,12 @@ public class PingView extends PingData {
 		);
 	}
 
+	public boolean isPermanent() {
+		return this.locked || CLIENT_CONFIG.getPingDuration() >= MAX_PING_DURATION;
+	}
+
 	public void lock() {
-		if (this.locked) return;
+		if (isPermanent()) return;
 
 		this.locked = true;
 		Game.getSoundManager().play(
@@ -132,7 +132,7 @@ public class PingView extends PingData {
 	}
 
 	public boolean isExpired() {
-		return !this.locked && this.age > CLIENT_CONFIG.getPingDuration() * TPS;
+		return !isPermanent() && this.age > CLIENT_CONFIG.getPingDuration() * TPS;
 	}
 
 	public boolean isTargeted() {
@@ -144,6 +144,10 @@ public class PingView extends PingData {
 	}
 
 	public boolean isCorrectable() {
+		if (this.locked || Game.player == null || !Game.player.getUUID().equals(this.authorId)) {
+			return false;
+		}
+
 		return CLIENT_CONFIG.getCorrectionPeriod() >= MAX_CORRECTION_PERIOD || this.age <= CLIENT_CONFIG.getCorrectionPeriod() * TPS;
 	}
 

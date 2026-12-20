@@ -35,9 +35,8 @@ public class PingManager {
 			final var entry = PING_REPO.get(i);
 
 			final var sameAuthorAndSequence = Objects.equals(entry.authorId, newPing.authorId) && entry.sequence == newPing.sequence;
-			final var unlockedOrCorrectable = !entry.isLocked() || entry.isCorrectable();
 
-			if (sameAuthorAndSequence && unlockedOrCorrectable) {
+			if (sameAuthorAndSequence && !entry.isLocked()) {
 				index = i;
 				break;
 			}
@@ -72,7 +71,8 @@ public class PingManager {
 
 		if (PingController.isPingQueued() && target != null) {
 			PingController.revokePingAction();
-			if (target.isLocked()) {
+
+			if (target.isPermanent()) {
 				PING_REPO.remove(target);
 				target = null;
 			} else {

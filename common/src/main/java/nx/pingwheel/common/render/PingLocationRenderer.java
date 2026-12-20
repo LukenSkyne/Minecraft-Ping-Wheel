@@ -46,7 +46,7 @@ public class PingLocationRenderer {
 		ctx.renderLabel(ping, distanceText, -1.5f, compactPlayerInfo, distanceColor);
 
 		if (ping == PingManager.getTarget()) {
-			ctx.renderTexture(ping.isLocked() ? CROSS_TEXTURE_ID : LOCK_TEXTURE_ID, 12, pingColor);
+			ctx.renderTexture(ping.isPermanent() ? CROSS_TEXTURE_ID : LOCK_TEXTURE_ID, 12, pingColor);
 		} else {
 			ctx.renderPing(ping, CLIENT_CONFIG.isItemIconVisible(), pingColor);
 		}
