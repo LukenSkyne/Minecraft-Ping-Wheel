@@ -1,5 +1,5 @@
 plugins {
-    id "me.modmuss50.mod-publish-plugin" version "1.1.0"
+    id "me.modmuss50.mod-publish-plugin" version "2.2.1"
 }
 
 publishMods {
@@ -30,13 +30,14 @@ publishMods {
     def mrOptions = modrinthOptions {
         accessToken = modrinthToken
         projectId = modrinthProject
+        environment = CLIENT_AND_SERVER
     }
 
     def cfOptions = curseforgeOptions {
         accessToken = curseforgeToken
         projectId = curseforgeProject
-        clientRequired = true
-        serverRequired = true
+        client = true
+        server = true
     }
 
     def loaders = ["Forge", "NeoForge", "Fabric"]
@@ -46,6 +47,7 @@ publishMods {
         def loaderUpper = loader.toUpperCase()
 
         def jarPath = providers.environmentVariable("${loaderUpper}_JAR_PATH")
+
         if (!jarPath.isPresent()) {
             return
         }
