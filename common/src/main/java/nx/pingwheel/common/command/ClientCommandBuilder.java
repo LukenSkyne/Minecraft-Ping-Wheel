@@ -8,6 +8,7 @@ import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.arguments.coordinates.Coordinates;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import nx.pingwheel.common.config.ClientConfig;
@@ -31,12 +32,17 @@ public class ClientCommandBuilder {
 
 		var cmdPing = LiteralArgumentBuilder.<S>literal("ping")
 			.then(RequiredArgumentBuilder.<S, Coordinates>argument("position", Vec3Argument.vec3()).executes((context) -> {
-				if (Game.player == null || Game.level == null) {
+				if (Game.player == null || Game.level == null) return 0;
+
+				var coordinates = context.getArgument("position", Coordinates.class);
+				var position = coordinates.getPosition(Game.player.createCommandSourceStack());
+
+				if (!Game.level.isInWorldBounds(BlockPos.containing(position))) {
+					responseHandler.accept(context, false, langPing.path("reject").get());
 					return 0;
 				}
 
-				var coordinates = context.getArgument("position", Coordinates.class);
-				PingController.sendPing(coordinates.getPosition(Game.player.createCommandSourceStack()), null);
+				PingController.sendPing(position, null);
 				return 1;
 			}));
 
