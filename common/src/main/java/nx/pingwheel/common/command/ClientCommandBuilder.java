@@ -36,7 +36,7 @@ public class ClientCommandBuilder {
 				}
 
 				var coordinates = context.getArgument("position", Coordinates.class);
-				PingController.sendSequentialPing(coordinates.getPosition(Game.player.createCommandSourceStack()));
+				PingController.sendPing(coordinates.getPosition(Game.player.createCommandSourceStack()), null);
 				return 1;
 			}));
 

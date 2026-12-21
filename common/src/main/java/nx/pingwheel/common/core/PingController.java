@@ -10,6 +10,7 @@ import nx.pingwheel.common.integration.ModContext;
 import nx.pingwheel.common.math.Raycast;
 import nx.pingwheel.common.network.PingLocationC2SPacket;
 import nx.pingwheel.common.platform.IPlatformNetworkService;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -36,28 +37,17 @@ public class PingController {
 	}
 
 	public static void pollPingAction(Camera camera) {
-		if (!pingQueued || Game.level == null) {
-			return;
-		}
+		if (!pingQueued || Game.level == null) return;
 
 		pingQueued = false;
-		updatePingSequence();
 		performPingAction(camera);
 	}
 
-	public static void sendSequentialPing(Vec3 position) {
-		updatePingSequence();
-		sendPing(position, null);
-	}
+	public static void sendPing(Vec3 position, @Nullable UUID uuid) {
+		if (Game.level == null) return;
 
-	private static void updatePingSequence() {
-		var time = (int)Game.level.getGameTime();
-
-		if (CLIENT_CONFIG.getCorrectionPeriod() < MAX_CORRECTION_PERIOD && time - lastPing > CLIENT_CONFIG.getCorrectionPeriod() * TPS) {
-			++pingSequence;
-		}
-
-		lastPing = time;
+		updatePingSequence((int)Game.level.getGameTime());
+		IPlatformNetworkService.INSTANCE.sendToServer(new PingLocationC2SPacket(CLIENT_CONFIG.getChannel(), position, uuid, pingSequence, GameContext.getDimension()));
 	}
 
 	private static void performPingAction(Camera camera) {
@@ -67,11 +57,17 @@ public class PingController {
 		var hitResult = Raycast.traceDirectional(
 			cameraEntity, origin, direction,
 			Math.min(CLIENT_CONFIG.getRaycastDistance(), CLIENT_CONFIG.getPingDistance()),
-			cameraEntity.isCrouching());
+			cameraEntity.isCrouching()
+		);
 
 		if (hitResult == null || hitResult.getType() == HitResult.Type.MISS) {
 			if (ModContext.HasDistantHorizons) {
-				Raycast.traceDistantAsync(origin, direction, (distantHitResult) -> sendPing(distantHitResult.getLocation(), null));
+				final var level = Game.level;
+				Raycast.traceDistantAsync(origin, direction, (distantHitResult) -> Game.execute(() -> {
+					if (Game.level != level) return;
+
+					sendPing(distantHitResult.getLocation(), null);
+				}));
 			}
 
 			return;
@@ -86,7 +82,11 @@ public class PingController {
 		sendPing(hitResult.getLocation(), uuid);
 	}
 
-	private static void sendPing(Vec3 position, UUID uuid) {
-		IPlatformNetworkService.INSTANCE.sendToServer(new PingLocationC2SPacket(CLIENT_CONFIG.getChannel(), position, uuid, pingSequence, GameContext.getDimension()));
+	private static void updatePingSequence(int time) {
+		if (CLIENT_CONFIG.getCorrectionPeriod() < MAX_CORRECTION_PERIOD && time - lastPing > CLIENT_CONFIG.getCorrectionPeriod() * TPS) {
+			++pingSequence;
+		}
+
+		lastPing = time;
 	}
 }
