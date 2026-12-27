@@ -170,6 +170,36 @@ class ConfigHandlerPersistenceTest {
 	}
 
 	@Test
+	void clientInventoryInteractionModeDefaultsFreeAndSurvivesLoadAndSave(@TempDir Path directory) throws IOException {
+		Path path = directory.resolve("client-inventory-interaction.json");
+		byte @Unmodifiable [] original = """
+			{"pingforit-version":"%s","spatialSelector":{}}
+			""".formatted(VERSION).getBytes(StandardCharsets.UTF_8);
+		Files.write(path, original);
+		var handler = new ConfigHandler<>(ClientConfig.class, path, VERSION);
+		handler.load();
+		var selector = Objects.requireNonNull(handler.getConfig().getSpatialSelector());
+
+		assertEquals(InventoryInteractionMode.FREE, selector.getInventoryInteractionMode(),
+			"a document without the additive member uses the free default");
+		assertArrayEquals(original, Files.readAllBytes(path),
+			"a same-version load must not rewrite an absent additive member");
+
+		selector.setInventoryInteractionMode(InventoryInteractionMode.FULL_MAPPING);
+		assertTrue(handler.saveSafely());
+		var persistedSelector = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8))
+			.getAsJsonObject().getAsJsonObject("spatialSelector");
+		assertEquals("FULL_MAPPING", persistedSelector.get("inventoryInteractionMode").getAsString(),
+			"the persisted spelling uses the uppercase enum name");
+
+		var reloaded = new ConfigHandler<>(ClientConfig.class, path, VERSION);
+		reloaded.load();
+		assertEquals(InventoryInteractionMode.FULL_MAPPING,
+			Objects.requireNonNull(reloaded.getConfig().getSpatialSelector()).getInventoryInteractionMode(),
+			"the stored choice must survive a reload");
+	}
+
+	@Test
 	void clientItemIconBackplateChoiceDefaultsEnabledAndSurvivesLoadAndSave(@TempDir Path directory)
 		throws IOException {
 		assertTrue(new ClientConfig().isItemIconBackplateVisible(),

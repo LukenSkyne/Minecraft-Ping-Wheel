@@ -179,6 +179,8 @@
 	"value.pingforit.all": "Tümü",
 	"value.pingforit.compatible": "Uyumlu",
 	"value.pingforit.voxel_shape_only": "Yalnızca VoxelShape",
+	"value.pingforit.full_mapping": "Tam Eşleme",
+	"value.pingforit.free": "Serbest",
 	"value.pingforit.hidden": "Gizli",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -427,6 +429,16 @@
   ,"settings.pingforit.spatial_selector.high_contrast_enabled.tooltip": "Sektör ayırıcılarını, merkez ölü bölge dairesini ve giriş hareketi uzunluğunu gösteren eş merkezli halkayı açık renkli çekirdek ve koyu kenarla çizer.\nKapalı: standart merkez kılavuzu renklerini kullanır.\nAçık: yüksek kontrastlı merkez kılavuzlarını kullanır."
   ,"settings.pingforit.spatial_selector.content_intent_enabled": "İçerik için niyet seçimini etkinleştir"
   ,"settings.pingforit.spatial_selector.content_intent_enabled.tooltip": "Bir eşya veya özellik için Ping Türünü seçin.\nKapalı: doğrudan Dikkat gönderir.\nAçık: göndermeden önce Ping Türünü seçersiniz."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode": "Envanterde Gezinme"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.tooltip": "İmleçle satırları nasıl seçeceğinizi belirleyin."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.full_mapping.tooltip": "İlk satır listenin ortasındaki seçim çerçevesinde görünür. Seçili satırı değiştirmek için fareyi yukarı veya aşağı hareket ettirin ya da fare tekerleğini kullanın."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.free.tooltip": "İmleci işaretlemek istediğiniz satıra getirin. Listeyi kaydırmak için imleci listenin yukarısına veya aşağısına taşıyın."
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate": "Envanter Kenarı Kaydırma Hızı: %s"
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate.tooltip": "İmleç listenin yukarısında veya aşağısındayken listenin ne kadar hızlı kayacağını ayarlayın."
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity": "Tekerlek Hassasiyeti: %s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity.tooltip": "Fare tekerleğinin her adımda kaç satır kaydıracağını ayarlayın. 1× ayarında tekerleği yavaşça çevirirseniz liste her adımda bir satır kayar."
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration": "Tekerlek Hızlanması: %s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration.tooltip": "Tekerleği aynı yönde ne kadar hızlı çevirirseniz liste her adımda o kadar çok kayar. %%100 ayarında bu mesafe iki katına kadar çıkabilir. Hızlanmayı kapatırsanız mesafe sabit kalır."
   ,"pingforit.spatial.inventory.updating": "Güncelleniyor…"
   ,"pingforit.spatial.inventory.unknown": "Bilinmiyor"
   ,"pingforit.spatial.inventory.uncertain": "Belirsiz"
@@ -439,6 +451,10 @@
   ,"pingforit.spatial.back": "Geri"
   ,"pingforit.spatial.inventory.back": "Geri"
   ,"pingforit.spatial.inventory.forward": "İleri"
+  ,"pingforit.spatial.inventory.scroll_hint": "Tekerlek ↕ listeyi kaydır"
+  ,"pingforit.spatial.inventory.mouse_hint": "Fare ↕ yukarı/aşağı hareket et"
+  ,"pingforit.spatial.inventory.discovered": "Bulunan: %s"
+  ,"pingforit.spatial.inventory.discovered_position": "Satır %1$s · %2$s bulundu"
   ,"pingforit.spatial.reserved": "Ayrılmış"
   ,"pingforit.spatial.content": "Ayrıntılar"
   ,"pingforit.spatial.cancel": "İşaretçiyi kaldır"
@@ -550,7 +566,7 @@
   ,"settings.pingforit.double_click_danger_angle_degrees": "Çift Tıklama Tehlike Açısı: %s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "Tekrarlı Tehlike'de tıklamalar arasında farenin ne kadar dönebileceği; 0 hareketi kapatır.\nAzalt: nişanı daha sabit tutmanız gerekir.\nArtır: daha fazla fare dönüşüne izin verir."
   ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "Envanter Seçimini Açık Tut"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Envanter listesi ve eşya menüsünün bırakma davranışı.\nKapalı: bırakmak her zamanki gibi onaylar veya kapatır.\nAçık: ilk bırakma açık tutar; sonraki kısa basışlar onaylar, basılı tutma seçimi iptal eder."
+  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Ping tuşunu bıraktığınızda envanter listesi veya işaretleme menüsü açık kalır. Seçiminizi işaretlemek için Ping tuşuna tekrar kısa basın. İptal etmek için tuşu basılı tutun."
   ,"settings.pingforit.ping_volume.tooltip": "Ping ses düzeyi.\nAzalt: daha sessiz; 0 sesi kapatır.\nArtır: daha yüksek ses."
   ,"settings.pingforit.ping_distance.tooltip": "Bir hedefin işaretlenebileceği en uzak mesafe.\nAzalt: daha yakın hedefleri seçer.\nArtır: daha uzak hedefleri işaretler."
   ,"settings.pingforit.item_icon_visible.tooltip": "İşaretçilerde eşya simgeleri.\nKapalı: normal ping simgesini kullanır.\nAçık: eşya simgesi varsa o eşyanın simgesini gösterir."

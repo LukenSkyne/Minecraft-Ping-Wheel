@@ -3,6 +3,7 @@ package nx.pingwheel.common.render;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -14,12 +15,13 @@ final class WheelQuadBatch implements SpatialOverlayRenderer.FillPainter {
 
 	@NotNullByDefault
 	private enum State {
-		UNKNOWN, UNMANAGED_DRAINED, DRAINED, ORDINARY
+		UNKNOWN, UNMANAGED_DRAINED, DRAINED, ORDINARY, ABORTED
 	}
 
 	private final GuiGraphics graphics;
 	private final SpatialOverlayRenderer.FrameEntry entry;
 	final WheelRenderAttempt attempt = new WheelRenderAttempt();
+	@Nullable SpatialInventoryGlyphBatch inventory;
 	private final Matrix4f tailPose = new Matrix4f();
 	private final Vector3f position = new Vector3f();
 	private State state = State.UNKNOWN;
@@ -35,8 +37,29 @@ final class WheelQuadBatch implements SpatialOverlayRenderer.FillPainter {
 		this.entry = entry;
 	}
 
-	GuiGraphics graphics() {
+	@NotNull GuiGraphics graphics() {
 		return graphics;
+	}
+
+	boolean unmanaged() {
+		return entry == SpatialOverlayRenderer.FrameEntry.UNMANAGED_HUD_HEAD;
+	}
+
+	void drainInventory() {
+		if (inventory != null) inventory.drain();
+	}
+
+	/** Do not retry a pending tail or host submission if a failed painter is closed late. */
+	void abortInventory() {
+		if (inventory == null) return;
+		inventory.discard();
+		consumer = null;
+		state = State.ABORTED;
+	}
+
+	/** At the HUD head a successful vanilla fill/text already submitted the host queues. */
+	void beforeInventoryClip() {
+		if (inventory == null || state != State.UNMANAGED_DRAINED) hardFlush();
 	}
 
 	@Override
@@ -71,7 +94,7 @@ final class WheelQuadBatch implements SpatialOverlayRenderer.FillPainter {
 
 	void restoreClipAfterTextFailure(Throwable failure) {
 		// disableScissor flushes managed buffers. Batch state cannot certify the host mode.
-		if (entry != SpatialOverlayRenderer.FrameEntry.UNMANAGED_HUD_HEAD) return;
+		if (!unmanaged()) return;
 		try {
 			graphics.disableScissor();
 		} catch (RuntimeException | Error cleanup) {
@@ -81,7 +104,7 @@ final class WheelQuadBatch implements SpatialOverlayRenderer.FillPainter {
 
 	void hardFlush() {
 		// Native fill/text may leave managed work queued; only our hard flush certifies both modes.
-		if (state == State.DRAINED) return;
+		if (state == State.DRAINED || state == State.ABORTED) return;
 		if (state == State.ORDINARY) emitTail();
 		state = State.UNKNOWN;
 		consumer = null;

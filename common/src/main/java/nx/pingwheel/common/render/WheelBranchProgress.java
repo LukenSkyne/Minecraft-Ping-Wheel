@@ -33,7 +33,7 @@ final class WheelBranchProgress {
 	}
 
 	void begin(SpatialController.@Nullable Snapshot snapshot, @Nullable String listOwner, @Nullable String focusId,
-		boolean relayout, long nowNanos, boolean reduceMotion) {
+		SpatialController.@Nullable DwellWindow next, boolean relayout, long nowNanos, boolean reduceMotion) {
 		pendingVisibleLive = REST;
 		paintFrame++;
 		if (snapshot == null || !snapshot.active() || snapshot.menus().isEmpty()) {
@@ -65,7 +65,6 @@ final class WheelBranchProgress {
 			retreats.clear();
 			lastVisibleLive = REST;
 		}
-		SpatialController.@Nullable DwellWindow next = snapshot.dwellWindow();
 		if (next != null && !next.choiceId().equals(focusId)) next = null;
 		if (!Objects.equals(window, next)) {
 			if (!reduceMotion && window != null && lastVisibleLive > REST) {

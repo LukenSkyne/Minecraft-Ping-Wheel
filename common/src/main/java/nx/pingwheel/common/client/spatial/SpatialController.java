@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -316,7 +318,9 @@ public final class SpatialController {
 	private final List<Point> trail = new ArrayList<>();
 	private final List<MenuState> stack = new ArrayList<>();
 	private @Nullable Viewport viewport;
-	private @Nullable Point pendingReturn;
+	@NotNullByDefault
+	private record PendingReturn(@NotNull Point target, boolean idleUntilInput) {}
+	private @Nullable PendingReturn pendingReturn;
 	private long trailSequence;
 	private long trailEpoch;
 	private long trailAlignment;
@@ -373,11 +377,18 @@ public final class SpatialController {
 	}
 
 	/** Reprojects without input travel, trail, navigation or timer advancement. */
-	public boolean constrainPointer(Viewport viewport, long nowMillis) {
+	public boolean constrainPointer(@NotNull Viewport viewport, long nowMillis) {
+		return constrainPointer(viewport, nowMillis, false);
+	}
+
+	/** Free-list Back is qualified by earned side progress, not by the corrected pointer coordinates. */
+	boolean constrainPointer(@NotNull Viewport viewport, long nowMillis, boolean retainListDwell) {
 		this.viewport = Objects.requireNonNull(viewport);
-		if (pendingReturn != null && confined(pendingReturn).equals(pendingReturn)) {
-			applyReturn(pendingReturn, nowMillis);
-			pendingReturn = null;
+		if (pendingReturn != null && confined(pendingReturn.target()).equals(pendingReturn.target())) {
+			@NotNull Point target = pendingReturn.target();
+			if (!pendingReturn.idleUntilInput()) pendingReturn = null;
+			else if (target.equals(pointer)) return false;
+			applyReturn(target, nowMillis);
 			return true;
 		}
 		Point next = confined(pointer);
@@ -393,7 +404,7 @@ public final class SpatialController {
 			menu.traveled = 0.0;
 			menu.enteredAt = nowMillis;
 			menu.lastMovement = nowMillis;
-			backHover.resetDwell();
+			if (!menu.surface || !retainListDwell) backHover.resetDwell();
 			setFocus(nowMillis);
 		}
 		return true;
@@ -502,14 +513,21 @@ public final class SpatialController {
 	 * Ends the session with the outcome of the currently focused entry. The
 	 * session can only be released once; a later call is {@link Release.Idle}.
 	 */
-	public Release release(long nowMillis) {
+	public @NotNull Release release(long nowMillis) {
+		@NotNull Release result = previewRelease();
+		if (active) endSession();
+		return result;
+	}
+
+	/** Resolve the pointer against the current geometry without ending the session or advancing navigation. */
+	@NotNull Release previewRelease() {
 		if (!active) {
 			return new Release.Idle();
 		}
 
-		MenuState menu = activeMenu();
+		@NotNull MenuState menu = activeMenu();
 		@Nullable Resolved choice = focusAt(menu);
-		Release result;
+		@NotNull Release result;
 
 		if (choice == null) {
 			result = distance(menu.origin, pointer) <= tuning.deadzone()
@@ -527,7 +545,6 @@ public final class SpatialController {
 			result = new Release.Committed(choice.id(), choice.action());
 		}
 
-		endSession();
 		return result;
 	}
 
@@ -553,18 +570,25 @@ public final class SpatialController {
 	}
 
 	/** Row-anchored children return toward the selected row, not the list centre. */
-	public void enterExternal(SpatialMenu menu, Point origin, Point parentOrigin, long nowMillis) {
+	public void enterExternal(@NotNull SpatialMenu menu, @NotNull Point origin, @NotNull Point parentOrigin, long nowMillis) {
+		enterExternal(menu, origin, parentOrigin, origin, viewport, nowMillis);
+	}
+
+	/** Seed the new surface once at its landing. A carried turn is not a second radial input sample. */
+	void enterExternal(@NotNull SpatialMenu menu, @NotNull Point origin, @NotNull Point parentOrigin,
+		@NotNull Point landing, @Nullable Viewport projection, long nowMillis) {
 		if (!active) {
 			return;
 		}
 
-		MenuState state = new MenuState(menu, origin, parentOrigin);
+		@NotNull MenuState state = new MenuState(menu, origin, parentOrigin);
 		state.external = true;
 		state.enteredAt = nowMillis;
 		state.lastMovement = nowMillis;
 		stack.add(state);
 		resetBackVisit();
-		rebaseInternal(origin, nowMillis);
+		viewport = projection;
+		rebaseInternal(landing, nowMillis);
 	}
 
 	/**
@@ -618,17 +642,20 @@ public final class SpatialController {
 	 * progress or a fresh stroke, and a fresh effective physical movement
 	 * cancels a pending target instead of chasing it.
 	 */
-	public void placeReturn(Point desired, long nowMillis) {
+	public void placeReturn(@NotNull Point desired, long nowMillis) {
+		placeReturn(desired, nowMillis, false);
+	}
+
+	/** A Free return can land before a resize clips it again. Keep its idle target until effective input. */
+	void placeReturn(@NotNull Point desired, long nowMillis, boolean idleUntilInput) {
 		if (!active) {
 			return;
 		}
-		Point point = inclusiveDeadzonePoint(activeMenu().origin, desired);
-		if (viewport == null || confined(point).equals(point)) {
-			applyReturn(point, nowMillis);
-			pendingReturn = null;
-		} else {
-			pendingReturn = point;
-		}
+		@NotNull Point point = inclusiveDeadzonePoint(activeMenu().origin, desired);
+		boolean reachable = viewport == null || confined(point).equals(point);
+		pendingReturn = idleUntilInput || !reachable ? new PendingReturn(point, idleUntilInput) : null;
+		if (reachable) applyReturn(point, nowMillis);
+		else if (idleUntilInput) setFocus(nowMillis);
 	}
 
 	/** Keeps this controller as the sole pointer and Back owner for a list surface. */
@@ -653,6 +680,17 @@ public final class SpatialController {
 	/** Active lists move the shared pointer but retain no invisible physical trail samples. */
 	public Point moveExternalPointerWithoutTrail(double deltaX, double deltaY, long nowMillis) {
 		return moveExternalPointer(deltaX, deltaY, nowMillis, false);
+	}
+
+	/** Physical list input at a resolved height. A delta round trip can lose the endpoint across zero. */
+	@NotNull Point moveExternalPointerToYWithoutTrail(double y, long nowMillis) {
+		if (!active || !activeMenu().surface || !Double.isFinite(y)) return pointer;
+		@NotNull Point next = confined(new Point(pointer.x(), y));
+		if (next.y() != pointer.y()) {
+			pointer = next;
+			activeMenu().lastMovement = nowMillis;
+		}
+		return pointer;
 	}
 
 	private Point moveExternalPointer(double deltaX, double deltaY, long nowMillis, boolean recordTrail) {
@@ -898,8 +936,8 @@ public final class SpatialController {
 		menu.focus = next;
 	}
 
-	private @Nullable Resolved focusAt(MenuState menu) {
-		if (menu.surface) return null;
+	private @Nullable Resolved focusAt(@NotNull MenuState menu) {
+		if (menu.surface || pendingReturn != null && pendingReturn.idleUntilInput()) return null;
 		double dx = pointer.x() - menu.origin.x();
 		double dy = pointer.y() - menu.origin.y();
 

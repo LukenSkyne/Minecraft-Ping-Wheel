@@ -120,6 +120,29 @@ class ConfigHandlerResetTest {
 	}
 
 	@Test
+	void resetFromFullMappingRestoresFreeInventoryInteractionModeAfterReload(@TempDir Path tempDir) throws IOException {
+		Path configPath = tempDir.resolve("client.json");
+		ConfigHandler<ClientConfig> handler = new ConfigHandler<>(ClientConfig.class, configPath, CURRENT_VERSION);
+		handler.getConfig().getSpatialSelector().setInventoryInteractionMode(InventoryInteractionMode.FULL_MAPPING);
+		assertTrue(handler.saveSafely());
+		assertEquals("FULL_MAPPING", persistedInventoryInteractionMode(configPath),
+			"the pre-reset file must carry the explicit full-mapping choice");
+
+		handler.resetToDefaults();
+		assertEquals(InventoryInteractionMode.FREE,
+			handler.getConfig().getSpatialSelector().getInventoryInteractionMode(),
+			"reset must restore the free interaction default in memory");
+		assertEquals("FREE", persistedInventoryInteractionMode(configPath),
+			"reset must persist the free interaction default");
+
+		ConfigHandler<ClientConfig> reloaded = new ConfigHandler<>(ClientConfig.class, configPath, CURRENT_VERSION);
+		reloaded.load();
+		assertEquals(InventoryInteractionMode.FREE,
+			reloaded.getConfig().getSpatialSelector().getInventoryInteractionMode(),
+			"the reset configuration must reload with the free interaction default");
+	}
+
+	@Test
 	void serverResetDetachesInventoryAndPresentationFromStaleEditors(@TempDir Path tempDir) throws IOException {
 		Path configPath = tempDir.resolve("server.json");
 		ConfigHandler<ServerConfig> handler = new ConfigHandler<>(ServerConfig.class, configPath, CURRENT_VERSION);
@@ -272,6 +295,14 @@ class ConfigHandlerResetTest {
 		assertTrue(lines[2].startsWith("// Backup file: "));
 		assertTrue(Files.exists(Path.of(lines[2].substring("// Backup file: ".length()))));
 		assertTrue(handler.saveSafely());
+	}
+
+	private static String persistedInventoryInteractionMode(Path configPath) throws IOException {
+		return com.google.gson.JsonParser.parseString(Files.readString(configPath, StandardCharsets.UTF_8))
+			.getAsJsonObject()
+			.getAsJsonObject("spatialSelector")
+			.get("inventoryInteractionMode")
+			.getAsString();
 	}
 
 	private static byte[] invalidConfig() {

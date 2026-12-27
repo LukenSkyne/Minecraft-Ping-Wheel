@@ -4,8 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
 
+import net.minecraft.client.StringSplitter;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -25,6 +28,7 @@ import nx.pingwheel.common.client.spatial.SpatialController.Point;
 import nx.pingwheel.common.client.spatial.SpatialController.Snapshot;
 import nx.pingwheel.common.client.spatial.SpatialController.Viewport;
 import nx.pingwheel.common.client.spatial.SpatialMenu;
+import nx.pingwheel.common.config.InventoryInteractionMode;
 import nx.pingwheel.common.render.RecordingWheelGraphics.Batch;
 import nx.pingwheel.common.render.RecordingWheelGraphics.MarkerFont;
 import nx.pingwheel.common.render.RecordingWheelGraphics.Vertex;
@@ -105,12 +109,48 @@ class SpatialOverlayRendererBranchCueTest {
 	}
 
 	@Test
-	void inventoryForwardFooterAddsOnlyTextNotATitleCue() throws ReflectiveOperationException {
+	void freeInventoryForwardFooterAddsOnlyTextNotATitleCue() throws ReflectiveOperationException {
 		var radial = snapshot(List.of(menu(ORIGIN, null, List.of())), ORIGIN, false, null);
-		Scene hidden = capture(new Session(), radial, inventory(false), 0, true, false);
-		Scene visible = capture(new Session(), radial, inventory(true), 0, true, false);
+		@NotNull Scene hidden = capture(new Session(), radial, inventory(false).withInteraction(InventoryInteractionMode.FREE), 0, true, false);
+		@NotNull Scene visible = capture(new Session(), radial, inventory(true).withInteraction(InventoryInteractionMode.FREE), 0, true, false);
 		assertTrue(visible.textMarkers().size() > hidden.textMarkers().size(), "the footer's Forward hint actually painted");
 		assertEquals(hidden.quads(), visible.quads(), "enabling the footer hint does not add frame or cue ink");
+	}
+
+	@ParameterizedTest @ValueSource(booleans = {true, false})
+	void mappedIntentMirrorsItsOwnRearAndProgressWhileBackStaysAtRest(boolean backLeft) throws ReflectiveOperationException {
+		@NotNull Snapshot radial = snapshot(List.of(new MenuView("surface", ORIGIN, ORIGIN, null, List.of())), ORIGIN, false, null);
+		@NotNull SpatialInventoryView list = inventory(true, backLeft);
+		int sign = backLeft ? 1 : -1;
+		@NotNull Scene disabled = capture(new Session(), radial, list.withNavigation(null, false, true), 0, true, false);
+		@NotNull Rect back = backFace(disabled);
+		double centerX = VIEW.centerX() + VIEW.viewX(), centerY = VIEW.centerY() + VIEW.viewY();
+		assertTrue(sign * ((back.left() + back.right()) / 2 - centerX) < 0);
+		@NotNull DwellWindow dwell = new DwellWindow("pingforit.spatial.intent", 1000, 400);
+		@NotNull Session session = new Session();
+		for (int elapsed : List.of(0, 100, 200, 400)) {
+			@NotNull SpatialInventoryView view = list.withMapping(new SpatialInventoryView.Mapping(0, sign, sign, true, dwell));
+			@NotNull Scene painted = capture(session, radial, view, 1000L + elapsed, true, false);
+			@NotNull Rect face = painted.quads().stream().filter(q -> q.width() > 22 && q.height() > 7
+				&& Math.abs((q.top() + q.bottom()) / 2 - centerY) <= 1 && sign * ((q.left() + q.right()) / 2 - centerX) > 1)
+				.findFirst().orElseThrow();
+			assertTrue(painted.textMarkers().stream().anyMatch(v -> face.contains(v.x(), v.y())), "a label is actually submitted inside Intent");
+			assertTrue(disabled.quads().stream().noneMatch(q -> q.overlaps(face)), "disabled Intent leaves no title or cue");
+			assertEquals(.40, backCoverage(around(painted, back)), EPS, "the Intent timer cannot fill Back");
+			@NotNull Scene title = around(painted, face);
+			double pixel = frontPixel(title, face);
+			// Remove everything except the actual face and outer four strips to form a plain-title control.
+			@NotNull Scene plain = new Scene(title.quads().stream().filter(q -> q.equals(face)
+				|| q.within(face.expand(EPS)) && !q.overlaps(face.expand(-pixel))).toList(), 0, 0, List.of());
+			assertEquals(5, plain.quads().size());
+			assertRear(title, plain, face, pixel, sign, -1);
+			double expected = switch (elapsed) { case 0 -> .40; case 100 -> .775; case 200 -> .90; default -> 1; };
+			assertCoverage(marks(title, plain, face), face, pixel, expected);
+		}
+	}
+
+	private static @NotNull Scene around(@NotNull Scene scene, @NotNull Rect face) {
+		return new Scene(scene.quads().stream().filter(q -> q.overlaps(face.expand(3))).toList(), 0, 0, List.of());
 	}
 
 	@ParameterizedTest
@@ -148,9 +188,9 @@ class SpatialOverlayRendererBranchCueTest {
 		var restarted = new DwellWindow(target, 1_500, 400);
 		assertEquals(.90, backCoverage(backScene(list, session, back, restarted, true, 1_700, false)), EPS);
 		var closed = new Snapshot(false, ORIGIN, List.of(), null, List.of(), 0, false);
-		assertEquals(.40, backCoverage(capture(session, closed, 1_700, false, false)), EPS,
+		assertEquals(.40, backCoverage(capture(session, closed, 1_700, false, false), list), EPS,
 			"the departing Back title fades with its resting line, not the old active length");
-		assertEquals(.40, backCoverage(capture(session, closed, 1_730, false, false)), EPS,
+		assertEquals(.40, backCoverage(capture(session, closed, 1_730, false, false), list), EPS,
 			"the resting marks continue to share the fading frame's geometry and foreground alpha");
 	}
 
@@ -191,11 +231,17 @@ class SpatialOverlayRendererBranchCueTest {
 			.findFirst().orElseThrow();
 	}
 
-	private static double backCoverage(Scene frame) {
+	private static double backCoverage(@NotNull Scene frame) {
+		return backCoverage(frame, false);
+	}
+
+	private static double backCoverage(@NotNull Scene frame, boolean mappedExit) {
 		@Unmodifiable List<Rect> solids = frame.withoutGuideInk().quads();
 		Rect face = backFace(frame);
 		double unit = frontPixel(frame, face);
-		@Unmodifiable List<Rect> ink = solids.stream().filter(q -> !q.equals(face) && q.overlaps(face.expand(4))).toList();
+		// Check the same four local border widths as the panel shrinks on exit.
+		@NotNull Rect surround = face.expand(mappedExit ? 4 * unit : 4);
+		@NotNull @Unmodifiable List<@NotNull Rect> ink = solids.stream().filter(q -> !q.equals(face) && q.overlaps(surround)).toList();
 		@Unmodifiable List<Rect> marks = ink.stream()
 			.filter(q -> near(q.top(), face.bottom() - 2 * unit) && near(q.bottom(), face.bottom() - unit)).toList();
 		assertFalse(marks.isEmpty(), "Back always paints the lower inside line, even at rest");
@@ -516,12 +562,16 @@ class SpatialOverlayRendererBranchCueTest {
 		return capture(session, snapshot, null, nowMs, reduced, managed);
 	}
 
-	private static SpatialInventoryView inventory(boolean forward) {
+	private static @NotNull SpatialInventoryView inventory(boolean forward) {
+		return inventory(forward, true);
+	}
+
+	private static @NotNull SpatialInventoryView inventory(boolean forward, boolean backLeft) {
 		// A fixed, wider row keeps panel geometry unchanged when the shorter
 		// Forward label starts contributing to the natural width measurement.
 		var row = new SpatialInventoryView.Row("row", WIDE, null, null, null, SpatialInventoryView.Status.READY, null,
 			new SpatialInventoryView.RowDisplay(Component.literal(WIDE)));
-		return new SpatialInventoryView("list", true, List.of(row), 0, 0, 3, true, SpatialInventoryView.Status.READY,
+		return new SpatialInventoryView("list", true, List.of(row), 0, 0, 3, backLeft, SpatialInventoryView.Status.READY,
 			0, 0, Double.NaN, SpatialInventoryView.BackAffordance.NONE, null, forward, false);
 	}
 
@@ -537,8 +587,8 @@ class SpatialOverlayRendererBranchCueTest {
 		throws ReflectiveOperationException {
 		var graphics = new RecordingWheelGraphics();
 		var style = new Style(0, 100, 1, 1, 150, 1, false, reduced);
-		Runnable render = () -> session.drawFrame(snapshot, inventory, c -> Component.literal(c.label()), null, style,
-			nowMs * 1_000_000L, viewport, viewport.width(), viewport.height(), SpatialOverlayRenderer.nativePainter(graphics, new MarkerFont()));
+		@NotNull Runnable render = () -> session.drawFrame(snapshot, inventory, c -> Component.literal(c.label()), null, style,
+			nowMs * 1_000_000L, viewport, viewport.width(), viewport.height(), cueOnlyPainter(graphics));
 		if (managed) graphics.drawManaged(render);
 		else render.run();
 		var quads = new ArrayList<Rect>();
@@ -717,6 +767,29 @@ class SpatialOverlayRendererBranchCueTest {
 
 	private static boolean near(double a, double b) { return Math.abs(a - b) <= EPS; }
 	private static int light(int rgb) { return (rgb >> 16 & 255) + (rgb >> 8 & 255) + (rgb & 255); }
+
+	/** Isolate the button outline and progress line from the ticks that run along its edges. */
+	private static SpatialOverlayRenderer.@NotNull FramePainter cueOnlyPainter(@NotNull RecordingWheelGraphics graphics) {
+		SpatialOverlayRenderer.@NotNull FramePainter nativePainter =
+			SpatialOverlayRenderer.nativePainter(graphics, new MarkerFont());
+		return new SpatialOverlayRenderer.FramePainter() {
+			@Override public @NotNull WheelRenderAttempt attempt() { return nativePainter.attempt(); }
+			@Override public int lineHeight() { return nativePainter.lineHeight(); }
+			@Override public int width(@NotNull FormattedText text) { return nativePainter.width(text); }
+			@Override public @NotNull StringSplitter splitter() { return nativePainter.splitter(); }
+			@Override public void flush() { nativePainter.flush(); }
+			@Override public void finish() { nativePainter.finish(); }
+			@Override public boolean paint(
+				SpatialOverlayTransitions.@NotNull State<SpatialOverlayRenderer.@NotNull VisualKey, SpatialOverlayRenderer.@NotNull Paint> state,
+				@Nullable SpatialOverlayRenderer.NodeLayout layout, @NotNull Style style) {
+				if (state.data() instanceof SpatialOverlayRenderer.InventoryRailPaint) return true;
+				return nativePainter.paint(state, layout, style);
+			}
+			@Override public void connector(SpatialOverlayRenderer.@NotNull GuideLine line, double alpha) {
+				nativePainter.connector(line, alpha);
+			}
+		};
+	}
 
 	@NotNullByDefault
 	private record Scene(@Unmodifiable List<Rect> quads, int flushes, int batches, @Unmodifiable List<Vertex> textMarkers) {

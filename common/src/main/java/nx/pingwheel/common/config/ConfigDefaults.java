@@ -2,6 +2,7 @@ package nx.pingwheel.common.config;
 
 import nx.pingwheel.common.diagnostics.LoggingProfile;
 import nx.pingwheel.common.presentation.PresentationPropertyRef;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -106,12 +107,21 @@ public final class ConfigDefaults {
 			public static final boolean HIGH_CONTRAST_ENABLED = false;
 			public static final int PRECISE_CAPTURE_PERIOD_TICKS = 1;
 			public static final boolean CONTENT_INTENT_ENABLED = false;
+			/** By default, players select the row under the pointer. */
+			public static final @NotNull InventoryInteractionMode INVENTORY_INTERACTION_MODE =
+				InventoryInteractionMode.FREE;
 			public static final boolean INVENTORY_SELECTION_STAY_OPEN_ENABLED = false;
 			public static final boolean GESTURE_SKIP_HOLD_ENABLED = false;
 			public static final int GESTURE_SKIP_HOLD_MILLIS = 75;
 			public static final boolean GESTURE_AWARENESS_ENABLED = false;
 			/** Exact local virtual-pointer sensitivity; not quantized to the selector stops. */
 			public static final BigDecimal VIRTUAL_POINTER_SENSITIVITY = BigDecimal.ONE;
+			/** Multiplier for automatic scrolling above and below the inventory rows. */
+			public static final @NotNull BigDecimal INVENTORY_EDGE_SCROLL_RATE = BigDecimal.ONE;
+			/** Rows per wheel step before acceleration. */
+			public static final @NotNull BigDecimal INVENTORY_WHEEL_SENSITIVITY = BigDecimal.ONE;
+			/** Maximum extra travel per wheel step, in percent. Zero turns acceleration off. */
+			public static final @NotNull BigDecimal INVENTORY_WHEEL_ACCELERATION = new BigDecimal("100");
 
 			private SpatialSelector() {}
 		}

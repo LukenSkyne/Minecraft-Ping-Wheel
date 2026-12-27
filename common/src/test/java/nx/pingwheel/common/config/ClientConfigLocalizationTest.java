@@ -14,6 +14,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Unmodifiable;
 import org.junit.jupiter.api.Test;
 
@@ -29,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@NotNullByDefault
 class ClientConfigLocalizationTest {
 
 	private static final Pattern ARGUMENT_PLACEHOLDER = Pattern.compile("%(?:\\d+\\$)?[sdf]");
@@ -284,9 +287,12 @@ class ClientConfigLocalizationTest {
 
 	@Test
 	void everyBundledLocaleContainsTheSpatialSelectorSettings() throws IOException {
-		List<String> formattedLabels = List.of(
+		@NotNull @Unmodifiable List<@NotNull String> formattedLabels = List.of(
 			"settings.pingforit.spatial_selector.gesture_skip_hold_millis",
 			"settings.pingforit.spatial_selector.virtual_pointer_sensitivity",
+			"settings.pingforit.spatial_selector.inventory_edge_scroll_rate",
+			"settings.pingforit.spatial_selector.inventory_wheel_sensitivity",
+			"settings.pingforit.spatial_selector.inventory_wheel_acceleration",
 			"settings.pingforit.spatial_selector.deadzone",
 			"settings.pingforit.spatial_selector.stroke",
 			"settings.pingforit.spatial_selector.dwell_millis",
@@ -298,7 +304,7 @@ class ClientConfigLocalizationTest {
 			"settings.pingforit.spatial_selector.trail_length",
 			"settings.pingforit.spatial_selector.trail_opacity",
 			"settings.pingforit.spatial_selector.precise_capture_period_ticks");
-		@Unmodifiable List<String> booleanLabels = List.of(
+		@NotNull @Unmodifiable List<@NotNull String> booleanLabels = List.of(
 			"settings.pingforit.spatial_selector.gesture_skip_hold_enabled",
 			"settings.pingforit.spatial_selector.gesture_awareness_enabled",
 			"settings.pingforit.spatial_selector.back_gesture_awareness_disabled",
@@ -307,37 +313,57 @@ class ClientConfigLocalizationTest {
 			"settings.pingforit.spatial_selector.high_contrast_enabled",
 			"settings.pingforit.spatial_selector.content_intent_enabled",
 			"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled");
-		Set<String> expectedKeys = new java.util.HashSet<>();
-		for (String key : java.util.stream.Stream.concat(formattedLabels.stream(), booleanLabels.stream()).toList()) {
+		@NotNull @Unmodifiable List<@NotNull String> enumLabels = List.of(
+			"settings.pingforit.spatial_selector.inventory_interaction_mode");
+		@NotNull Set<@NotNull String> expectedKeys = new java.util.HashSet<>();
+		for (@NotNull String key : java.util.stream.Stream.concat(formattedLabels.stream(), booleanLabels.stream()).toList()) {
 			expectedKeys.add(key);
 			expectedKeys.add(key + ".tooltip");
 		}
+		for (@NotNull String key : enumLabels) {
+			expectedKeys.add(key);
+			expectedKeys.add(key + ".tooltip");
+			for (@NotNull String choice : List.of("full_mapping", "free")) {
+				expectedKeys.add(key + "." + choice + ".tooltip");
+			}
+		}
 
-		for (String locale : BUNDLED_LOCALES) {
-			JsonObject json = readLocaleJson(locale);
+		for (@NotNull String locale : BUNDLED_LOCALES) {
+			@NotNull JsonObject json = readLocaleJson(locale);
 			assertEquals(expectedKeys, json.keySet().stream()
-				.filter(key -> key.startsWith("settings.pingforit.spatial_selector.")).collect(Collectors.toSet()), locale);
+				.filter((@NotNull String key) -> key.startsWith("settings.pingforit.spatial_selector."))
+				.collect(Collectors.toSet()), locale);
 			nonBlankTranslation(json, locale, "settings.pingforit.group.spatial_selector");
 			nonBlankTranslation(json, locale, "unit.pingforit.ticks");
-			for (String key : expectedKeys) {
+			for (@NotNull String key : expectedKeys) {
 				nonBlankTranslation(json, locale, key);
 			}
-			for (String key : formattedLabels) {
-				String label = nonBlankTranslation(json, locale, key);
+			for (@NotNull String key : formattedLabels) {
+				@NotNull String label = nonBlankTranslation(json, locale, key);
 				assertEquals(1, countOccurrences(label, "%s"),
 					() -> "spatial selector numeric label must be formatted: " + locale + ":" + key);
 				assertFalse(label.replace("%s", "").replace("%%", "").contains("%"), locale + ":" + key);
 			}
-			for (String key : booleanLabels) {
+			for (@NotNull String key : booleanLabels) {
 				assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale, key).replace("%%", "")).find(), locale + ":" + key);
 			}
-			for (String key : List.of("trail_length", "trail_opacity", "show_trail",
+			for (@NotNull String key : enumLabels) {
+				assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale, key).replace("%%", "")).find(), locale + ":" + key);
+				for (@NotNull String choice : List.of("full_mapping", "free")) {
+					assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale,
+						key + "." + choice + ".tooltip").replace("%%", "")).find(), locale + ":" + key + "." + choice);
+				}
+			}
+			for (@NotNull String key : List.of("value.pingforit.full_mapping", "value.pingforit.free")) {
+				assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale, key).replace("%%", "")).find(), locale + ":" + key);
+			}
+			for (@NotNull String key : List.of("trail_length", "trail_opacity", "show_trail",
 				"inventory_max_width_fraction", "inventory_max_height_fraction")) {
 				assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale,
 					"settings.pingforit.spatial_selector." + key + ".tooltip").replace("%%", "")).find(), locale + ":" + key);
 			}
-			for (String key : List.of(LanguageUtils.UNIT_POINTS.getKey(), LanguageUtils.UNIT_PERCENT.getKey())) {
-				String unit = nonBlankTranslation(json, locale, key);
+			for (@NotNull String key : List.of(LanguageUtils.UNIT_POINTS.getKey(), LanguageUtils.UNIT_PERCENT.getKey())) {
+				@NotNull String unit = nonBlankTranslation(json, locale, key);
 				assertEquals(1, countOccurrences(unit, "%s"), locale + ":" + key);
 				assertFalse(unit.replace("%s", "").replace("%%", "").contains("%"), locale + ":" + key);
 				String.format(java.util.Locale.ROOT, unit, 73);

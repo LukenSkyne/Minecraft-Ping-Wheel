@@ -220,6 +220,8 @@
 	"value.pingforit.all": "Todas",
 	"value.pingforit.compatible": "Compatible",
 	"value.pingforit.voxel_shape_only": "Solo VoxelShape",
+	"value.pingforit.full_mapping": "Mapeo completo",
+	"value.pingforit.free": "Libre",
 	"value.pingforit.hidden": "Oculto",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -481,6 +483,16 @@
   ,"settings.pingforit.spatial_selector.high_contrast_enabled.tooltip": "Dibujar los separadores de sectores, el círculo central de zona muerta y el anillo concéntrico que marca la longitud del trazo de entrada, todos con núcleo claro y borde oscuro.\nDesactivado: usar los colores habituales de las guías centrales.\nActivado: usar guías centrales de alto contraste."
   ,"settings.pingforit.spatial_selector.content_intent_enabled": "Habilitar la selección de intención para el contenido"
   ,"settings.pingforit.spatial_selector.content_intent_enabled.tooltip": "Elegir el tipo de ping para un objeto o una propiedad.\nDesactivado: enviar Atención directamente.\nActivado: elegir el tipo de ping antes de enviar."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode": "Controles del inventario"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.tooltip": "Elegí cómo recorrer el inventario con el puntero."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.full_mapping.tooltip": "La primera fila aparece en el marco de selección, en el centro de la lista. Para cambiar de fila, mové el ratón de arriba abajo o usá la rueda."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.free.tooltip": "Apuntá directamente a la fila que querés marcar. Mové el puntero por encima o por debajo de las filas para desplazar la lista."
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate": "Desplazamiento automático del inventario: %s"
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate.tooltip": "Ajustá la velocidad del desplazamiento automático cuando el puntero queda por encima o por debajo de las filas."
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity": "Sensibilidad de la rueda: %s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity.tooltip": "Elegí cuántas filas se desplaza la lista por cada paso de la rueda. Con 1×, si girás despacio, avanzás una fila por paso."
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration": "Aceleración de la rueda: %s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration.tooltip": "Cuanto más rápido girás la rueda en la misma dirección, más avanzás por paso. Al 100%%, podés avanzar hasta el doble. Sin aceleración, cada paso recorre la misma distancia."
   ,"pingforit.spatial.inventory.updating": "Actualizando…"
   ,"pingforit.spatial.inventory.unknown": "Desconocido"
   ,"pingforit.spatial.inventory.uncertain": "Incierto"
@@ -493,6 +505,10 @@
   ,"pingforit.spatial.back": "Atrás"
   ,"pingforit.spatial.inventory.back": "Atrás"
   ,"pingforit.spatial.inventory.forward": "Adelante"
+  ,"pingforit.spatial.inventory.scroll_hint": "Rueda ↕ Desplazar la lista"
+  ,"pingforit.spatial.inventory.mouse_hint": "Ratón ↕ Mover arriba/abajo"
+  ,"pingforit.spatial.inventory.discovered": "Filas encontradas: %s"
+  ,"pingforit.spatial.inventory.discovered_position": "Fila %1$s · Total parcial: %2$s"
   ,"pingforit.spatial.reserved": "Reservado"
   ,"pingforit.spatial.content": "Detalles"
   ,"pingforit.spatial.cancel": "Quitar marcador"
@@ -604,7 +620,7 @@
   ,"settings.pingforit.double_click_danger_angle_degrees": "Ángulo de peligro por doble clic: %s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "Cuánto puede girar el mouse entre clics en Peligro repetido; 0 desactiva el gesto.\nReducir: mantener una puntería más estable.\nAumentar: permitir más giro del mouse."
   ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "Mantener abierta la selección del inventario"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Comportamiento al soltar en la lista de inventario y el menú de objetos.\nDesactivado: soltar confirma o cierra como de costumbre.\nActivado: la primera vez que soltás, la selección sigue abierta; los toques posteriores confirman y mantener cancela la selección."
+  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Al soltar Ping, podés seguir recorriendo el inventario o el menú de marcadores. Volvé a tocar Ping para marcar o mantenelo apretado para cancelar."
   ,"settings.pingforit.scope.client.tooltip": "Editar los ajustes de este cliente."
   ,"settings.pingforit.scope.server.tooltip": "Ver los ajustes del servidor; editarlos requiere nivel de permiso 3."
   ,"settings.pingforit.navigation.back.tooltip": "Volver a la vista general de esta sección."

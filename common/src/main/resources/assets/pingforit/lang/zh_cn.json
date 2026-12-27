@@ -224,6 +224,8 @@
 	"value.pingforit.all": "全部",
 	"value.pingforit.compatible": "兼容",
 	"value.pingforit.voxel_shape_only": "仅 VoxelShape",
+	"value.pingforit.full_mapping": "全映射",
+	"value.pingforit.free": "自由",
 	"value.pingforit.hidden": "隐藏",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -475,6 +477,16 @@
   ,"settings.pingforit.spatial_selector.high_contrast_enabled.tooltip": "以亮色内芯和深色外缘绘制扇区分割线、中心死区圆，以及以进入笔画长度为半径的同心圆。\n关闭：使用常规中心参考线颜色。\n开启：使用高对比度中心参考线。"
   ,"settings.pingforit.spatial_selector.content_intent_enabled": "为内容启用意图目标指示"
   ,"settings.pingforit.spatial_selector.content_intent_enabled.tooltip": "为物品或属性选择标记类型。\n关闭：直接发送注意标记。\n开启：发送前选择标记类型。"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode": "库存页交互方式"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.tooltip": "选择浏览库存的方式。"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.full_mapping.tooltip": "打开列表时，第一行位于中央选框中。上下移动鼠标或转动滚轮即可切换选中项。"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.free.tooltip": "指针从列表中央开始。直接指向想标记的物品或流体。把指针移到列表上方或下方，列表就会自动滚动。"
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate": "库存边缘滚动速率：%s"
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate.tooltip": "调整指针移到列表上方或下方时的自动滚动速度。靠近屏幕上沿或下沿时，列表滚得最快。"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity": "滚轮灵敏度：%s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity.tooltip": "设置慢速滚动时每格移动的行数。设为 1 倍时，每格移动一行。"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration": "滚轮加速：%s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration.tooltip": "连续朝同一方向拨动滚轮，拨得越快，每格滚得越远。\n设为 100%% 时，每格的滚动距离最多可达平时的两倍。关闭加速后，每格的距离固定。"
   ,"pingforit.spatial.inventory.updating": "更新中…"
   ,"pingforit.spatial.inventory.unknown": "未知"
   ,"pingforit.spatial.inventory.uncertain": "不确定"
@@ -487,6 +499,10 @@
   ,"pingforit.spatial.back": "返回"
   ,"pingforit.spatial.inventory.back": "返回"
   ,"pingforit.spatial.inventory.forward": "前进"
+  ,"pingforit.spatial.inventory.scroll_hint": "滚轮 ↕ 滚动列表"
+  ,"pingforit.spatial.inventory.mouse_hint": "鼠标 ↕ 上下移动"
+  ,"pingforit.spatial.inventory.discovered": "已发现 %s 项"
+  ,"pingforit.spatial.inventory.discovered_position": "第 %1$s 项 · 已发现 %2$s 项"
   ,"pingforit.spatial.reserved": "预留"
   ,"pingforit.spatial.content": "详情"
   ,"pingforit.spatial.cancel": "移除标记"
@@ -597,8 +613,8 @@
   ,"settings.pingforit.double_click_danger_window_millis.tooltip": "连续点击形成危险标记时，两次点击之间允许的最长间隔。\n减少值：需要点得更快。\n增加值：允许点得更慢。"
   ,"settings.pingforit.double_click_danger_angle_degrees": "双击危险角度：%s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "连续点击危险标记时，鼠标可以转动多大角度；0 关闭这个手势。\n减少值：需要更稳的瞄准。\n增加值：允许更大的转动。"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "保持物品栏选择打开"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "物品栏列表和物品菜单的松手行为。\n关闭：松手按通常方式提交或关闭。\n开启：第一次松手保持打开；之后点按提交，按住取消选择。"
+  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "松开 Ping 键后继续浏览库存"
+  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "松开 Ping 键后，库存列表或标记菜单会留在屏幕上。\n再次轻按 Ping 键即可标记，长按则取消。"
   ,"settings.pingforit.scope.client.tooltip": "编辑此客户端的设置。"
   ,"settings.pingforit.scope.server.tooltip": "查看服务端设置；编辑需要权限等级 3。"
   ,"settings.pingforit.navigation.back.tooltip": "返回此范围的概览。"

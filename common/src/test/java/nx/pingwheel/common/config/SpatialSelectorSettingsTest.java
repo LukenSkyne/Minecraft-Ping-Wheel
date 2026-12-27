@@ -1,6 +1,7 @@
 package nx.pingwheel.common.config;
 
 import com.google.gson.Gson;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -897,6 +898,74 @@ class SpatialSelectorSettingsTest {
 		assertTrue(canonical.contentIntentEnabled());
 		assertTrue(canonical.gestureSkipHoldEnabled());
 		assertEquals(100, canonical.gestureSkipHoldMillis());
+		assertEquals(InventoryInteractionMode.FREE, canonical.inventoryInteractionMode());
+	}
+
+	@Test
+	void inventoryInteractionModeDefaultsToFreeForFreshMissingNullAndUnknownValues() {
+		assertEquals(InventoryInteractionMode.FREE, SpatialSelectorSettings.DEFAULT_INVENTORY_INTERACTION_MODE);
+		assertEquals(InventoryInteractionMode.FREE, new SpatialSelectorSettings().getInventoryInteractionMode());
+		assertEquals(InventoryInteractionMode.FREE,
+			new SpatialSelectorSettings().snapshot().inventoryInteractionMode());
+
+		for (String json : List.of(
+			"{}",
+			"{\"inventoryInteractionMode\":null}",
+			"{\"inventoryInteractionMode\":\"unknown\"}")) {
+			SpatialSelectorSettings settings = new Gson().fromJson(json, SpatialSelectorSettings.class);
+			assertEquals(InventoryInteractionMode.FREE, settings.getInventoryInteractionMode(), json);
+			assertEquals(InventoryInteractionMode.FREE, settings.snapshot().inventoryInteractionMode(), json);
+			settings.validate();
+			assertEquals(InventoryInteractionMode.FREE, settings.getInventoryInteractionMode(), json);
+			assertEquals(InventoryInteractionMode.FREE, settings.snapshot().inventoryInteractionMode(), json);
+		}
+
+		var settings = new SpatialSelectorSettings();
+		settings.setInventoryInteractionMode(InventoryInteractionMode.FULL_MAPPING);
+		settings.setInventoryInteractionMode(null);
+		assertEquals(InventoryInteractionMode.FREE, settings.getInventoryInteractionMode());
+		assertEquals(InventoryInteractionMode.FREE, settings.snapshot().inventoryInteractionMode());
+		assertEquals("full_mapping", InventoryInteractionMode.FULL_MAPPING.toString());
+		assertEquals("free", InventoryInteractionMode.FREE.toString());
+	}
+
+	@Test
+	void explicitInventoryInteractionModesPersistAndFreezeIntoTheSnapshot() {
+		var gson = new Gson();
+		for (@NotNull InventoryInteractionMode saved : InventoryInteractionMode.values()) {
+			SpatialSelectorSettings settings = gson.fromJson(
+				"{\"inventoryInteractionMode\":\"" + saved.name() + "\"}", SpatialSelectorSettings.class);
+			assertEquals(saved, settings.getInventoryInteractionMode());
+			SpatialSelectorSettings.Snapshot frozen = settings.snapshot();
+			assertEquals(saved, frozen.inventoryInteractionMode());
+
+			@NotNull InventoryInteractionMode next = saved == InventoryInteractionMode.FREE
+				? InventoryInteractionMode.FULL_MAPPING : InventoryInteractionMode.FREE;
+			settings.setInventoryInteractionMode(next);
+			assertEquals(saved, frozen.inventoryInteractionMode(), "a held snapshot keeps its frozen interaction mode");
+			assertEquals(next, settings.snapshot().inventoryInteractionMode());
+			var serialized = gson.toJsonTree(settings).getAsJsonObject();
+			assertEquals(next.name(), serialized.get("inventoryInteractionMode").getAsString());
+		}
+	}
+
+	@Test
+	void previousSnapshotConstructorFormsDefaultInventoryInteractionModeFree() {
+		SpatialSelectorSettings.Snapshot previousFull = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
+			false, 500, true, false, 25, new BigDecimal("2"), 64, 25, true, true, 100,
+			new BigDecimal("0.475"), new BigDecimal("0.825"), true, new BigDecimal("0.63"),
+			true, true);
+		assertEquals(InventoryInteractionMode.FREE, previousFull.inventoryInteractionMode());
+
+		SpatialSelectorSettings.Snapshot previousEight = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
+			false, 500, true, false);
+		assertEquals(InventoryInteractionMode.FREE, previousEight.inventoryInteractionMode());
+
+		SpatialSelectorSettings.Snapshot canonical = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
+			false, 500, true, false, 25, new BigDecimal("2"), 64, 25, true, true, 100,
+			new BigDecimal("0.475"), new BigDecimal("0.825"), true, new BigDecimal("0.63"),
+			true, true, InventoryInteractionMode.FULL_MAPPING);
+		assertEquals(InventoryInteractionMode.FULL_MAPPING, canonical.inventoryInteractionMode());
 	}
 
 	@Test

@@ -7,6 +7,7 @@ import java.util.stream.IntStream;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -196,10 +197,22 @@ class SpatialInventoryBackTest {
 			var paint = (SpatialOverlayRenderer.PanelPaint) panel.data();
 			assertFalse(panel.present());
 			assertEquals(96, paint.width());
-			assertEquals(129, paint.height(), "four whole rows fit the resized content budget");
+			assertEquals(140, paint.height(), "four whole rows fit between the two 26px bands");
 			assertEquals(22, painter.states.stream().filter(state -> state.data() instanceof SpatialOverlayRenderer.RowPaint)
 				.map(state -> ((SpatialOverlayRenderer.RowPaint) state.data()).height()).findFirst().orElseThrow());
-			assertTrue(painter.states.stream().filter(state -> state.data() instanceof SpatialOverlayRenderer.RowPaint).count() <= 4);
+			@NotNull @Unmodifiable List<SpatialOverlayTransitions.@NotNull State<SpatialOverlayRenderer.@NotNull VisualKey,
+				SpatialOverlayRenderer.@NotNull Paint>> rows = painter.states.stream().filter(state -> state.data() instanceof SpatialOverlayRenderer.RowPaint).toList();
+			assertEquals(List.of("k13", "k14", "k15", "k16", "k17"), rows.stream()
+				.map(state -> ((SpatialOverlayRenderer.RowPaint) state.data()).row().key()).toList(),
+				"four logical slots leave two scaled neighbors on each side of the centered exit");
+			assertEquals(panel.y(), rows.get(2).y(), 1e-8);
+			assertEquals(panel.scale(), rows.get(2).scale(), 1e-8);
+			// The resized four-slot strip uses the ordinary two-step scale, not the old large panel's curve.
+			assertEquals(0.95 * panel.scale(), rows.getFirst().scale(), 1e-8);
+			assertEquals(0.95 * panel.scale(), rows.getLast().scale(), 1e-8);
+			assertEquals(panel.y() - rows.getFirst().y(), rows.getLast().y() - panel.y(), 1e-8);
+			assertEquals(rows.getFirst().alpha(), rows.getLast().alpha(), 1e-8);
+			assertTrue(rows.getFirst().alpha() > 0 && rows.getFirst().alpha() < rows.get(2).alpha());
 			assertTrue(panel.scale() <= 1, "only the ordinary exit scale remains, not a new whole-pattern shrink");
 		}
 	}

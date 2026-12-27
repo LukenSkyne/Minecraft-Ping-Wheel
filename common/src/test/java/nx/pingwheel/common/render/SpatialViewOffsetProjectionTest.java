@@ -10,6 +10,8 @@ import java.util.UUID;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +19,7 @@ import nx.pingwheel.common.client.spatial.InventoryListModel;
 import nx.pingwheel.common.client.spatial.SpatialController;
 import nx.pingwheel.common.client.spatial.SpatialMenu;
 import nx.pingwheel.common.client.spatial.SpatialSelectorSession;
+import nx.pingwheel.common.config.InventoryInteractionMode;
 import nx.pingwheel.common.config.SpatialSelectorSettings;
 import nx.pingwheel.common.domain.BlockFace;
 import nx.pingwheel.common.domain.PingType;
@@ -108,6 +111,78 @@ class SpatialViewOffsetProjectionTest {
 		var result = assertInstanceOf(SpatialController.Release.NoAction.class, controller.release(262));
 		assertEquals("child:back", result.choiceId());
 		assertEquals(SpatialController.Release.NoAction.Reason.NAVIGATION, result.reason());
+	}
+
+	@Test
+	void immediateMappedItemExitKeepsThePaintedLandingRatherThanTheUnconstrainedPan() {
+		@NotNullByDefault
+		class Recorder implements SpatialOverlayRenderer.FramePainter {
+			final @NotNull List<@NotNull Double> pointerX = new ArrayList<>();
+			boolean accepting = true;
+			@NotNull Runnable onFinish = () -> {};
+			@Override public int lineHeight() { return FONT_LINE_HEIGHT; }
+			@Override public int width(@NotNull FormattedText text) { return text.getString().length() * 6; }
+			@Override public @NotNull StringSplitter splitter() { return new StringSplitter((point, style) -> 6); }
+			@Override public boolean paint(SpatialOverlayTransitions.@NotNull State<SpatialOverlayRenderer.@NotNull VisualKey,
+				SpatialOverlayRenderer.@NotNull Paint> state, SpatialOverlayRenderer.@Nullable NodeLayout layout,
+				SpatialOverlayRenderer.@NotNull Style style) {
+				if (!accepting) return false;
+				if (state.data() instanceof SpatialOverlayRenderer.@NotNull ChromePaint chrome && !chrome.pointerHidden())
+					pointerX.add(state.x() + java.util.Objects.requireNonNull(chrome.snapshot().pointer()).x());
+				return true;
+			}
+			@Override public void connector(SpatialOverlayRenderer.@NotNull GuideLine line, double alpha) {}
+			@Override public void finish() { onFinish.run(); }
+		}
+		@NotNull Recorder recorder = new Recorder();
+		SpatialOverlayRenderer.@NotNull Session paint = new SpatialOverlayRenderer.Session();
+		SpatialOverlayRenderer.@NotNull Style style = new SpatialOverlayRenderer.Style(100, 1, 1, false, false);
+		@NotNull SpatialSelectorSettings preferences = new SpatialSelectorSettings();
+		preferences.setInventoryInteractionMode(InventoryInteractionMode.FULL_MAPPING);
+		preferences.setContentIntentEnabled(true);
+		preferences.setVirtualPointerSensitivity(BigDecimal.ONE);
+		preferences.setGestureAwarenessEnabled(false);
+		preferences.setStroke(64);
+		preferences.setDeadzone(24);
+		preferences.setDwellMillis(120);
+		SpatialSelectorSession.@NotNull CapturedTarget target = target("ordinary", "entity_block", true);
+		@NotNull Content port = new Content();
+		port.next = inventory(target, 1, List.of(row("a", 50L)));
+		@NotNull SpatialSelectorSession<@NotNull String> session = new SpatialSelectorSession<>(
+			target, Map.of(), preferences.snapshot(), fence(target), port, GEOMETRY);
+		session.open(0);
+		session.moveGui(100, -100, 10);
+		session.tick(130);
+		session.moveGui(100, 0, 150);
+		session.tick(270);
+		SpatialController.@NotNull Viewport list = paint.prepareViewport(session.radialSnapshot(), 320, 240, style, 280_000_000L);
+		session.constrainPointer(list, 280);
+		paint.drawFrame(session.radialSnapshot(), session.snapshot().inventoryView(), null, null, style, 280_000_000L,
+			list, 320, 240, recorder);
+		session.moveGui(154, 0, 300);
+		session.tick(420);
+		assertTrue(session.isItemActive());
+		SpatialController.@NotNull Viewport raw = paint.retargetViewport(session.radialSnapshot(), style, 420_000_000L);
+		session.constrainPointer(raw, 420);
+		SpatialSelectorSession.@NotNull Snapshot item = session.snapshot();
+		assertEquals(335, raw.centerX() + raw.viewX() + item.radial().menus().getLast().origin().x());
+		assertEquals(raw, paint.exitViewport(320, 240), "no item projection has been drawn yet");
+		paint.drawFrame(item.radial(), item.inventoryView(), null, null, style, 420_000_000L, item.viewport(), 320, 240, recorder);
+		assertEquals(List.of(319.0), recorder.pointerX);
+		assertEquals(raw, paint.lastViewport(320, 240), "input continues to sample the unconstrained pan");
+		recorder.accepting = false;
+		paint.drawFrame(item.radial(), item.inventoryView(), null, null, style, 420_000_000L, raw, 320, 240, recorder);
+		recorder.accepting = true;
+		session.releaseIntent(421);
+		paint.drawFrame(null, null, null, null, style, 421_000_000L, paint.exitViewport(320, 240), 320, 240, recorder);
+		assertEquals(List.of(319.0, 319.0), recorder.pointerX, "the detached pointer must not jump to 335");
+		assertEquals(new SpatialController.Viewport(640, 480, item.viewport().viewX(), item.viewport().viewY()),
+			paint.exitViewport(640, 480));
+
+		recorder.onFinish = paint::reset;
+		paint.drawFrame(item.radial(), item.inventoryView(), null, null, style, 422_000_000L, item.viewport(), 320, 240, recorder);
+		assertEquals(new SpatialController.Viewport(320, 240, 0, 0), paint.exitViewport(320, 240),
+			"a reset during submission fences the old frame's commit");
 	}
 
 	@Test

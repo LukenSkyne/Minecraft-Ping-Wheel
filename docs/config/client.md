@@ -162,11 +162,19 @@ made during the delay still apply to that hold. Enabling compatibility can still
 | `spatialSelector.highContrastEnabled` | boolean | Local toggle for [high-contrast center guides](../architecture/picking/wheel.md#native-selector-presentation), disabled by default. |
 | `spatialSelector.preciseCapturePeriodTicks` | positive integer, ticks | Live candidate capture period for the Precise branch while it is active. |
 | `spatialSelector.contentIntentEnabled` | boolean | Whether the Details hierarchy offers its additional property and inventory-item Ping Type selection menus. While disabled, an otherwise selectable property or a directly released inventory item requests the Attention annotation instead, without changing the whole-marker Ping Type. |
-| `spatialSelector.inventorySelectionStayOpenEnabled` | boolean | Opt-in stay-open session for an open selector's inventory list and item menu, disabled by default. [Wheel](../architecture/picking/wheel.md#inventory-selection-stay-open) owns the behavior. |
+| `spatialSelector.inventoryInteractionMode` | `FREE` or `FULL_MAPPING` | [How the pointer selects a row](../architecture/picking/wheel.md#interaction-modes). `FREE` selects the row under the pointer. In `FULL_MAPPING`, the screen spans the list from the first row at the top to the last at the bottom. New and reset configurations use `FREE`. A missing, `null` or unknown value also selects `FREE`. |
+| `spatialSelector.inventoryEdgeScrollRate` | number, multiplier | Scales [automatic scrolling in Free](../architecture/picking/wheel.md#free-edge-scrolling). At 1× the list scrolls at the base speed. |
+| `spatialSelector.inventoryWheelSensitivity` | number, multiplier | Sets how far the mouse wheel moves the list in Free. At 1×, one slow wheel step moves one row. |
+| `spatialSelector.inventoryWheelAcceleration` | number, percent | Sets how much farther a fast wheel step can scroll in Free. `0` turns acceleration off. At `100`, a fast step can scroll up to twice as far as a slow one. The client keeps fractional percentages between slider stops. |
+| `spatialSelector.inventorySelectionStayOpenEnabled` | boolean | Keeps the inventory list or row menu [open after you release Ping](../architecture/picking/wheel.md#inventory-selection-stay-open). Off by default. |
 
-The [inventory-list sizing contract](../architecture/picking/wheel.md#inventory-list)
-owns which surfaces these fractions size and how content demand and readable
-minima compose with the caps. Validation uses exact decimal values. Missing or
+The three multipliers `spatialSelector.virtualPointerSensitivity`,
+`spatialSelector.inventoryEdgeScrollRate` and `spatialSelector.inventoryWheelSensitivity`
+share the same range. Each keeps its own decimal value, even between slider stops.
+
+The [inventory list](../architecture/picking/wheel.md#panel-and-row-menu-placement)
+uses the width and height fractions to limit the panel size while keeping its
+contents readable. Validation uses exact decimal values. Missing or
 `null` members use their model-initialized values, and out-of-range values clamp
 to the supported interval.
 

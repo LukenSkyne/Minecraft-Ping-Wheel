@@ -64,6 +64,36 @@ inventory budget, size-scale and persistence model. `ByteMultiplierDefaultsTest`
 covers owning-field fallback, explicit values, unlimited mode and compatibility
 APIs.
 
+`SpatialSelectorSettingsTest` checks that new settings and older snapshot
+constructors use `FREE`. Missing, `null` and unknown modes also give `FREE`.
+The test checks that a snapshot retains the chosen mode and that the JSON
+uses its uppercase name.
+`ConfigHandlerPersistenceTest` checks that loading a file without the mode
+leaves its bytes intact and that reloading a saved `FULL_MAPPING` choice
+preserves it. `ConfigHandlerResetTest` checks that a reset restores `FREE` in
+memory, on disk and after reloading.
+
+`InventoryEdgeScrollRateConfigTest` and `InventoryWheelConfigTest` check the
+three scrolling preferences together with pointer sensitivity:
+
+- Editing one value leaves the others alone. Existing snapshots keep their
+  values. Older constructors supply defaults for the settings they omit.
+- Edits and handwritten JSON both respect the limits and keep the exact
+  values between stops. Extra trailing zeros disappear. For wheel settings
+  outside the allowed range, the snapshot contains the nearest valid value
+  even before the client validates the file.
+- A same-version file with missing or `null` settings loads the defaults.
+  Loading or saving without edits leaves the file unchanged. After an edit,
+  the tests compare the saved and reloaded values and check the file bytes.
+  They also check the defaults after reset, including both wheel settings
+  on disk and after reload.
+
+`InventoryWheelAccelerationScaleTest` checks that the gaps between stops
+never shrink and that the middle stop is 100%. Each stop maps back to itself.
+The tests cover the limits, each midpoint and values just to either side.
+They also check that the nearest stop for a tiny positive percentage with
+a large negative exponent is the first one.
+
 `SpatialSelectorSettingsTest`, `SpatialSelectorMigrationTest`,
 `SpatialSelectorStrokeMigrationTest`, `SpatialSelectorDwellMigrationTest`,
 `SpatialSelectorHoverMillisBoundaryTest` and `GestureSkipHoldConfigTest` cover
@@ -297,15 +327,19 @@ menu.
 `SettingsCategoryCatalogTest` covers the marker scale rows and the off-screen
 pointer position entry with its mode-filtered rows. `OFF` adds neither radius nor
 margins. `CROSSHAIR` adds the radius. `SCREEN_EDGE` adds the two paired margin
-rows. `SettingsEnumOptionTest` opens all five client enum menus and checks
-candidate order, captions, the setting hint after confirmation and the highlighted
-choice's narration, including the player-list key binding. It counts native saves
-during browsing, reselection and confirmed changes. It also checks that opening
-the marker page after clearing Player Info and Team Color shows both default
-captions without saving. `SettingsLocalizationCoverageTest` checks the button and
-candidate resources and their argument signatures in all eight locales, along
-with position value labels, dropdown narration usage and the formatted radius and
-margin labels and help.
+rows. The test also checks the order of the controls in **Content & inventory
+selection**.
+
+`SettingsEnumOptionTest` exercises client dropdowns, including Inventory Page
+Interaction under Controls & Gestures. It checks the order of the choices,
+their captions and the help shown after confirmation. It inspects the text
+prepared for narration, including the player-list key binding. It counts
+native save calls while browsing, choosing the current value again and
+confirming a change. After clearing Player Info and Team Color, the test
+opens the marker page and checks both default captions and the save count.
+`SettingsLocalizationCoverageTest` checks the resources for buttons, choices
+and narration in all eight languages. It also checks position labels and the
+arguments used to format the radius and margin settings and their help.
 
 `SteppedSliderTest` covers headless integer and float slider projection, off-stop
 value and caption retention, and value codecs. The integer edit cases distinguish
@@ -314,12 +348,21 @@ and change callbacks, not file writes. The
 [settings-screen contract](../../UI/settings-screen.md#client-slider-display-and-editing)
 owns the display and editing rules.
 
-`ClientConfigLocalizationTest`, `SettingsLocalizationCoverageTest`,
-`ConfigEnumLocalizationTest`, `InventorySettingsLocalizationTest`,
-`BudgetDelayLocalizationTest`, `SpatialInventoryLocalizationTest`,
-`SpatialSelectorLocalizationTest`, `SpatialSelectorSettingsLocalizationTest` and
+`InventorySettingsLocalizationTest`, `BudgetDelayLocalizationTest`,
+`SpatialInventoryLocalizationTest`, `SpatialSelectorLocalizationTest`,
+`SpatialSelectorSettingsLocalizationTest` and
 `PresentationSettingsLocalizationTest` cover localization resources and format
-expectations across all eight bundled locales.
+expectations across all eight bundled locales. `ClientConfigLocalizationTest`
+and `SettingsLocalizationCoverageTest` check the Inventory Page Interaction
+label, help, choice labels and choice tooltips in all eight locales. These
+tests also check the labels, help and argument signatures of Inventory Edge
+Scroll Rate, Wheel Sensitivity and Wheel Acceleration.
+`ConfigEnumLocalizationTest` checks enum value labels and choice tooltip keys
+for the `en_us` and `tr_tr` resources under the root, US and `tr_TR` JVM
+default locales.
+`SpatialInventoryLocalizationTest` checks that the scroll hint takes no
+arguments. It formats the number of rows found both alone and alongside the
+selected row number in each language.
 
 These are headless model, catalog, layout, widget and resource fixtures. They do
 not show rendered controls or narration.
@@ -333,6 +376,21 @@ slider cases check off-stop caption and value retention with handle projection
 through resize and re-entry. They distinguish same-stop input from drag and
 keyboard edits. They compare an unchanged source file on untouched close with the
 persisted final value after editing.
+
+In Free, the test finds three full-width sliders under Inventory Page
+Interaction, each with its own tooltip. Browsing or confirming the current
+mode leaves the controls in place without a save call. Choosing Full Mapping
+triggers one native save call before the page hides the sliders. The dropdown
+keeps focus and the list keeps its scroll position within the new bounds.
+Switching back restores all three values without changing pointer sensitivity.
+
+For values between stops, the tests compare the exact caption with the
+position of the handle at the nearest stop. Staying on that stop keeps the
+value without a save call. Crossing to another stop changes only the chosen
+slider and triggers one native save call. The cases include both wheel sliders'
+endpoints and the localized Off and 100% captions for Wheel Acceleration.
+For a small positive value such as `1E-500`, the caption shows the number
+even when the handle sits at Off.
 
 The [dropdown cases](../../UI/settings-screen.md#dropdown-controls) count setter
 and native save calls when skipping intermediate choices. They cover caption and

@@ -8,6 +8,7 @@ import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.config.CooldownFeedbackMode;
 import nx.pingwheel.common.config.DirectionIndicatorPosition;
 import nx.pingwheel.common.config.EntityBlockRenderMode;
+import nx.pingwheel.common.config.InventoryInteractionMode;
 import nx.pingwheel.common.config.PlayerInfoMode;
 import nx.pingwheel.common.config.TeamColorMode;
 import nx.pingwheel.common.screen.SettingsNavigationModel.Category;
@@ -41,6 +42,7 @@ class SettingsEnumOptionTest {
 			config.setEntityBlockRenderMode(EntityBlockRenderMode.ALL);
 			config.setCooldownFeedback(CooldownFeedbackMode.CHAT);
 			config.setDirectionIndicatorPosition(DirectionIndicatorPosition.SCREEN_EDGE);
+			config.getSpatialSelector().setInventoryInteractionMode(InventoryInteractionMode.FREE);
 
 			keyboardOpenCategory(screen, Category.MARKER_DISPLAY);
 			assertChoices(screen, "player_info_mode", config::getPlayerInfoMode, List.of(PlayerInfoMode.values()), saves);
@@ -51,6 +53,11 @@ class SettingsEnumOptionTest {
 			keyboardOpenCategory(screen, Category.GEOMETRY_CONFIG);
 			assertChoices(screen, "entity_block_render_mode", config::getEntityBlockRenderMode,
 				List.of(EntityBlockRenderMode.values()), saves);
+			pressKey(screen, GLFW_KEY_ESCAPE);
+			keyboardOpenCategory(screen, Category.INPUT_INTERACTION);
+			assertChoices(screen, "spatial_selector.inventory_interaction_mode",
+				config.getSpatialSelector()::getInventoryInteractionMode,
+				List.of(InventoryInteractionMode.values()), saves);
 			pressKey(screen, GLFW_KEY_ESCAPE);
 			keyboardOpenCategory(screen, Category.CHANNEL_NOTICES);
 			assertChoices(screen, "cooldown_feedback", config::getCooldownFeedback, List.of(CooldownFeedbackMode.values()), saves);

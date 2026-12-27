@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -368,10 +369,23 @@ public final class SpatialOverlayTransitions<K, V> {
 		if (node != null) node.data = data;
 	}
 
+	/** An intentionally hidden exit has no displayed pose to resume on re-entry. */
+	void discardExit(@NotNull K key) {
+		@Nullable Node node = nodes.get(key);
+		if (node != null && !node.present) nodes.remove(key);
+	}
+
 	/** A shared GUI-center rebase, including detached paint, with no animation/input time or channel change. */
 	void translateGeometry(double deltaX, double deltaY) {
+		translateGeometry(deltaX, deltaY, (@NotNull K key) -> true);
+	}
+
+	/** Rebase only the poses and exit anchors that share the moving coordinate system. */
+	void translateGeometry(double deltaX, double deltaY, @NotNull Predicate<@NotNull K> matches) {
 		if (!Double.isFinite(deltaX) || !Double.isFinite(deltaY)) throw new IllegalArgumentException("invalid geometry translation");
-		for (Node node : nodes.values()) node.translateGeometry(deltaX, deltaY);
+		for (Map.@NotNull Entry<@NotNull K, @NotNull Node> entry : nodes.entrySet()) {
+			if (matches.test(entry.getKey())) entry.getValue().translateGeometry(deltaX, deltaY);
+		}
 	}
 
 	/** Hard disposal (disconnect/screen/world change), not the normal visual exit. */

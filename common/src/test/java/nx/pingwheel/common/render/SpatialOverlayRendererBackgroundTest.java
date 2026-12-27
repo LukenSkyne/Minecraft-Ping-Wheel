@@ -7,6 +7,7 @@ import java.util.Map;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.junit.jupiter.api.Test;
@@ -71,7 +72,8 @@ class SpatialOverlayRendererBackgroundTest {
 					(x, y, color) -> { if (center[0] < 0) center[0] = color >>> 24; });
 				gradients.add(new Gradient(state, radius, start, span, rgb, coverage, opacity, center[0]));
 			});
-			if (state.data() instanceof SpatialOverlayRenderer.RowPaint row) {
+			if (state.data() instanceof SpatialOverlayRenderer.@NotNull InventorySelectionPaint selection) {
+				SpatialOverlayRenderer.@NotNull RowPaint row = selection.row();
 				// This invokes the same decoration routine used by paintRow, not a
 				// test-side interpretation of the transition coverage channel.
 				SpatialOverlayRenderer.paintRowFills(row, style,
@@ -764,9 +766,10 @@ class SpatialOverlayRendererBackgroundTest {
 
 	@Test
 	void standaloneInventoryProjectionKeepsItsRestingExteriorBackAndListCoverage() {
-		var model = new InventoryListModel(2);
+		@NotNull InventoryListModel model = new InventoryListModel(3);
 		model.open(List.of(new InventoryListModel.Entry("selected", "Selected", 2L, null),
-			new InventoryListModel.Entry("other", "Other", 1L, null)), 0, 0, 0);
+			new InventoryListModel.Entry("other", "Other", 1L, null),
+			new InventoryListModel.Entry("last", "Last", 0L, null)), 0, 0, 0);
 		var snapshot = model.snapshot();
 		// Match drawInventoryList's legacy projection and style, with no radial
 		// menu and no retained resource row. Let the ordinary appearance settle.
@@ -782,8 +785,10 @@ class SpatialOverlayRendererBackgroundTest {
 		// coverage, not the emphasis granted to a controller's active list menu.
 		assertEquals(0.42, panel.backgroundAlpha(), 1.0e-12);
 		assertEquals(0.42, painter.presentData(SpatialOverlayRenderer.HeaderPaint.class).state().backgroundAlpha(), 1.0e-12);
-		assertEquals(0.42, painter.presentRow("selected").state().backgroundAlpha(), 1.0e-12);
+		assertEquals(0.42, painter.presentData(SpatialOverlayRenderer.InventorySelectionPaint.class).state().backgroundAlpha(), 1.0e-12);
+		assertEquals(0.0, painter.presentRow("selected").state().backgroundAlpha(), 1.0e-12);
 		assertEquals(0.0, painter.presentRow("other").state().backgroundAlpha(), 1.0e-12);
+		assertFalse(painter.hasRow("last"), "a three-slot strip centered on the first row has only one lower neighbor");
 		assertAll("standalone list exterior Back",
 			() -> {
 				assertTrue(painter.hasPresentData(SpatialOverlayRenderer.InventoryBackPaint.class), "the Back rectangle must paint");
@@ -813,28 +818,28 @@ class SpatialOverlayRendererBackgroundTest {
 		frame(session, listSnapshot(p(90, 0)), painter, REDUCED, 0, view);
 		assertEquals(0.84, painter.presentData(SpatialOverlayRenderer.PanelPaint.class).state().backgroundAlpha(), 1.0e-12);
 		assertEquals(0.84, painter.presentData(SpatialOverlayRenderer.HeaderPaint.class).state().backgroundAlpha(), 1.0e-12);
-		assertEquals(0.84, painter.presentRow("r2").state().backgroundAlpha(), 1.0e-12,
+		assertEquals(0.84, painter.presentData(SpatialOverlayRenderer.InventorySelectionPaint.class).state().backgroundAlpha(), 1.0e-12,
 			"a committable selected row emphasizes although Forward is unavailable");
-		assertEquals(0.0, painter.presentRow("r0").state().backgroundAlpha(), 1.0e-12,
+		assertEquals(0.0, painter.presentRow("r1").state().backgroundAlpha(), 1.0e-12,
 			"unselected rows keep their established unfilled paint");
-		assertTrue(painter.hasRow("r0") && painter.hasRow("r1") && painter.hasRow("r2"));
-		assertFalse(painter.hasRow("r3"), "only the shown window is planned");
+		assertTrue(painter.hasRow("r1") && painter.hasRow("r2") && painter.hasRow("r3"));
+		assertFalse(painter.hasRow("r0"), "the mapped strip, not the logical window, determines visible rows");
 		assertFalse(painter.footer().forwardAvailable(), "explicit availability reaches the footer unchanged");
 
 		frame(session, listSnapshot(p(90, 0)), painter, REDUCED, 1, view.withNavigation(null, true, false));
-		assertEquals(0.42, painter.presentRow("r2").state().backgroundAlpha(), 1.0e-12,
+		assertEquals(0.42, painter.presentData(SpatialOverlayRenderer.InventorySelectionPaint.class).state().backgroundAlpha(), 1.0e-12,
 			"a non-committable selected row uses the resting gain");
 		frame(session, listSnapshot(p(90, 0)), painter, REDUCED, 2,
 			view.withBackAffordance(true).withNavigation(null, true, true));
-		assertEquals(0.42, painter.presentRow("r2").state().backgroundAlpha(), 1.0e-12,
+		assertEquals(0.42, painter.presentData(SpatialOverlayRenderer.InventorySelectionPaint.class).state().backgroundAlpha(), 1.0e-12,
 			"Back focus suppresses the selected-row emphasis");
 
 		frame(session, itemSnapshot(), painter, REDUCED, 3, view.withNavigation("r2", false, true));
 		assertTrue(painter.hasRow("r2"));
-		assertFalse(painter.hasRow("r0"), "only the entered item row may paint while its submenu is active");
+		assertFalse(painter.hasRow("r1") || painter.hasRow("r3"), "only the entered item row may paint while its submenu is active");
 		assertEquals(0.42, painter.presentData(SpatialOverlayRenderer.PanelPaint.class).state().backgroundAlpha(), 1.0e-12,
 			"the list drops to the resting coverage under the item submenu");
-		assertEquals(0.42, painter.presentRow("r2").state().backgroundAlpha(), 1.0e-12);
+		assertEquals(0.42, painter.presentData(SpatialOverlayRenderer.InventorySelectionPaint.class).state().backgroundAlpha(), 1.0e-12);
 		assertFalse(painter.footer().forwardAvailable(), "the nonexistent Forward hint is hidden");
 
 		var empty = new SpatialInventoryView("list", true, List.of(), -1, 0, 3, true, Status.UNAVAILABLE, 0, 0)
@@ -844,6 +849,7 @@ class SpatialOverlayRendererBackgroundTest {
 			"an empty active list still emphasizes its panel");
 		assertEquals(0.84, painter.presentData(SpatialOverlayRenderer.HeaderPaint.class).state().backgroundAlpha(), 1.0e-12);
 		assertFalse(painter.hasRow("r2"), "the previous window leaves after the reduced-motion snap");
+		assertFalse(painter.hasPresentData(SpatialOverlayRenderer.InventorySelectionPaint.class));
 		assertFalse(painter.footer().forwardAvailable());
 	}
 
@@ -851,7 +857,7 @@ class SpatialOverlayRendererBackgroundTest {
 	void itemSubmenuSuppressesDetachedSiblingRowTailsAndTheReturnRestoresTheWindow() {
 		var session = new SpatialOverlayRenderer.Session();
 		var painter = new Painter();
-		var view = new SpatialInventoryView("list", true, rows(3), 0, 0, 3, true, Status.READY, 0, 0)
+		@NotNull SpatialInventoryView view = new SpatialInventoryView("list", true, rows(3), 0, 0, 5, true, Status.READY, 0, 0)
 			.withSelectedRowCenterY(0.0).withNavigation(null, true, true);
 
 		frame(session, listSnapshot(p(90, 0)), painter, NORMAL, 0, view);
@@ -867,13 +873,13 @@ class SpatialOverlayRendererBackgroundTest {
 			"the return restores the full window through the existing transitions");
 	}
 
-	private static SpatialInventoryView selectedView(int selected) {
-		return new SpatialInventoryView("list", true, rows(3), selected, 0, 3, true, Status.READY, 0, 0)
+	private static @NotNull SpatialInventoryView selectedView(int selected) {
+		return new SpatialInventoryView("list", true, rows(3), selected, 0, 5, true, Status.READY, 0, 0)
 			.withNavigation(null, true, true);
 	}
 
 	@Test
-	void selectionChangeDrawsTheOldOverlayFadeAndNewOverlayGrowthWithoutFillingANeverSelectedRow() {
+	void mappedSelectionStaysInOneFrameAndOnlyItsEmphasisFadesWhenReleaseBecomesUnavailable() {
 		var session = new SpatialOverlayRenderer.Session();
 		var painter = new Painter();
 		var radial = listSnapshot(p(90, 0));
@@ -886,21 +892,23 @@ class SpatialOverlayRendererBackgroundTest {
 		long changed = DURATION + 1;
 		frame(session, radial, painter, NORMAL, changed, selectedView(1));
 		assertFalse(((SpatialOverlayRenderer.RowPaint) painter.presentRow("r0").state().data()).selected());
-		assertEquals(214, painter.overlays("r0").getFirst().color() >>> 24,
-			"an unselected payload still draws its previously displayed overlay on the first retarget frame");
-		assertTrue(painter.overlays("r1").isEmpty(), "the new overlay starts at zero, not an opaque fill");
+		assertTrue(painter.overlays("r0").isEmpty(), "no old highlight can follow a moving row");
+		assertEquals(214, painter.overlays("r1").getFirst().color() >>> 24, "changing keys must not restart the fixed frame's fade");
 		assertFalse(painter.hasStripe("r0"), "the stripe remains foreground-selection conditional");
 		assertTrue(painter.hasStripe("r1"));
 
-		frame(session, radial, painter, NORMAL, changed + DURATION / 2, selectedView(1));
-		assertEquals(107, painter.overlays("r0").getFirst().color() >>> 24);
-		assertEquals(107, painter.overlays("r1").getFirst().color() >>> 24);
-		assertEquals(0x303030, painter.overlays("r0").getFirst().color() & 0xFFFFFF, "the RGB stays unchanged");
+		@NotNull SpatialInventoryView back = selectedView(1).withBackAffordance(true).withNavigation(null, true, false);
+		frame(session, radial, painter, NORMAL, changed, back);
+		assertEquals(214, painter.overlays("r1").getFirst().color() >>> 24);
+		frame(session, radial, painter, NORMAL, changed + DURATION / 2, back);
+		assertTrue(painter.overlays("r0").isEmpty());
+		assertEquals(161, painter.overlays("r1").getFirst().color() >>> 24, "midway between active .84 and resting .42");
+		assertEquals(0x303030, painter.overlays("r1").getFirst().color() & 0xFFFFFF, "the RGB stays unchanged");
 		assertTrue(painter.overlays("r2").isEmpty(), "zero-channel rows never gain a background");
 
-		frame(session, radial, painter, NORMAL, changed + DURATION, selectedView(1));
-		assertTrue(painter.overlays("r0").isEmpty(), "the old draw ends at quantized zero");
-		assertEquals(214, painter.overlays("r1").getFirst().color() >>> 24);
+		frame(session, radial, painter, NORMAL, changed + DURATION, back);
+		assertTrue(painter.overlays("r0").isEmpty());
+		assertEquals(107, painter.overlays("r1").getFirst().color() >>> 24);
 		assertTrue(painter.overlays("r2").isEmpty());
 	}
 

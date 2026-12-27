@@ -102,8 +102,9 @@ The client scope has eight categories:
     Deadzone and Entry Stroke Length, then Entry Dwell, then Gesture Awareness,
     then Return Ignores Gesture Awareness (present only while Gesture Awareness
     is on), then Back-Hover Dwell.
-  - Content selection: Content Intent Selection, then Inventory Selection Stay
-    Open.
+  - Content & inventory selection: Enable Intent Selection for Content,
+    Inventory Page Interaction, Inventory Edge Scroll Rate, Wheel Sensitivity,
+    Wheel Acceleration and Keep Inventory Selection Open.
 - **Channel, Sound & Notices**: Ping Channel as a full-width text input under
   Channel, followed by Ping Volume, Configuration Notice Size, and Cooldown
   Feedback under Sound and notices.
@@ -168,7 +169,8 @@ user-facing reload control.
 The following controls use vanilla-style dropdowns:
 
 - **Client:** Off-Screen Target Pointer Position, Player Info, Team Color,
-  Entity Block Geometry, Cooldown Feedback and Logging Detail.
+  Entity Block Geometry, Inventory Page Interaction, Cooldown Feedback and
+  Logging Detail.
 - **Server:** Default Channel Mode, Server Logging Detail and the Server Policy
   target type.
 
@@ -263,12 +265,13 @@ track but accepted by the configuration model places the handle at the nearer
 endpoint. For an ordinary client stepped integer control such as Wheel Opacity,
 mouse or keyboard adjustment that stays within the occupied stop preserves an
 off-stop exact value. Crossing into a different stop selects that stop's value.
-The off-screen pointer radius, virtual-pointer sensitivity and five marker
-scale sliders follow the same rule with varying numeric increments. The marker
-sliders space their stops evenly along the track. An exact midpoint projects to
-the higher stop, and each arrow-key adjustment moves one stop. Opening,
-rebuilding, or leaving a slider without input does not change its in-memory
-value. Disk persistence follows
+The same rule applies to sliders with varying increments, including the
+off-screen pointer radius, virtual-pointer sensitivity, inventory scrolling
+controls and five marker scales. The marker sliders space their stops evenly
+along the track.
+An exact midpoint projects to the higher stop, and each arrow-key adjustment
+moves one stop. Opening, rebuilding, or leaving a slider without input does
+not change its in-memory value. Disk persistence follows
 [Client configuration loading, edits, and close](#client-configuration-loading-edits-and-close).
 
 [Client configuration](../config/client.md) owns accepted ranges, clamping,
@@ -343,9 +346,26 @@ The angle control's leftmost stop is its disabled value and presents the
 complete localized `<setting name>: <off value>` label rather than a bare zero.
 A non-zero value is presented as that setting's degree value. While compatibility
 mode is enabled the control is disabled and shows the same disabled label.
-Inventory Selection Stay Open is the
-[inventory stay-open](../architecture/picking/wheel.md#inventory-selection-stay-open)
-preference.
+
+Choose **Free** or **Full Mapping** under
+[Inventory Page Interaction](../architecture/picking/wheel.md#interaction-modes).
+Free shows three sliders, each on its own row:
+
+- **Inventory Edge Scroll Rate** adjusts how fast the list scrolls when the
+  pointer is above or below the rows.
+- **Wheel Sensitivity** sets how far the list scrolls per wheel step before
+  acceleration.
+- **Wheel Acceleration** shows Off when its value is zero. Otherwise it shows
+  the exact percentage, even if the handle sits at the far left. The
+  steps get larger in the upper half of the slider.
+
+Wheel Sensitivity, Inventory Edge Scroll Rate and Virtual Pointer Sensitivity
+use the same slider stops. You can adjust each one independently.
+
+Switching to Full Mapping hides the three inventory sliders. Switching back
+restores their values, including values between stops.
+Switching modes does not change **Enable Intent Selection for Content** or
+[**Keep Inventory Selection Open**](../architecture/picking/wheel.md#inventory-selection-stay-open).
 
 ## Logging profile controls
 

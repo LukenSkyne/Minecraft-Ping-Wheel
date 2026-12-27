@@ -220,6 +220,8 @@
 	"value.pingforit.all": "Toutes",
 	"value.pingforit.compatible": "Compatible",
 	"value.pingforit.voxel_shape_only": "VoxelShape uniquement",
+	"value.pingforit.full_mapping": "Mappage complet",
+	"value.pingforit.free": "Libre",
 	"value.pingforit.hidden": "Caché",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -481,6 +483,16 @@
   ,"settings.pingforit.spatial_selector.high_contrast_enabled.tooltip": "Dessiner les séparateurs de secteurs, le cercle central de zone morte et l’anneau concentrique qui marque la longueur du trait d’entrée, tous avec un cœur clair et un bord sombre.\nDésactivé : utiliser les couleurs habituelles des repères centraux.\nActivé : utiliser des repères centraux à fort contraste."
   ,"settings.pingforit.spatial_selector.content_intent_enabled": "Activer la sélection d'intention pour le contenu"
   ,"settings.pingforit.spatial_selector.content_intent_enabled.tooltip": "Choisir le type de ping d'un objet ou d'une propriété.\nDésactivé : envoyer directement Attention.\nActivé : choisir le type de ping avant l'envoi."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode": "Navigation dans l'inventaire"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.tooltip": "Choisissez comment parcourir l'inventaire avec le pointeur."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.full_mapping.tooltip": "La première ligne apparaît dans le cadre de sélection, au centre de la liste. Pour changer de ligne, déplacez la souris verticalement ou utilisez la molette."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.free.tooltip": "Pointez la ligne à marquer. Placez le pointeur au-dessus ou en dessous des lignes pour faire défiler la liste."
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate": "Vitesse de défilement au bord de l'inventaire : %s"
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate.tooltip": "Réglez la vitesse de défilement automatique quand le pointeur se trouve au-dessus ou en dessous des lignes."
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity": "Sensibilité de la molette : %s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity.tooltip": "Réglez le nombre de lignes par cran de molette. À 1×, chaque cran fait défiler une ligne si vous tournez la molette lentement."
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration": "Accélération de la molette : %s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration.tooltip": "Plus vous tournez vite la molette dans le même sens, plus vous parcourez de lignes par cran. À 100 %%, vous pouvez en parcourir jusqu'au double. Sans accélération, la distance par cran reste fixe."
   ,"pingforit.spatial.inventory.updating": "Mise à jour…"
   ,"pingforit.spatial.inventory.unknown": "Inconnu"
   ,"pingforit.spatial.inventory.uncertain": "Incertain"
@@ -493,6 +505,10 @@
   ,"pingforit.spatial.back": "Retour"
   ,"pingforit.spatial.inventory.back": "Retour"
   ,"pingforit.spatial.inventory.forward": "Suivant"
+  ,"pingforit.spatial.inventory.scroll_hint": "Molette ↕ Faire défiler"
+  ,"pingforit.spatial.inventory.mouse_hint": "Souris ↕ Monter/descendre"
+  ,"pingforit.spatial.inventory.discovered": "Lignes trouvées : %s"
+  ,"pingforit.spatial.inventory.discovered_position": "Ligne %1$s · Total provisoire : %2$s"
   ,"pingforit.spatial.reserved": "Réservé"
   ,"pingforit.spatial.content": "Détails"
   ,"pingforit.spatial.cancel": "Retirer le marqueur"
@@ -604,7 +620,7 @@
   ,"settings.pingforit.double_click_danger_angle_degrees": "Angle de danger de double-clic : %s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "De combien la souris peut tourner entre deux clics pendant un Danger répété ; 0 désactive ce geste.\nDiminuer : garder une visée plus stable.\nAugmenter : autoriser un plus grand mouvement de souris."
   ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "Garder la sélection d'inventaire ouverte"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Comportement au relâchement pour la liste d'inventaire et le menu d'objet.\nDésactivé : relâcher valide ou ferme comme d'ordinaire.\nActivé : le premier relâchement garde le menu ouvert ; les appuis suivants valident, un maintien annule la sélection."
+  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Quand vous relâchez la touche Ping, la liste ou le menu de marquage reste ouvert. Appuyez brièvement sur Ping pour marquer votre choix. Maintenez la touche enfoncée pour annuler."
   ,"settings.pingforit.scope.client.tooltip": "Modifier les paramètres de ce client."
   ,"settings.pingforit.scope.server.tooltip": "Consulter les paramètres du serveur ; leur modification exige le niveau de permission 3."
   ,"settings.pingforit.navigation.back.tooltip": "Revenir à la vue d'ensemble de cette section."

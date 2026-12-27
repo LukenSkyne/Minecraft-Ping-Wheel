@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="900" height="466" viewBox="0 0 900 466" role="img" aria-labelledby="title desc"
+     font-family="Arial, sans-serif" font-size="18" fill="#182d42">
+  <title id="title">Full Mapping: which turns pass the angle test?</title>
+  <desc id="desc">The mouse approaches the corner from the left. Straight ahead
+    is 0 degrees and straight back is 180 degrees. The solid 120-degree arrow
+    falls inside the hatched range, 60 degrees from straight back. The dashed
+    160-degree arrow falls outside it, only 20 degrees from straight back.
+    The same angles apply below the line.</desc>
+
+  <defs>
+    <pattern id="passing-hatch" width="12" height="12" patternUnits="userSpaceOnUse"
+             patternTransform="rotate(45)">
+      <rect width="12" height="12" fill="#e7f6f3"/>
+      <path d="M0 0 V12" stroke="#9fd6cd" stroke-width="2"/>
+    </pattern>
+  </defs>
+
+  <rect width="900" height="466" fill="#fff"/>
+
+  <g text-anchor="middle">
+    <text x="450" y="40" font-size="24" font-weight="bold">Full Mapping: which turns pass the angle test?</text>
+    <text x="450" y="68" fill="#50677d">Measure from straight ahead. The same angles apply below the line.</text>
+  </g>
+
+  <!-- The shaded sector shows the upper half of the allowed directions. -->
+  <path d="M490 400 L643.21 271.44 A200 200 0 0 0 336.79 271.44 Z"
+        fill="url(#passing-hatch)" stroke="#087572" stroke-width="2.5" stroke-linejoin="round"/>
+
+  <text x="525" y="290" text-anchor="middle" font-size="20" font-weight="bold" fill="#075f5e">Passing angles</text>
+
+  <!-- Straight ahead: 0 degrees. -->
+  <path d="M490 400 H830" stroke="#50677d" stroke-width="2.5" stroke-dasharray="8 6"/>
+  <path d="M850 400 L830 391 V409 Z" fill="#50677d"/>
+  <text x="708" y="381" text-anchor="middle">Straight ahead (0°)</text>
+
+  <!-- Reverse direction: 180 degrees along the horizontal axis, with its own left arrowhead. -->
+  <path d="M490 400 H292" stroke="#50677d" stroke-width="3" stroke-dasharray="10 8"/>
+  <path d="M270 400 L290 391 V409 Z" fill="#50677d"/>
+  <text x="362" y="434" text-anchor="middle" fill="#50677d" font-weight="bold">Reverse (180°)</text>
+
+  <!-- Approach: horizontal from the left, ending before the reverse arrowhead. -->
+  <path d="M40 400 H172" stroke="#165ba8" stroke-width="5"/>
+  <path d="M190 400 L170 391 V409 Z" fill="#165ba8"/>
+  <text x="115" y="380" text-anchor="middle" font-weight="bold" fill="#165ba8">Approach</text>
+
+  <!-- Gap from the 120-degree turn to reverse: 60 degrees. -->
+  <path d="M360 400 A130 130 0 0 1 425 287.42" fill="none" stroke="#087572" stroke-width="2.5"/>
+  <text x="400" y="349" text-anchor="middle" font-weight="bold" fill="#075f5e">60°</text>
+
+  <!-- Gap from the 160-degree turn to reverse: 20 degrees. -->
+  <path d="M320 400 A170 170 0 0 1 330.25 341.86" fill="none" stroke="#b44c0a" stroke-width="2.5"/>
+  <text x="344" y="380" text-anchor="middle" font-weight="bold" fill="#b44c0a">20°</text>
+
+  <!-- 160-degree turn: only 20 degrees from reverse. -->
+  <path d="M490 400 L318.98 337.75" stroke="#b44c0a" stroke-width="5" stroke-dasharray="13 7"/>
+  <path d="M302.06 331.60 L322.05 329.30 L315.90 346.21 Z" fill="#b44c0a"/>
+  <text x="270" y="276" text-anchor="end" font-size="20" font-weight="bold" fill="#b44c0a">160° turn</text>
+  <text x="270" y="302" text-anchor="end"><tspan font-weight="bold" fill="#b44c0a">Too close:</tspan> 20° from reverse</text>
+
+  <!-- 120-degree turn: 60 degrees from reverse, inside the passing sector. -->
+  <path d="M490 400 L399 242.38" stroke="#087572" stroke-width="5"/>
+  <path d="M390 226.79 L406.79 237.88 L391.21 246.88 Z" fill="#087572"/>
+  <text x="295" y="134" font-size="20" font-weight="bold" fill="#075f5e">120° turn</text>
+  <text x="295" y="160"><tspan font-weight="bold" fill="#075f5e">Passes:</tspan> 60° from reverse</text>
+
+  <!-- Corner. -->
+  <circle cx="490" cy="400" r="8" fill="#182d42" stroke="#fff" stroke-width="2.5"/>
+  <text x="490" y="434" text-anchor="middle" font-weight="bold">Corner</text>
+</svg>

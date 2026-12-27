@@ -3,6 +3,7 @@ package nx.pingwheel.common.render;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 
 import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.serialization.JsonOps;
@@ -11,6 +12,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
@@ -18,6 +20,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ResolvableProfile;
 
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,7 +74,13 @@ class SpatialInventoryRowDisplayTest {
 		assertEquals(1, SpatialOverlayRenderer.rowDisplay(supplied).stack().getCount(), "native paint owns its icon copy");
 		var view = new SpatialInventoryView("list", true, List.of(supplied), 0, 0, 1, true,
 			SpatialInventoryView.Status.READY, 0, 0).withNavigation(null, false, true);
-		var widths = (java.util.function.ToIntFunction<net.minecraft.network.chat.FormattedText>) text -> text.getString().length() * 6;
+		// Use compact translated hint widths, not the raw key lengths: the row must determine the natural width.
+		@NotNull ToIntFunction<@NotNull FormattedText> widths = text -> {
+			if (text instanceof @NotNull Component component && component.getContents() instanceof @NotNull TranslatableContents label
+				&& (label.getKey().equals("pingforit.spatial.inventory.scroll_hint") || label.getKey().equals("pingforit.spatial.inventory.mouse_hint")))
+				return 24;
+			return text.getString().length() * 6;
+		};
 		var measured = SpatialInventoryLayout.measure(view, 1600, 1000, 9, 1, widths);
 		assertTrue(measured.width() > 200 && measured.width() <= 480,
 			"the transmitted display and full-sized long quantity, not the short fallback key, drive natural width");

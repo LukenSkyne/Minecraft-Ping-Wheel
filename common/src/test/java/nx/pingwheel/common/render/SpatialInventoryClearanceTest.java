@@ -7,6 +7,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -191,7 +193,18 @@ class SpatialInventoryClearanceTest {
 		return transformed(draw, draw.layout().left(), draw.layout().top(), draw.layout().right(), draw.layout().bottom());
 	}
 
-	private static void assertPaintedClearance(Painter painter, String frame) {
+	private static void assertPaintedClearance(@NotNull Painter painter, @NotNull String frame) {
+		@NotNull @Unmodifiable List<@NotNull Draw> rows = painter.draws.stream()
+			.filter(draw -> draw.state().data() instanceof SpatialOverlayRenderer.RowPaint).toList();
+		assertEquals(1, rows.size(), frame + ": only the retained row travels with the child");
+		@NotNull var retained = rows.getFirst().state();
+		assertEquals("retained", ((SpatialOverlayRenderer.RowPaint) retained.data()).row().key());
+		@NotNull var current = painter.panel().state();
+		assertEquals(current.x(), retained.x(), 1e-8, frame);
+		assertEquals(current.y(), retained.y(), 1e-8, frame);
+		assertEquals(current.scale(), retained.scale(), 1e-8, frame + ": the centered retained row does not shrink toward an end");
+		assertTrue(painter.draws.stream().noneMatch(draw -> draw.state().present() && (draw.state().data() instanceof SpatialOverlayRenderer.InventoryIntentPaint
+			|| draw.state().data() instanceof SpatialOverlayRenderer.InventoryRailPaint)), frame + ": the child owns navigation");
 		var panels = painter.draws.stream().filter(draw -> draw.state().data() instanceof SpatialOverlayRenderer.PanelPaint)
 			.map(SpatialInventoryClearanceTest::panelBounds).toList();
 		assertTrue(!panels.isEmpty(), "the actual inventory panel is recorded");

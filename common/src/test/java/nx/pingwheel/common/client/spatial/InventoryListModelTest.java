@@ -1,395 +1,417 @@
 package nx.pingwheel.common.client.spatial;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
 
+import nx.pingwheel.common.client.spatial.InventoryListModel.Direction;
+import nx.pingwheel.common.client.spatial.InventoryListModel.Entry;
+import nx.pingwheel.common.client.spatial.InventoryListModel.Snapshot;
+import nx.pingwheel.common.client.spatial.InventoryListModel.Status;
+import nx.pingwheel.common.config.InventoryInteractionMode;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.junit.jupiter.api.Test;
 
+import static nx.pingwheel.common.client.spatial.InventoryListModel.Side.LEFT;
+import static nx.pingwheel.common.client.spatial.InventoryListModel.Side.RIGHT;
+import static nx.pingwheel.common.config.InventoryInteractionMode.FREE;
+import static nx.pingwheel.common.config.InventoryInteractionMode.FULL_MAPPING;
+import static nx.pingwheel.common.presentation.inventory.InventoryResourceKind.FLUID;
+import static nx.pingwheel.common.presentation.inventory.InventoryResourceKind.ITEM;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Deterministic tests for {@link InventoryListModel}. Cases drive explicit
- * discovery batches, selection moves, and wheel deltas, so the assertions
- * describe ordering/selection behavior rather than any renderer or game
- * state. No timestamps, Minecraft classes, or configuration are involved.
- */
+/** Discovery, selection and fractional row coordinates, independent of input timing and rendering. */
+@NotNullByDefault
 class InventoryListModelTest {
-	@Test void mixedGroupsSortOnlyWithinDomainsAndKeepIndependentScrollFreeze() {
-		var model = new InventoryListModel(4);
-		var item = nx.pingwheel.common.presentation.inventory.InventoryResourceKind.ITEM;
-		var fluid = nx.pingwheel.common.presentation.inventory.InventoryResourceKind.FLUID;
-		model.open(List.of(new InventoryListModel.Entry(fluid, "f", "fluid", Long.MAX_VALUE, null),
-			new InventoryListModel.Entry(item, "i", "item", 2, null)), 0, 0, 0);
-		assertEquals(List.of("i", "f"), model.snapshot().entries().stream().map(InventoryListModel.Entry::key).toList());
-		model.markScrolled();
-		model.applyBatch(List.of(new InventoryListModel.Entry(item, "i2", "item", 99, null),
-			new InventoryListModel.Entry(fluid, "f2", "fluid", 1, null)));
-		assertEquals(List.of("i", "i2", "f", "f2"), model.snapshot().entries().stream().map(InventoryListModel.Entry::key).toList());
-		model.select("f"); model.retainKeys(java.util.Set.of("f", "f2"));
-		assertEquals("f", model.selectedKey());
+	private static @NotNull Entry item(@NotNull String key, long count) {
+		return new Entry(key, key, count, "common");
 	}
 
-	private static InventoryListModel.Entry entry(String key, long count) {
-		return new InventoryListModel.Entry(key, "label-" + key, count, "common");
+	private static @NotNull Entry fluid(@NotNull String key, long count) {
+		return new Entry(FLUID, key, key, count, null);
 	}
 
-	private static InventoryListModel.Entry entry(String key, long count, String quality) {
-		return new InventoryListModel.Entry(key, "label-" + key, count, quality);
-	}
-
-	private static List<String> keys(InventoryListModel model) {
-		return model.snapshot().entries().stream().map(InventoryListModel.Entry::key).toList();
-	}
-
-	private static InventoryListModel opened(int visibleRows, InventoryListModel.Entry... entries) {
-		InventoryListModel model = new InventoryListModel(visibleRows);
-		model.open(List.of(entries), 0.0, 0.0, 90.0);
+	private static @NotNull InventoryListModel open(@NotNull InventoryInteractionMode mode, int capacity,
+		@NotNull Entry @NotNull @Unmodifiable ... entries) {
+		@NotNull InventoryListModel model = new InventoryListModel(capacity, mode);
+		model.open(List.of(entries), 0, 0, 90);
 		return model;
 	}
 
-	private static void assertDirection(double bearing, InventoryListModel.Side back, InventoryListModel.Side forward) {
-		InventoryListModel.Direction direction = InventoryListModel.directionFor(bearing);
-		assertEquals(back, direction.back(), "back side at " + bearing + " degrees");
-		assertEquals(forward, direction.forward(), "forward side at " + bearing + " degrees");
+	private static @NotNull InventoryListModel numbered(@NotNull InventoryInteractionMode mode, int capacity, int count) {
+		@NotNull InventoryListModel model = new InventoryListModel(capacity, mode);
+		model.open(IntStream.range(0, count).mapToObj(i -> item("r" + i, count - i)).toList(), 0, 0, 90);
+		return model;
+	}
+
+	private static @NotNull @Unmodifiable List<@NotNull String> keys(@NotNull InventoryListModel model) {
+		return model.snapshot().entries().stream().map(Entry::key).toList();
+	}
+
+	private static void assertSelection(@NotNull InventoryListModel model, @Nullable String key, int index, double start) {
+		assertEquals(key, model.selectedKey());
+		assertEquals(index, model.selectedIndex());
+		assertEquals(start, model.windowStart());
+		@NotNull Snapshot snapshot = model.snapshot();
+		assertEquals(key, snapshot.selectedKey());
+		assertEquals(index, snapshot.selectedIndex());
+		assertEquals(start, snapshot.windowStart());
 	}
 
 	@Test
-	void capacityRelayoutKeepsKeyDiscoveryOrderingAndFractionalWheelInput() {
-		var model = opened(3, entry("a", 10), entry("b", 9), entry("c", 8), entry("d", 7), entry("e", 6));
-		model.select("c");
-		model.wheel(0.75f);
-		var before = model.snapshot();
-		model.setVisibleRows(1);
-		assertEquals(before.entries(), model.snapshot().entries());
-		assertEquals("c", model.selectedKey());
-		assertEquals(2, model.windowFirst(), "the selected key remains visible at the new capacity");
-		model.setVisibleRows(5);
-		assertEquals(0, model.windowFirst());
-		assertEquals(1, model.wheel(0.25f), "resize retains the ordinary-wheel fraction");
-		assertEquals("d", model.selectedKey());
-		model.applyBatch(List.of(entry("new", 999)));
-		assertEquals(List.of("a", "b", "c", "d", "e", "new"), keys(model), "resize never unfreezes discovery ordering");
-		assertThrows(IllegalArgumentException.class, () -> model.setVisibleRows(0));
+	void discoverySortsWithinGroupsWithStableTiesAndRetainsTheKeyUntilExplicitRemoval() {
+		@NotNull InventoryListModel model = open(FULL_MAPPING, 3,
+			fluid("FLUID:x", Long.MAX_VALUE), item("a", 10), item("ITEM:x", 20), item("c", 20));
+		assertEquals(List.of("ITEM:x", "c", "a", "FLUID:x"), keys(model));
+		assertTrue(model.applyBatch(List.of(item("z", 30))));
+		assertEquals(List.of("z", "ITEM:x", "c", "a", "FLUID:x"), keys(model));
+		assertSelection(model, "ITEM:x", 1, 0);
+		assertEquals(1, model.mappedPosition());
+		assertTrue(model.select("FLUID:x"));
+		assertFalse(model.select("missing"));
+		model.retainKeys(Set.of("FLUID:x"));
+		assertSelection(model, "FLUID:x", 0, 0);
 	}
 
 	@Test
-	void openSortsByQuantityWithStableFirstSeenTies() {
-		InventoryListModel model = opened(3, entry("a", 10), entry("b", 20), entry("c", 20), entry("d", 5));
-
-		assertEquals(List.of("b", "c", "a", "d"), keys(model));
-		assertEquals("b", model.selectedKey());
-		assertEquals(0, model.selectedIndex());
+	void sparseBatchesCoalesceDuplicatesAndUpdateEvenZeroInPlace() {
+		@NotNull InventoryListModel model = open(FREE, 3, item("a", 1));
+		assertTrue(model.applyBatch(List.of(item("b", 2), item("b", 9), item("c", 5))));
+		assertEquals(List.of("b", "c", "a"), keys(model));
+		@NotNull Entry changed = new Entry("b", "new label", 0, "rare");
+		assertFalse(model.applyBatch(List.of(changed)));
+		assertTrue(model.updateCount("c", 100));
+		assertFalse(model.updateCount("missing", 9));
+		assertEquals(List.of(changed, item("c", 100), item("a", 1)), model.snapshot().entries());
+		assertTrue(model.select("b"));
+		assertSelection(model, "b", 0, 0);
 	}
 
 	@Test
-	void pureQuantityUpdatesNeverReorder() {
-		InventoryListModel model = opened(3, entry("a", 10), entry("b", 20), entry("c", 20), entry("d", 5));
-
-		assertFalse(model.applyBatch(List.of(entry("d", 999), entry("a", 1))));
-
-		assertEquals(List.of("b", "c", "a", "d"), keys(model));
-		assertEquals(999, model.snapshot().entries().get(3).count());
-		assertEquals(1, model.snapshot().entries().get(2).count());
-	}
-
-	@Test
-	void newKeyBeforeVerticalScrollResortsAndKeepsSelectionKey() {
-		InventoryListModel model = opened(3, entry("a", 10), entry("b", 20));
-		assertEquals("b", model.selectedKey());
-
-		assertTrue(model.applyBatch(List.of(entry("z", 30))));
-
-		assertEquals(List.of("z", "b", "a"), keys(model));
-		assertEquals("b", model.selectedKey(), "selection follows its key through the resort");
-		assertEquals(1, model.selectedIndex());
-	}
-
-	@Test
-	void afterVerticalScrollExistingRowsStayFixedAndNewKeysAppendInternallySorted() {
-		InventoryListModel model = opened(3, entry("a", 10), entry("b", 20), entry("c", 30));
-		assertEquals(List.of("c", "b", "a"), keys(model));
-
-		model.glide(1);
-		assertEquals("b", model.selectedKey());
-
-		assertTrue(model.applyBatch(List.of(entry("d", 5), entry("e", 25), entry("a", 100))));
-
-		assertEquals(List.of("c", "b", "a", "e", "d"), keys(model), "existing positions fixed, new keys sorted then appended");
-		assertEquals(100, model.snapshot().entries().get(2).count(), "in-place count update keeps its row");
-		assertEquals("b", model.selectedKey());
-		assertEquals(1, model.selectedIndex());
-	}
-
-	@Test
-	void zeroCountRowsAreRetainedAndNeverDeletedWhileOpen() {
-		InventoryListModel model = opened(3, entry("a", 5), entry("b", 3));
-
-		assertFalse(model.applyBatch(List.of(entry("a", 0))));
-
-		assertEquals(List.of("a", "b"), keys(model));
-		assertEquals(0, model.snapshot().entries().get(0).count());
-		assertEquals(2, model.size());
-	}
-
-	@Test
-	void closeAndReopenSortsFreshlyDiscoveredEntries() {
-		InventoryListModel model = opened(3, entry("a", 5), entry("b", 3));
+	void fractionalAndClampedScrollFreezeExistingOrderButReopeningSortsAgain() {
+		@NotNull InventoryListModel model = open(FULL_MAPPING, 3, item("a", 10), item("b", 5));
+		assertFalse(model.scrollBy(-1));
+		assertTrue(model.applyBatch(List.of(item("c", 2), item("d", 25), item("b", 100))));
+		assertEquals(List.of("a", "b", "d", "c"), keys(model));
+		model.scrollBy(1.25);
+		model.setStatus(Status.COMPLETE);
+		@NotNull Snapshot before = model.snapshot();
 		model.close();
 		assertFalse(model.isOpen());
-		assertEquals(0, model.size());
-
-		model.open(List.of(entry("a", 1), entry("b", 9)), 0.0, 0.0, 0.0);
-
+		assertSelection(model, null, -1, 0);
+		assertFalse(model.applyBatch(List.of(item("stale", 3))));
+		model.open(before.entries(), 0, 0, 90);
 		assertTrue(model.isOpen());
-		assertEquals(List.of("b", "a"), keys(model));
-		assertEquals("b", model.selectedKey());
+		assertEquals(Status.UPDATING, model.status());
+		assertEquals(List.of("b", "d", "a", "c"), keys(model));
+		assertSelection(model, "b", 0, 0);
+		assertTrue(model.scrollBy(0.25));
+		model.applyBatch(List.of(item("new", 999)));
+		assertEquals("new", keys(model).getLast());
 	}
 
 	@Test
-	void selectionMovementAndWindowClamp() {
-		InventoryListModel model = new InventoryListModel(5);
-		model.open(
-			List.of(entry("e0", 10), entry("e1", 9), entry("e2", 8), entry("e3", 7), entry("e4", 6),
-				entry("e5", 5), entry("e6", 4), entry("e7", 3), entry("e8", 2), entry("e9", 1)),
-			10.0,
-			20.0,
-			90.0);
-
-		model.select(0);
-		assertEquals(0, model.windowFirst());
-		model.select(4);
-		assertEquals(2, model.windowFirst());
-		model.select(7);
-		assertEquals(5, model.windowFirst());
-		model.select(9);
-		assertEquals(5, model.windowFirst(), "window clamps to the last page");
-		model.select(999);
-		assertEquals(9, model.selectedIndex());
-		model.select(-3);
-		assertEquals(0, model.selectedIndex());
-		assertEquals(0, model.windowFirst());
-
-		InventoryListModel small = opened(5, entry("a", 2), entry("b", 1));
-		small.select(1);
-		assertEquals(0, small.windowFirst(), "a list shorter than the viewport starts at zero");
+	void watermarkAndSnapshotsStayIndependentOfDataChanges() {
+		@NotNull InventoryListModel model = open(FREE, 2, item("a", 1));
+		@NotNull Snapshot before = model.snapshot();
+		assertThrows(UnsupportedOperationException.class, () -> before.entries().add(item("b", 2)));
+		model.setStatus(Status.COMPLETE);
+		assertEquals(before.entries(), model.snapshot().entries());
+		model.updateCount("a", 0);
+		assertEquals(Status.COMPLETE, model.snapshot().status());
+		assertEquals(Status.UPDATING, before.status());
+		assertEquals(1, before.entries().getFirst().count());
 	}
 
 	@Test
-	void selectByKeyIsStableAndGlideClamps() {
-		InventoryListModel model = opened(3, entry("a", 10), entry("b", 20), entry("c", 30));
-
-		assertTrue(model.select("a"));
-		assertEquals(2, model.selectedIndex());
-		assertFalse(model.select("missing"));
-
-		assertEquals(0, model.glide(10), "glide cannot move past the list end");
-		assertEquals(2, model.selectedIndex());
-		assertEquals(-1, model.glide(-1));
-		assertEquals(1, model.selectedIndex());
-	}
-
-	@Test
-	void hugeAttemptedStepsSaturateWithoutOverflowAndReverseImmediately() {
-		var model = opened(3, entry("a", 10), entry("b", 9), entry("c", 8), entry("d", 7));
-		model.select(1);
-		assertEquals(2, model.glide(Integer.MAX_VALUE));
-		assertEquals("d", model.selectedKey());
-		assertEquals(0, model.glide(Integer.MAX_VALUE));
-		assertEquals(-1, model.glide(-1));
-		assertEquals("c", model.selectedKey());
-		assertEquals(-2, model.glide(Integer.MIN_VALUE));
-		assertEquals("a", model.selectedKey());
+	void freeScrollMovesOnlyTheWindowAndDirectHitsNeverRecenterIt() {
+		@NotNull InventoryListModel model = numbered(FREE, 3, 8);
+		model.initializeSelection(1);
+		assertTrue(model.scrollBy(0.25));
+		assertSelection(model, "r1", 1, 0.25);
+		model.pointAt(3, true);
+		assertSelection(model, "r3", 3, 0.25);
 		assertEquals(1, model.glide(1));
+		assertEquals(0, model.wheel(0.5f));
+		assertSelection(model, "r3", 3, 1.75);
+		assertEquals(1, model.windowFirst());
+		assertEquals(1, model.snapshot().windowFirst());
+		model.pointAt(1, false);
+		assertSelection(model, "r1", 1, 1.75);
+		assertTrue(model.setWindowStart(1));
+		assertFalse(model.setWindowStart(1));
+		assertSelection(model, "r1", 1, 1);
 	}
 
 	@Test
-	void wheelAccumulatesFractionalRowsAndSuppressesWhileBackHoverFocused() {
-		InventoryListModel model = opened(3, entry("e0", 50), entry("e1", 40), entry("e2", 30), entry("e3", 20), entry("e4", 10));
+	void freeOutsideHitSurvivesUpdatesAndResizeWithoutLosingTheWindow() {
+		@NotNull InventoryListModel model = numbered(FREE, 2, 6);
+		model.scrollBy(2.25);
+		model.pointAt(-1, true);
+		assertSelection(model, null, -1, 2.25);
+		model.applyBatch(List.of(item("r3", 0), item("new", 90)));
+		model.retainKeys(Set.of("r0", "r1", "r2", "r3", "r4", "new"));
+		model.setVisibleRows(3);
+		model.restoreSlot(0.5);
+		assertSelection(model, null, -1, 2.25);
+		model.setVisibleRows(5);
+		assertSelection(model, null, -1, 1);
+		model.pointAt(2, true);
+		assertSelection(model, "r2", 2, 1);
+	}
 
-		assertEquals(0, model.wheel(0.4f));
+	@Test
+	void freeInitializationRefreshAndAutomaticRevealDoNotFreezeOrdering() {
+		@NotNull InventoryListModel model = numbered(FREE, 3, 6);
+		model.initializeSelection(-1);
 		assertEquals(0, model.selectedIndex());
-		assertEquals(1, model.wheel(0.7f));
-		assertEquals(1, model.selectedIndex());
-		assertEquals(0, model.wheel(-0.5f));
-		assertEquals(1, model.selectedIndex());
-		assertEquals(-1, model.wheel(-0.6f));
-		assertEquals(0, model.selectedIndex());
-
-		model.setBackHoverFocused(true);
-		assertEquals(0, model.wheel(10.0f), "wheel is suppressed while Back is hovered");
-		assertEquals(0, model.selectedIndex());
-
-		model.setBackHoverFocused(false);
-		assertEquals(0, model.wheel(0.9f), "suppressed wheel must not leave a stale remainder");
-		assertEquals(1, model.wheel(0.2f));
-		assertEquals(1, model.selectedIndex());
+		model.initializeSelection(99);
+		assertSelection(model, "r2", 2, 0);
+		model.setWindowStart(0.25);
+		model.pointAt(1, false);
+		model.applyBatch(List.of(item("z", 100)));
+		assertSelection(model, "r1", 2, 1.25);
+		model.setVisibleRows(1);
+		assertSelection(model, "r1", 2, 1.25);
+		model.applyBatch(List.of(item("y", 200)));
+		assertEquals(List.of("y", "z", "r0", "r1", "r2", "r3", "r4", "r5"), keys(model));
+		assertSelection(model, "r1", 3, 2.25);
+		model.restoreSlot(-0.5);
+		assertSelection(model, "r1", 3, 3.5);
+		model.setVisibleRows(3);
+		assertSelection(model, "r1", 3, 3.5);
 	}
 
 	@Test
-	void directionForVerticalParentsKeepsBackLeft() {
-		assertDirection(0.0, InventoryListModel.Side.LEFT, InventoryListModel.Side.RIGHT);
-		assertDirection(2.0, InventoryListModel.Side.LEFT, InventoryListModel.Side.RIGHT);
-		assertDirection(358.0, InventoryListModel.Side.LEFT, InventoryListModel.Side.RIGHT);
-		assertDirection(180.0, InventoryListModel.Side.LEFT, InventoryListModel.Side.RIGHT);
-		assertDirection(178.0, InventoryListModel.Side.LEFT, InventoryListModel.Side.RIGHT);
-		assertDirection(182.0, InventoryListModel.Side.LEFT, InventoryListModel.Side.RIGHT);
-
-		assertDirection(90.0, InventoryListModel.Side.RIGHT, InventoryListModel.Side.LEFT);
-		assertDirection(10.0, InventoryListModel.Side.RIGHT, InventoryListModel.Side.LEFT);
-		assertDirection(177.0, InventoryListModel.Side.RIGHT, InventoryListModel.Side.LEFT);
-		assertDirection(270.0, InventoryListModel.Side.LEFT, InventoryListModel.Side.RIGHT);
-		assertDirection(183.0, InventoryListModel.Side.LEFT, InventoryListModel.Side.RIGHT);
+	void slotRestorationKeepsIntersectingRowsAndClampsDisjointOnes() {
+		assertEquals(4.5, InventoryListModel.restoredStart(4, -0.5, 10, 2));
+		assertEquals(2.5, InventoryListModel.restoredStart(4, 1.5, 10, 2));
+		assertTrue(InventoryListModel.restoredStart(4, Math.nextUp(-1.0), 10, 2) < 5);
+		assertTrue(InventoryListModel.restoredStart(4, Math.nextDown(1.0), 10, 1) > 3);
+		assertEquals(4, InventoryListModel.restoredStart(4, -1, 10, 2));
+		assertEquals(3, InventoryListModel.restoredStart(4, 2, 10, 2));
+		assertEquals(8, InventoryListModel.restoredStart(9, 0.25, 10, 2));
+		assertEquals(0, InventoryListModel.restoredStart(1, 0.5, 3, 5));
+		assertEquals(0, InventoryListModel.restoredStart(4, 3, 0, 2));
+		assertEquals(0, InventoryListModel.restoredStart(2, 1, 4, 0));
+		@NotNull InventoryListModel model = numbered(FREE, 5, 10);
+		model.setWindowStart(1.25);
+		model.pointAt(5, true);
+		model.setVisibleRows(2);
+		assertSelection(model, "r5", 5, 4);
+		model.setVisibleRows(5);
+		model.restoreSlot(3.75);
+		assertSelection(model, "r5", 5, 1.25);
 	}
 
 	@Test
-	void statusIsASeparateSetterFromRowData() {
-		InventoryListModel model = opened(3, entry("a", 1));
-		assertEquals(InventoryListModel.Status.UPDATING, model.status());
-		assertEquals(InventoryListModel.Status.UPDATING, model.snapshot().status());
-
-		model.setStatus(InventoryListModel.Status.COMPLETE);
-
-		assertEquals(InventoryListModel.Status.COMPLETE, model.status());
-		assertEquals(InventoryListModel.Status.COMPLETE, model.snapshot().status());
-		assertEquals(List.of("a"), keys(model), "status changes never touch rows");
+	void directHitFreezesOnlyItsLaneAndResetKeepsTheOtherLaneFrozen() {
+		@NotNull InventoryListModel model = open(FREE, 2, item("i", 2), fluid("f", 1), fluid("g", 0));
+		model.setWindowStart(0.5);
+		model.pointAt(1, true);
+		model.applyBatch(List.of(item("i2", 99), fluid("f2", 99)));
+		assertEquals(List.of("i2", "i", "f", "g", "f2"), keys(model));
+		assertSelection(model, "f", 2, 1.5);
+		model.pointAt(1, true);
+		model.pointAt(2, false);
+		model.applyProjection(List.of(item("i", 2)), Set.of("i", "f", "g", "f2"), Set.of(ITEM));
+		assertSelection(model, "f", 1, 0.5);
+		model.applyBatch(List.of(item("i3", 100), fluid("f3", 100)));
+		assertEquals(List.of("i3", "i", "f", "g", "f2", "f3"), keys(model));
+		assertSelection(model, "f", 2, 1.5);
 	}
 
 	@Test
-	void emptyDiscoveryIsALegitimateStateWithoutClientFallback() {
-		InventoryListModel model = new InventoryListModel(4);
-		model.open(List.of(), 0.0, 0.0, 90.0);
-
-		assertTrue(model.isOpen());
-		assertEquals(0, model.size());
-		assertEquals(-1, model.selectedIndex());
-		assertNull(model.selectedKey());
-		assertEquals(0, model.windowFirst());
-
-		assertTrue(model.applyBatch(List.of(entry("a", 1))));
-		assertEquals(1, model.size());
-		assertEquals("a", model.selectedKey(), "first discovered row becomes selectable after an empty open");
+	void crossingGroupsFreezesBothEvenWithoutAFreeHitButDoesNotFreezeAnUnseenGroup() {
+		for (@NotNull InventoryInteractionMode mode : InventoryInteractionMode.values()) {
+			@NotNull InventoryListModel model = open(mode, 1, item("i", 3), item("j", 2), fluid("f", 1));
+			if (mode == FREE) model.pointAt(-1, false);
+			model.scrollBy(0.25);
+			model.applyBatch(List.of(item("k", 99), fluid("g", 99)));
+			assertEquals(List.of("i", "j", "k", "g", "f"), keys(model));
+			model.scrollBy(3.5);
+			model.applyBatch(List.of(item("l", 100), fluid("h", 100)));
+			assertEquals(List.of("i", "j", "k", "l", "g", "f", "h"), keys(model));
+			if (mode == FREE) assertSelection(model, null, -1, 3.75);
+			else assertSelection(model, "f", 5, 4.75);
+		}
 	}
 
 	@Test
-	void labelAndQualityUpdateInPlaceWithoutReordering() {
-		InventoryListModel model = new InventoryListModel(3);
-		model.open(List.of(new InventoryListModel.Entry("a", "first", 5, "rare")), 0.0, 0.0, 90.0);
-
-		model.applyBatch(List.of(new InventoryListModel.Entry("a", "second", 7, "common")));
-		assertEquals("second", model.snapshot().entries().get(0).label());
-		assertEquals(7, model.snapshot().entries().get(0).count());
-		assertEquals("common", model.snapshot().entries().get(0).quality());
-
-		assertTrue(model.updateCount("a", 3));
-		assertEquals(3, model.snapshot().entries().get(0).count());
-		assertEquals("second", model.snapshot().entries().get(0).label());
-		assertFalse(model.updateCount("missing", 1));
+	void finalProjectionPrefersReintroducedKeyThenOldOrderSurvivorThenNewIndex() {
+		for (@NotNull InventoryInteractionMode mode : InventoryInteractionMode.values()) {
+			@NotNull InventoryListModel model = open(mode, 2, item("a", 2), fluid("f", 5));
+			model.applyProjection(List.of(item("b", 8), item("a", 2)), Set.of("a", "b", "f"), Set.of(ITEM));
+			assertEquals("a", model.selectedKey());
+			assertEquals(1, model.selectedIndex());
+			model.applyProjection(List.of(item("c", 9)), Set.of("b", "c", "f"), Set.of());
+			assertEquals(List.of("c", "b", "f"), keys(model));
+			assertSelection(model, "f", 2, 1);
+			model.applyProjection(List.of(item("x", 2), item("y", 1)), Set.of("x", "y"), Set.of());
+			assertSelection(model, "y", 1, 0);
+			model.retainKeys(Set.of());
+			assertSelection(model, null, -1, 0);
+			model.applyProjection(List.of(item("y", 1), item("x", 2)), Set.of("x", "y"), Set.of());
+			assertSelection(model, "x", 0, 0);
+		}
 	}
 
 	@Test
-	void snapshotEntriesAreImmutable() {
-		InventoryListModel model = opened(3, entry("a", 1));
-		List<InventoryListModel.Entry> snapshot = model.snapshot().entries();
-
-		assertThrows(UnsupportedOperationException.class, () -> snapshot.add(entry("b", 2)));
+	void fullMappingCentersContinuousPositionAndChoosesTheLowerRowAtTies() {
+		@NotNull InventoryListModel model = numbered(FULL_MAPPING, 4, 8);
+		model.selectMapped(Math.nextDown(0.5));
+		assertSelection(model, "r0", 0, 0);
+		model.selectMapped(0.5);
+		assertSelection(model, "r1", 1, 0);
+		model.selectMapped(3.25);
+		assertSelection(model, "r3", 3, 1.75);
+		assertEquals(1, model.snapshot().windowFirst());
+		assertTrue(model.scrollBy(0.25));
+		assertSelection(model, "r4", 4, 2);
+		model.setVisibleRows(1);
+		assertSelection(model, "r4", 4, 3.5);
+		model.setVisibleRows(3);
+		assertSelection(model, "r4", 4, 2.5);
+		model.restoreSlot(0);
+		assertFalse(model.setWindowStart(0));
+		assertSelection(model, "r4", 4, 2.5);
+		model.selectMapped(Double.MAX_VALUE);
+		assertSelection(model, "r7", 7, 5);
+		model.select(Integer.MIN_VALUE);
+		assertSelection(model, "r0", 0, 0);
 	}
 
 	@Test
-	void newKeyFromABatchIsIndexedOnceAndLaterUpdatesApplyInPlace() {
-		InventoryListModel model = opened(3, entry("a", 1));
-
-		assertTrue(model.applyBatch(List.of(entry("b", 2))));
-		assertEquals(List.of("b", "a"), keys(model));
-
-		assertFalse(model.applyBatch(List.of(entry("b", 5))), "a later batch updates the discovered key");
-		assertEquals(2, model.size(), "no duplicate row is created");
-		assertEquals(List.of("b", "a"), keys(model));
-		assertEquals(5, model.snapshot().entries().get(0).count());
-
-		assertTrue(model.updateCount("b", 7));
-		assertEquals(7, model.snapshot().entries().get(0).count());
-		assertTrue(model.select("b"));
-		assertEquals("b", model.selectedKey());
+	void shortFullMappingMovesWithinThePageAndFollowsTheSameKeyAcrossInsertion() {
+		@NotNull InventoryListModel model = open(FULL_MAPPING, 6, item("i", 3), fluid("f", 2), fluid("g", 1));
+		model.selectMapped(1);
+		assertTrue(model.scrollBy(0.25));
+		assertSelection(model, "f", 1, 0);
+		assertEquals(1.25, model.mappedPosition());
+		model.applyBatch(List.of(item("j", 99)));
+		assertSelection(model, "f", 2, 0);
+		assertEquals(2.25, model.mappedPosition());
+		model.setVisibleRows(1);
+		assertSelection(model, "f", 2, 2.25);
+		model.selectMapped(Math.nextDown(2.5));
+		model.applyBatch(List.of(item("k", 100), item("l", 101)));
+		assertEquals("f", model.selectedKey(), "moving to a larger index cannot round the key into its neighbor");
+		assertTrue(model.mappedPosition() < 4.5);
 	}
 
 	@Test
-	void duplicateNewKeysWithinOneBatchCoalesceIntoOneRow() {
-		InventoryListModel model = opened(3, entry("a", 1));
-
-		assertTrue(model.applyBatch(List.of(entry("b", 2), entry("b", 9), entry("c", 5))));
-
-		assertEquals(List.of("b", "c", "a"), keys(model), "a duplicate key contributes one row with its last value");
-		assertEquals(3, model.size());
-		assertTrue(model.select("b"));
-		assertTrue(model.updateCount("b", 1));
-		assertEquals(1, model.snapshot().entries().get(0).count(), "in-place update works for the coalesced row");
+	void singleRowWindowPreservesExactBoundariesInEitherDirection() {
+		for (@NotNull InventoryInteractionMode mode : InventoryInteractionMode.values()) {
+			@NotNull InventoryListModel model = numbered(mode, 1, 4);
+			assertTrue(model.scrollBy(Math.nextDown(1.0)));
+			assertEquals(0, model.windowFirst(), "a genuine near miss must not round up");
+			model.scrollBy(-1);
+			for (int i = 0; i < 10; i++) assertTrue(model.scrollBy(0.1));
+			assertEquals(1, model.windowStart());
+			model.glide(Integer.MAX_VALUE);
+			for (int i = 0; i < 25; i++) assertTrue(model.scrollBy(-0.1));
+			assertEquals(0.5, model.windowStart());
+			assertEquals(mode == FREE ? 0 : 1, model.selectedIndex());
+			assertTrue(model.scrollBy(-0.5));
+			assertFalse(model.scrollBy(-0.1));
+		}
 	}
 
 	@Test
-	void newlyIndexedKeySelectAndUpdateDoNotDisturbOrder() {
-		InventoryListModel model = opened(3, entry("a", 1));
-
-		assertTrue(model.applyBatch(List.of(entry("z", 10), entry("y", 5))));
-		assertEquals(List.of("z", "y", "a"), keys(model));
-
-		assertTrue(model.select("y"));
-		assertEquals(1, model.selectedIndex());
-
-		assertTrue(model.updateCount("z", 1));
-		assertEquals(List.of("z", "y", "a"), keys(model), "count-only updates never reorder");
-
-		assertFalse(model.applyBatch(List.of(entry("z", 2))));
-		assertEquals(List.of("z", "y", "a"), keys(model), "a later existing-key batch keeps fixed positions");
-		assertEquals("y", model.selectedKey());
+	void extremeScrollClampsWithoutDebtAndFreshInputCanUseNewRowsAtTheEnd() {
+		for (@NotNull InventoryInteractionMode mode : InventoryInteractionMode.values()) {
+			@NotNull InventoryListModel model = numbered(mode, 1, 300);
+			assertTrue(model.scrollBy(Double.MAX_VALUE));
+			assertFalse(model.scrollBy(Double.MAX_VALUE));
+			assertEquals(299, model.windowStart());
+			model.applyBatch(List.of(item("new", 999)));
+			assertEquals(299, model.windowStart());
+			assertTrue(model.scrollBy(0.25));
+			assertEquals(299.25, model.windowStart());
+			assertTrue(model.scrollBy(-Double.MAX_VALUE));
+			assertEquals(0, model.glide(Integer.MIN_VALUE));
+			assertTrue(model.scrollBy(0.25));
+			assertEquals(0.25, model.windowStart());
+		}
 	}
 
 	@Test
-	void attemptedScrollAtBoundaryFreezesLaterDiscoveryPositions() {
-		InventoryListModel model = opened(3, entry("a", 10), entry("b", 5));
-		assertEquals(0, model.glide(-1));
-		model.applyBatch(List.of(entry("new", 100)));
-		assertEquals(List.of("a", "b", "new"), keys(model), "a deliberate scroll need not change selection to freeze rows");
+	void emptyAndSingleRowsNeverScrollAndTheFirstBatchSelectsNormally() {
+		for (@NotNull InventoryInteractionMode mode : InventoryInteractionMode.values()) {
+			@NotNull InventoryListModel model = open(mode, 1);
+			model.select(10);
+			assertFalse(model.scrollBy(1));
+			assertSelection(model, null, -1, 0);
+			assertTrue(model.applyBatch(List.of(item("first", 5))));
+			assertFalse(model.scrollBy(1));
+			assertSelection(model, "first", 0, 0);
+			assertNull(model.keyAt(-1));
+			assertNull(model.keyAt(1));
+		}
 	}
 
 	@Test
-	void fractionalWheelScrollFreezesDiscoveryWithoutNeedingAWholeRow() {
-		InventoryListModel model = opened(3, entry("a", 10), entry("b", 5));
-		assertEquals(0, model.wheel(0.25f));
-		model.applyBatch(List.of(entry("new", 100)));
-		assertEquals(List.of("a", "b", "new"), keys(model));
+	void invalidInputAndBackHoverNeverContributeToLaterMovement() {
+		for (@NotNull InventoryInteractionMode mode : InventoryInteractionMode.values()) {
+			@NotNull InventoryListModel model = numbered(mode, 1, 5);
+			model.setBackHoverFocused(true);
+			assertEquals(0, model.wheel(1.75f));
+			model.setBackHoverFocused(false);
+			assertFalse(model.scrollBy(Double.NaN));
+			assertFalse(model.scrollBy(Double.POSITIVE_INFINITY));
+			assertFalse(model.scrollBy(0));
+			model.selectMapped(Double.NaN);
+			assertFalse(model.setWindowStart(Double.NEGATIVE_INFINITY));
+			assertSelection(model, "r0", 0, 0);
+			assertEquals(0, model.wheel(0.25f));
+			assertEquals(0.25, model.windowStart());
+		}
 	}
 
 	@Test
-	void translateMovesOnlyFrozenPanelGeometryAndPreservesTheWholeModel() {
-		InventoryListModel model = opened(3, entry("a", 10), entry("b", 20), entry("c", 30));
-		model.glide(1);
-		assertEquals(0, model.wheel(0.25f));
-		model.setStatus(InventoryListModel.Status.COMPLETE);
-		var before = model.snapshot();
+	void submenuReturnTranslatesOnlyThePanelWithoutChangingKeyOrFractionalPosition() {
+		for (@NotNull InventoryInteractionMode mode : InventoryInteractionMode.values()) {
+			@NotNull InventoryListModel model = numbered(mode, 1, 5);
+			model.scrollBy(1.25);
+			if (mode == FREE) model.pointAt(1, true);
+			model.setStatus(Status.COMPLETE);
+			@NotNull Snapshot before = model.snapshot();
+			model.translate(37.5, -18.25);
+			model.translate(Double.NaN, 1);
+			model.translate(1, Double.POSITIVE_INFINITY);
+			assertEquals(new Snapshot(true, before.entries(), 1, "r1", 1.25, before.direction(), Status.COMPLETE,
+				37.5, -18.25), model.snapshot());
+			model.applyBatch(List.of(item("new", 999)));
+			assertEquals("new", keys(model).getLast());
+			assertTrue(model.scrollBy(0.75));
+			assertEquals(2, model.windowStart());
+		}
+	}
 
-		model.translate(37.5, -18.25);
-		var after = model.snapshot();
+	@Test
+	void verticalParentsKeepBackLeftAtEitherPole() {
+		for (int bearing : List.of(0, 2, 358, 180, 178, 182, 270, 183)) {
+			assertEquals(new Direction(LEFT, RIGHT), InventoryListModel.directionFor(bearing));
+		}
+		for (int bearing : List.of(90, 10, 177)) {
+			assertEquals(new Direction(RIGHT, LEFT), InventoryListModel.directionFor(bearing));
+		}
+	}
 
-		assertEquals(before.axisX() + 37.5, after.axisX(), 1e-12);
-		assertEquals(before.glideBaseY() - 18.25, after.glideBaseY(), 1e-12);
-		assertEquals(before.entries(), after.entries(), "translation never reorders or updates rows");
-		assertEquals(before.selectedIndex(), after.selectedIndex());
-		assertEquals(before.selectedKey(), after.selectedKey());
-		assertEquals(before.windowFirst(), after.windowFirst());
-		assertEquals(before.direction(), after.direction());
-		assertEquals(before.status(), after.status());
-
-		model.translate(Double.NaN, 1.0);
-		model.translate(1.0, Double.POSITIVE_INFINITY);
-		assertEquals(after.axisX(), model.snapshot().axisX(), 1e-12, "non-finite deltas are inert");
-		assertEquals(after.glideBaseY(), model.snapshot().glideBaseY(), 1e-12);
-
-		assertTrue(model.applyBatch(List.of(entry("d", 5))));
-		assertEquals(List.of("c", "b", "a", "d"), keys(model), "the scroll freeze and discovery order survive translation");
-		assertEquals(1, model.wheel(0.75f), "the fractional wheel remainder survives translation");
-		assertEquals("a", model.selectedKey());
+	@Test
+	void capacityMustRemainPositiveAndModeIsRequired() {
+		assertThrows(IllegalArgumentException.class, () -> new InventoryListModel(0));
+		assertThrows(IllegalArgumentException.class, () -> new InventoryListModel(-2, FREE));
+		assertThrows(NullPointerException.class, () -> new InventoryListModel(2, null));
+		@NotNull InventoryListModel model = numbered(FREE, 1, 2);
+		assertThrows(IllegalArgumentException.class, () -> model.setVisibleRows(0));
+		assertEquals(1, model.visibleRows());
 	}
 }

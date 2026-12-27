@@ -179,6 +179,8 @@
 	"value.pingforit.all": "全部",
 	"value.pingforit.compatible": "相容",
 	"value.pingforit.voxel_shape_only": "僅 VoxelShape",
+	"value.pingforit.full_mapping": "全映射",
+	"value.pingforit.free": "自由",
 	"value.pingforit.hidden": "隱藏",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%s 公尺",
@@ -429,6 +431,16 @@
   ,"settings.pingforit.spatial_selector.high_contrast_enabled.tooltip": "以亮色內芯和深色外緣繪製扇區分隔線、中心死區圓，以及標示進入手勢長度的同心圓。\n關閉：使用一般中心參考線顏色。\n開啟：使用高對比度中心參考線。"
   ,"settings.pingforit.spatial_selector.content_intent_enabled": "啟用內容意圖選擇"
   ,"settings.pingforit.spatial_selector.content_intent_enabled.tooltip": "為物品或屬性選擇標記類型。\n關閉：直接發送注意標記。\n開啟：發送前選擇標記類型。"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode": "庫存頁互動方式"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.tooltip": "選擇如何用指標瀏覽庫存。"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.full_mapping.tooltip": "開啟清單時，第一列位於中央的選取框中。上下移動滑鼠或轉動滾輪即可切換選取項目。"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.free.tooltip": "指標從清單中央開始。直接指向想標記的物品或流體。將指標移到清單上方或下方，清單就會自動捲動。"
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate": "庫存邊緣捲動速度：%s"
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate.tooltip": "調整指標移到清單上方或下方時的自動捲動速度。靠近螢幕頂端或底端時，清單捲動得最快。"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity": "滾輪靈敏度設定：%s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity.tooltip": "設定慢速捲動時每格移動的列數。設為 1 倍時，每格移動一列。"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration": "滾輪捲動加速度：%s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration.tooltip": "連續往同一方向轉動滾輪，轉得越快，每格捲動得越遠。\n設為 100%% 時，每格的捲動距離最多可達平常的兩倍。關閉加速後，每格的距離固定。"
   ,"pingforit.spatial.inventory.updating": "更新中…"
   ,"pingforit.spatial.inventory.unknown": "未知"
   ,"pingforit.spatial.inventory.uncertain": "不確定"
@@ -441,6 +453,10 @@
   ,"pingforit.spatial.back": "返回"
   ,"pingforit.spatial.inventory.back": "返回"
   ,"pingforit.spatial.inventory.forward": "前進"
+  ,"pingforit.spatial.inventory.scroll_hint": "滾輪 ↕ 捲動清單"
+  ,"pingforit.spatial.inventory.mouse_hint": "滑鼠 ↕ 上下移動"
+  ,"pingforit.spatial.inventory.discovered": "已發現 %s 項"
+  ,"pingforit.spatial.inventory.discovered_position": "第 %1$s 項 · 已發現 %2$s 項"
   ,"pingforit.spatial.reserved": "保留"
   ,"pingforit.spatial.content": "詳細資訊"
   ,"pingforit.spatial.cancel": "移除標記"
@@ -551,8 +567,8 @@
   ,"settings.pingforit.double_click_danger_window_millis.tooltip": "連續點擊形成危險標記時，兩次點擊之間允許的最長間隔。\n減少值：需要點得更快。\n增加值：允許點得更慢。"
   ,"settings.pingforit.double_click_danger_angle_degrees": "雙擊危險角度：%s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "連續點擊危險標記時，滑鼠可以轉動多大角度；0 關閉此手勢。\n減少值：需要更穩定的瞄準。\n增加值：允許更大的轉動。"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "保持物品欄選擇開啟"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "物品欄清單與物品選單的放開行為。\n關閉：放開時照常送出或關閉。\n開啟：第一次放開保持開啟；之後點按送出，按住取消選擇。"
+  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "放開 Ping 鍵後繼續瀏覽庫存"
+  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "放開 Ping 鍵後，庫存清單或標記選單會留在畫面上。\n再次輕按 Ping 鍵即可標記，長按則取消。"
   ,"settings.pingforit.ping_volume.tooltip": "標記提示音音量。\n減少值：音量較低；0 為靜音。\n增加值：音量較高。"
   ,"settings.pingforit.ping_distance.tooltip": "能標記的目標最遠距離。\n減少值：選擇較近的目標。\n增加值：能標記更遠的目標。"
   ,"settings.pingforit.item_icon_visible.tooltip": "標記上的物品圖示。\n關閉：使用一般標記圖示。\n開啟：有物品圖示時顯示該物品的圖示。"

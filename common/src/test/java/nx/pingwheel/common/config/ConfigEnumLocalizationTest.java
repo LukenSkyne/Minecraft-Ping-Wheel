@@ -62,6 +62,13 @@ class ConfigEnumLocalizationTest {
 						assertLocalized(translations, resourceLocale, defaultLocale,
 							LanguageUtils.of("value", mode.toString()).getKey());
 					}
+					for (InventoryInteractionMode mode : InventoryInteractionMode.values()) {
+						assertLocalized(translations, resourceLocale, defaultLocale,
+							LanguageUtils.of("value", mode.toString()).getKey());
+						assertLocalized(translations, resourceLocale, defaultLocale,
+							LanguageUtils.settings("spatial_selector")
+								.path("inventory_interaction_mode", mode.toString(), "tooltip").getKey());
+					}
 					for (LoggingProfile profile : LoggingProfile.values()) {
 						assertLocalized(translations, resourceLocale, defaultLocale,
 							LanguageUtils.of("value", profile.name().toLowerCase(Locale.ROOT)).getKey());

@@ -224,6 +224,8 @@
 	"value.pingforit.all": "All",
 	"value.pingforit.compatible": "Compatible",
 	"value.pingforit.voxel_shape_only": "VoxelShape Only",
+	"value.pingforit.full_mapping": "Full Mapping",
+	"value.pingforit.free": "Free",
 	"value.pingforit.hidden": "Hidden",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -477,6 +479,16 @@
   ,"settings.pingforit.spatial_selector.high_contrast_enabled.tooltip": "Draw sector dividers, the center deadzone circle, and the concentric ring at the Entry Stroke Length radius with a light core and dark outer edge.\nOff: keep the standard center-guide colors.\nOn: use high-contrast center guides."
   ,"settings.pingforit.spatial_selector.content_intent_enabled": "Enable Intent Selection for Content"
   ,"settings.pingforit.spatial_selector.content_intent_enabled.tooltip": "Choose the Ping Type for an item or property.\nOff: send Attention directly.\nOn: choose the Ping Type before sending."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode": "Inventory Page Interaction"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.tooltip": "Choose how to browse the inventory."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.full_mapping.tooltip": "The first row appears in the selection frame at the center of the list. Move the mouse up and down or use the scroll wheel to change rows."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.free.tooltip": "The pointer starts in the middle of the list. Point at an item or fluid to select it. Move above or below the rows to scroll."
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate": "Inventory Edge Scroll Rate: %s"
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate.tooltip": "Adjust how fast the list scrolls when the pointer is above or below the rows. It scrolls fastest at the top and bottom of the screen."
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity": "Wheel Sensitivity: %s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity.tooltip": "Set how far the list moves with each notch of the mouse wheel. At 1×, a slow turn moves one row per notch."
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration": "Wheel Acceleration: %s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration.tooltip": "Turn the wheel faster in one direction to scroll farther per notch. At 100%%, each notch can move up to twice the usual distance. Turn this off for a fixed distance per notch."
   ,"pingforit.spatial.inventory.updating": "Updating…"
   ,"pingforit.spatial.inventory.unknown": "Unknown"
   ,"pingforit.spatial.inventory.uncertain": "Uncertain"
@@ -489,6 +501,10 @@
   ,"pingforit.spatial.back": "Back"
   ,"pingforit.spatial.inventory.back": "Back"
   ,"pingforit.spatial.inventory.forward": "Forward"
+  ,"pingforit.spatial.inventory.scroll_hint": "Mouse wheel ↕ Scroll"
+  ,"pingforit.spatial.inventory.mouse_hint": "Mouse ↕ Move up/down"
+  ,"pingforit.spatial.inventory.discovered": "%s found"
+  ,"pingforit.spatial.inventory.discovered_position": "Row %1$s · %2$s found"
   ,"pingforit.spatial.reserved": "Reserved"
   ,"pingforit.spatial.content": "Details"
   ,"pingforit.spatial.cancel": "Unping"
@@ -600,7 +616,7 @@
   ,"settings.pingforit.double_click_danger_angle_degrees": "Double-Click Danger Angle: %s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "How far the mouse can turn between clicks in repeated Danger; 0 turns the gesture off.\nDecrease: keep aim steadier.\nIncrease: allow more mouse turn."
   ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "Keep Inventory Selection Open"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Release behavior for the inventory list and item menu.\nOff: releasing submits or closes as usual.\nOn: the first release keeps it open; later taps submit, holding cancels the selection."
+  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Keep the inventory list or its Ping menu open when you release Ping. Tap Ping again to mark your choice, or hold it to cancel."
   ,"settings.pingforit.scope.client.tooltip": "Edit this client's settings."
   ,"settings.pingforit.scope.server.tooltip": "View server settings; editing requires permission level 3."
   ,"settings.pingforit.navigation.back.tooltip": "Return to this scope's overview."

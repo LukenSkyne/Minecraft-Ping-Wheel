@@ -20,7 +20,7 @@ a proposal to reimplement it.
 
 | Topic | Diagrams and examples |
 | --- | --- |
-| Aiming and input | [Aiming through a gap](architecture/picking/local_geometry.md) · [Entering a submenu](architecture/picking/wheel.md#headless-spatial-menu-model) · [Releasing the ping key](architecture/picking/capture.md#baseline-release-and-actual-wheel-opening) |
+| Aiming and input | [Aiming through a gap](architecture/picking/local_geometry.md) · [Entering a submenu](architecture/picking/wheel.md#headless-spatial-menu-model) · [Turning into a row menu](architecture/picking/wheel.md#moving-toward-back-or-forward) · [Releasing the ping key](architecture/picking/capture.md#baseline-release-and-actual-wheel-opening) |
 | Sending a ping | [When the client can send](architecture/presentation/presentation_snapshot.md#route-and-negotiated-session) · [Which rejection comes first](architecture/authority/target_validation.md#create-adjudication-order) |
 | Receiving a marker | [Why the chat and HUD counts can differ](architecture/presentation/inventory.md#creation-snapshot-receipt) · [What happens if a removal never arrives](architecture/markers/client-state.md#client-record-and-visual-state-transitions) |
 | Drawing a marker | [Item icons in game](architecture/rendering/hud_marker.md#painted-forms) · [Off-screen arrow placement](config/client.md#direction-indicator-safe-area) · [When an outline uses the block's shape](architecture/geometry/geometry-pipeline.md#pipeline-overview) |

@@ -179,6 +179,8 @@
 	"value.pingforit.all": "Wszystkie",
 	"value.pingforit.compatible": "Zgodny",
 	"value.pingforit.voxel_shape_only": "Tylko VoxelShape",
+	"value.pingforit.full_mapping": "Pełne mapowanie",
+	"value.pingforit.free": "Swobodny",
 	"value.pingforit.hidden": "Ukryty",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -427,6 +429,16 @@
   ,"settings.pingforit.spatial_selector.high_contrast_enabled.tooltip": "Rysuj separatory sektorów, środkowy okrąg martwej strefy oraz współśrodkowy pierścień oznaczający długość gestu wejścia, wszystkie z jasnym rdzeniem i ciemną krawędzią.\nWyłączone: używaj standardowych kolorów przewodników środkowych.\nWłączone: używaj kontrastowych przewodników środkowych."
   ,"settings.pingforit.spatial_selector.content_intent_enabled": "Włącz wybór intencji dla zawartości"
   ,"settings.pingforit.spatial_selector.content_intent_enabled.tooltip": "Wybierz typ pingu dla przedmiotu lub właściwości.\nWyłączone: wyślij od razu Uwagę.\nWłączone: wybierz typ pingu przed wysłaniem."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode": "Przeglądanie ekwipunku"
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.tooltip": "Wybierz, jak zaznaczać wiersze za pomocą wskaźnika."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.full_mapping.tooltip": "Pierwszy wiersz pojawia się w ramce zaznaczenia na środku listy. Przesuwaj mysz w górę lub w dół albo kręć kółkiem, aby zmieniać zaznaczony wiersz."
+  ,"settings.pingforit.spatial_selector.inventory_interaction_mode.free.tooltip": "Wskaż bezpośrednio wiersz, który chcesz oznaczyć. Przesuń wskaźnik powyżej lub poniżej wierszy, aby przewinąć listę."
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate": "Szybkość przewijania na krawędzi ekwipunku: %s"
+  ,"settings.pingforit.spatial_selector.inventory_edge_scroll_rate.tooltip": "Ustaw szybkość automatycznego przewijania, gdy wskaźnik jest nad listą lub pod nią."
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity": "Czułość kółka: %s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_sensitivity.tooltip": "Ustaw liczbę wierszy przewijanych o jeden ząbek kółka. Przy 1× powolny ruch o jeden ząbek przesuwa listę o jeden wiersz."
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration": "Przyspieszenie kółka: %s"
+  ,"settings.pingforit.spatial_selector.inventory_wheel_acceleration.tooltip": "Im szybciej kręcisz kółkiem w tym samym kierunku, tym więcej wierszy przewijasz na jeden ząbek. Przy 100%% możesz przewinąć nawet dwa razy więcej. Bez przyspieszenia odległość jest stała."
   ,"pingforit.spatial.inventory.updating": "Aktualizowanie…"
   ,"pingforit.spatial.inventory.unknown": "Nieznany"
   ,"pingforit.spatial.inventory.uncertain": "Niepewny"
@@ -439,6 +451,10 @@
   ,"pingforit.spatial.back": "Wstecz"
   ,"pingforit.spatial.inventory.back": "Wstecz"
   ,"pingforit.spatial.inventory.forward": "Dalej"
+  ,"pingforit.spatial.inventory.scroll_hint": "Kółko ↕ przewiń listę"
+  ,"pingforit.spatial.inventory.mouse_hint": "Mysz ↕ przesuń w górę/dół"
+  ,"pingforit.spatial.inventory.discovered": "Znaleziono: %s"
+  ,"pingforit.spatial.inventory.discovered_position": "Wiersz %1$s · znaleziono %2$s"
   ,"pingforit.spatial.reserved": "Zarezerwowane"
   ,"pingforit.spatial.content": "Szczegóły"
   ,"pingforit.spatial.cancel": "Usuń znacznik"
@@ -550,7 +566,7 @@
   ,"settings.pingforit.double_click_danger_angle_degrees": "Kąt zagrożenia podwójnego kliknięcia: %s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "Jak bardzo mysz może się obrócić między kliknięciami przy powtarzanym Niebezpieczeństwie; 0 wyłącza ten gest.\nZmniejsz: wymaga stabilniejszego celowania.\nZwiększ: pozwala na większy obrót myszą."
   ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "Zostaw wybór ekwipunku otwarty"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Zachowanie po zwolnieniu listy ekwipunku i menu przedmiotu.\nWyłączone: zwolnienie zatwierdza lub zamyka jak zwykle.\nWłączone: pierwsze zwolnienie pozostawia menu otwarte; kolejne naciśnięcia zatwierdzają, a przytrzymanie anuluje wybór."
+  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Po puszczeniu klawisza Ping lista ekwipunku lub menu oznaczeń pozostaje otwarte. Naciśnij Ping ponownie, aby oznaczyć wybraną pozycję. Przytrzymaj klawisz, aby anulować."
   ,"settings.pingforit.ping_volume.tooltip": "Głośność dźwięku pingu.\nZmniejsz: ciszej; 0 wycisza.\nZwiększ: głośniej."
   ,"settings.pingforit.ping_distance.tooltip": "Największa odległość, na jaką można oznaczyć cel.\nZmniejsz: wybieraj bliższe cele.\nZwiększ: oznaczaj dalsze cele."
   ,"settings.pingforit.item_icon_visible.tooltip": "Ikony przedmiotów na znacznikach.\nWyłączone: używaj zwykłej ikony pingu.\nWłączone: pokazuj ikonę przedmiotu, gdy jest dostępna."

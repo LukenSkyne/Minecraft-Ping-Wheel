@@ -38,6 +38,8 @@ import nx.pingwheel.common.config.EntryDwellScale;
 import nx.pingwheel.common.config.InventoryConfigValues;
 import nx.pingwheel.common.config.InventoryConfigValues.Field;
 import nx.pingwheel.common.config.InventoryConfigValues.Value;
+import nx.pingwheel.common.config.InventoryInteractionMode;
+import nx.pingwheel.common.config.InventoryWheelAccelerationScale;
 import nx.pingwheel.common.config.MarkerScale;
 import nx.pingwheel.common.config.PlayerInfoMode;
 import nx.pingwheel.common.config.ServerConfigSnapshot;
@@ -132,6 +134,17 @@ class SettingsScreenInputLayoutTest {
 	private static final String OFF_STOP_SENSITIVITY_CONFIG = """
 		{"pingforit-version":"0.5.0-pfi-beta1","spatialSelector":{"virtualPointerSensitivity":0.63}}
 		""";
+	private static final @NotNull String INVENTORY_EDGE_SCROLL_RATE_ID = "spatial_selector.inventory_edge_scroll_rate";
+	private static final @NotNull BigDecimal OFF_STOP_EDGE_SCROLL_RATE = new BigDecimal("1.12");
+	private static final @NotNull BigDecimal PROJECTED_EDGE_SCROLL_RATE_STOP = new BigDecimal("1.1");
+	private static final @NotNull String INVENTORY_WHEEL_SENSITIVITY_ID = "spatial_selector.inventory_wheel_sensitivity";
+	private static final @NotNull String INVENTORY_WHEEL_ACCELERATION_ID = "spatial_selector.inventory_wheel_acceleration";
+	private static final @NotNull String INVENTORY_SELECTION_STAY_OPEN_ID =
+		"spatial_selector.inventory_selection_stay_open_enabled";
+	private static final @NotNull BigDecimal OFF_STOP_WHEEL_SENSITIVITY = new BigDecimal("0.72");
+	private static final @NotNull BigDecimal PROJECTED_WHEEL_SENSITIVITY_STOP = new BigDecimal("0.7");
+	private static final @NotNull BigDecimal OFF_STOP_WHEEL_ACCELERATION = new BigDecimal("215");
+	private static final @NotNull BigDecimal PROJECTED_WHEEL_ACCELERATION_STOP = new BigDecimal("220");
 	private static final String ENTRY_DWELL_ID = "spatial_selector.dwell_millis";
 	private static final int ENTRY_DWELL_STOP_COUNT = 31;
 	private static final String BACK_DWELL_ID = "spatial_selector.hover_millis";
@@ -1969,6 +1982,337 @@ class SettingsScreenInputLayoutTest {
 	}
 
 	@Test
+	void inventoryInteractionModeRebuildsAfterDispatchAndRetainsHiddenInventorySliders() throws Exception {
+		withScreen(fixture -> {
+			@NotNull var screen = fixture.screen();
+			@NotNull var list = optionsList(screen);
+			@NotNull var selector = Objects.requireNonNull(fixture.config().getSpatialSelector());
+			selector.setInventoryInteractionMode(InventoryInteractionMode.FREE);
+			selector.setVirtualPointerSensitivity(OFF_STOP_SENSITIVITY);
+			selector.setInventoryEdgeScrollRate(OFF_STOP_EDGE_SCROLL_RATE);
+			selector.setInventoryWheelSensitivity(OFF_STOP_WHEEL_SENSITIVITY);
+			selector.setInventoryWheelAcceleration(OFF_STOP_WHEEL_ACCELERATION);
+			keyboardOpenCategory(screen, Category.INPUT_INTERACTION);
+
+			@NotNull var mode = dropdown(screen, InventoryInteractionMode.FREE);
+			@NotNull var rate = keyedWidget(screen, INVENTORY_EDGE_SCROLL_RATE_ID, AbstractSliderButton.class);
+			@NotNull var wheelSensitivity =
+				keyedWidget(screen, INVENTORY_WHEEL_SENSITIVITY_ID, AbstractSliderButton.class);
+			@NotNull var wheelAcceleration =
+				keyedWidget(screen, INVENTORY_WHEEL_ACCELERATION_ID, AbstractSliderButton.class);
+			@NotNull var stayOpen = keyedWidget(screen, INVENTORY_SELECTION_STAY_OPEN_ID, AbstractWidget.class);
+			@NotNull @Unmodifiable List<@NotNull ContainerEventHandler> rows = entries(screen);
+			int modeRow = rows.indexOf(entryFor(screen, mode));
+			assertEquals(List.of(rate), entryFor(screen, rate).children(),
+				"Inventory Edge Scroll Rate occupies its own full-width row");
+			assertEquals(List.of(wheelSensitivity), entryFor(screen, wheelSensitivity).children(),
+				"Inventory Wheel Sensitivity occupies its own full-width row");
+			assertEquals(List.of(wheelAcceleration), entryFor(screen, wheelAcceleration).children(),
+				"Inventory Wheel Acceleration occupies its own full-width row");
+			assertEquals(List.of(stayOpen), entryFor(screen, stayOpen).children(),
+				"Keep Inventory Selection Open occupies its own full-width row");
+			assertEquals(modeRow + 1, rows.indexOf(entryFor(screen, rate)),
+				"Inventory Edge Scroll Rate follows the interaction mode dropdown");
+			assertEquals(modeRow + 2, rows.indexOf(entryFor(screen, wheelSensitivity)),
+				"Inventory Wheel Sensitivity follows Inventory Edge Scroll Rate");
+			assertEquals(modeRow + 3, rows.indexOf(entryFor(screen, wheelAcceleration)),
+				"Inventory Wheel Acceleration follows Inventory Wheel Sensitivity");
+			assertEquals(modeRow + 4, rows.indexOf(entryFor(screen, stayOpen)),
+				"Keep Inventory Selection Open follows Inventory Wheel Acceleration");
+			assertMultiplierSliderProjection(rate, INVENTORY_EDGE_SCROLL_RATE_ID,
+				OFF_STOP_EDGE_SCROLL_RATE, PROJECTED_EDGE_SCROLL_RATE_STOP);
+			assertMultiplierSliderProjection(wheelSensitivity, INVENTORY_WHEEL_SENSITIVITY_ID,
+				OFF_STOP_WHEEL_SENSITIVITY, PROJECTED_WHEEL_SENSITIVITY_STOP);
+			assertWheelPercentSliderProjection(wheelAcceleration, INVENTORY_WHEEL_ACCELERATION_ID,
+				OFF_STOP_WHEEL_ACCELERATION, PROJECTED_WHEEL_ACCELERATION_STOP);
+
+			int saves = fixture.options().saves;
+			// Browsing and confirming the current mode must leave the mounted tree and saves untouched.
+			scrollToVisibleListWidget(list, mode, 25);
+			keyboardFocus(screen, mode);
+			double scroll = scrollToVisibleListWidget(list, mode, 25);
+			pressKey(screen, GLFW_KEY_ENTER);
+			@NotNull var menu = openMenu(screen, mode);
+			highlight(screen, menu, InventoryInteractionMode.FULL_MAPPING);
+			assertEquals(InventoryInteractionMode.FREE, selector.getInventoryInteractionMode());
+			assertTrue(hasKeyedWidget(screen, INVENTORY_EDGE_SCROLL_RATE_ID),
+				"browsing the dropdown must not hide the rate row");
+			assertTrue(hasKeyedWidget(screen, INVENTORY_WHEEL_SENSITIVITY_ID),
+				"browsing the dropdown must not hide the wheel sensitivity row");
+			assertTrue(hasKeyedWidget(screen, INVENTORY_WHEEL_ACCELERATION_ID),
+				"browsing the dropdown must not hide the wheel acceleration row");
+			assertSame(mode, dropdown(screen, InventoryInteractionMode.FREE));
+			assertEquals(saves, fixture.options().saves);
+			pressKey(screen, GLFW_KEY_ESCAPE);
+			assertNull(screen.dropdownMenu());
+			keyboardFocus(screen, mode);
+			selectByKey(screen, InventoryInteractionMode.FREE);
+			assertSame(mode, dropdown(screen, InventoryInteractionMode.FREE),
+				"confirming the current mode must not rebuild the page");
+			assertSame(rate, keyedWidget(screen, INVENTORY_EDGE_SCROLL_RATE_ID, AbstractSliderButton.class));
+			assertSame(wheelSensitivity,
+				keyedWidget(screen, INVENTORY_WHEEL_SENSITIVITY_ID, AbstractSliderButton.class));
+			assertSame(wheelAcceleration,
+				keyedWidget(screen, INVENTORY_WHEEL_ACCELERATION_ID, AbstractSliderButton.class));
+			assertEquals(saves, fixture.options().saves);
+
+			keyboardFocus(screen, mode);
+			fixture.options().onSave = () -> {
+				assertEquals(InventoryInteractionMode.FULL_MAPPING, selector.getInventoryInteractionMode());
+				assertSame(mode, dropdown(screen, InventoryInteractionMode.FULL_MAPPING),
+					"the native save callback must finish before the page is rebuilt");
+				assertTrue(widgets(screen).contains(rate),
+					"the native save callback must finish before the rate row is hidden");
+				assertTrue(widgets(screen).contains(wheelSensitivity),
+					"the native save callback must finish before the wheel sensitivity row is hidden");
+				assertTrue(widgets(screen).contains(wheelAcceleration),
+					"the native save callback must finish before the wheel acceleration row is hidden");
+			};
+			selectByKey(screen, InventoryInteractionMode.FULL_MAPPING);
+			fixture.options().onSave = null;
+
+			@NotNull var fullMapping = dropdown(screen, InventoryInteractionMode.FULL_MAPPING);
+			assertNotSame(mode, fullMapping, "confirming Full Mapping rebuilds the page after dispatch");
+			assertFocused(screen, fullMapping);
+			assertSame(list, optionsList(screen));
+			assertEquals(Math.min(scroll, list.getMaxScroll()), list.getScrollAmount(),
+				"the rebuilt page retains the scrolled viewport");
+			assertFalse(hasKeyedWidget(screen, INVENTORY_EDGE_SCROLL_RATE_ID),
+				"Inventory Edge Scroll Rate is absent in Full Mapping");
+			assertFalse(hasKeyedWidget(screen, INVENTORY_WHEEL_SENSITIVITY_ID),
+				"Inventory Wheel Sensitivity is absent in Full Mapping");
+			assertFalse(hasKeyedWidget(screen, INVENTORY_WHEEL_ACCELERATION_ID),
+				"Inventory Wheel Acceleration is absent in Full Mapping");
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				OFF_STOP_WHEEL_SENSITIVITY, OFF_STOP_WHEEL_ACCELERATION,
+				"hiding the free-mode inventory sliders retains their exact stored values without changing other multipliers");
+			assertEquals(saves + 1, fixture.options().saves);
+
+			int beforeReturnSaves = fixture.options().saves;
+			selectByKey(screen, InventoryInteractionMode.FREE);
+			@NotNull var restoredMode = dropdown(screen, InventoryInteractionMode.FREE);
+			assertNotSame(fullMapping, restoredMode);
+			assertFocused(screen, restoredMode);
+			assertSame(list, optionsList(screen));
+			@NotNull var restoredRate = keyedWidget(screen, INVENTORY_EDGE_SCROLL_RATE_ID, AbstractSliderButton.class);
+			@NotNull var restoredWheelSensitivity =
+				keyedWidget(screen, INVENTORY_WHEEL_SENSITIVITY_ID, AbstractSliderButton.class);
+			@NotNull var restoredWheelAcceleration =
+				keyedWidget(screen, INVENTORY_WHEEL_ACCELERATION_ID, AbstractSliderButton.class);
+			assertNotSame(rate, restoredRate, "returning to Free re-mounts the rate slider");
+			assertNotSame(wheelSensitivity, restoredWheelSensitivity,
+				"returning to Free re-mounts the wheel sensitivity slider");
+			assertNotSame(wheelAcceleration, restoredWheelAcceleration,
+				"returning to Free re-mounts the wheel acceleration slider");
+			assertMultiplierSliderProjection(restoredRate, INVENTORY_EDGE_SCROLL_RATE_ID,
+				OFF_STOP_EDGE_SCROLL_RATE, PROJECTED_EDGE_SCROLL_RATE_STOP);
+			assertMultiplierSliderProjection(restoredWheelSensitivity, INVENTORY_WHEEL_SENSITIVITY_ID,
+				OFF_STOP_WHEEL_SENSITIVITY, PROJECTED_WHEEL_SENSITIVITY_STOP);
+			assertWheelPercentSliderProjection(restoredWheelAcceleration, INVENTORY_WHEEL_ACCELERATION_ID,
+				OFF_STOP_WHEEL_ACCELERATION, PROJECTED_WHEEL_ACCELERATION_STOP);
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				OFF_STOP_WHEEL_SENSITIVITY, OFF_STOP_WHEEL_ACCELERATION,
+				"returning to Free must not change any stored multiplier or percentage");
+			assertEquals(beforeReturnSaves + 1, fixture.options().saves);
+		});
+	}
+
+	@Test
+	void mountedEdgeScrollRateAndSensitivitySlidersKeepOffStopValuesAndEditIndependently() throws Exception {
+		withScreen(fixture -> {
+			@NotNull var screen = fixture.screen();
+			@NotNull var list = optionsList(screen);
+			@NotNull var selector = Objects.requireNonNull(fixture.config().getSpatialSelector());
+			selector.setInventoryInteractionMode(InventoryInteractionMode.FREE);
+			selector.setVirtualPointerSensitivity(OFF_STOP_SENSITIVITY);
+			selector.setInventoryEdgeScrollRate(OFF_STOP_EDGE_SCROLL_RATE);
+			keyboardOpenCategory(screen, Category.INPUT_INTERACTION);
+
+			@NotNull var sensitivity = pageWidget(screen, SENSITIVITY_ID, AbstractSliderButton.class);
+			@NotNull var edge = pageWidget(screen, INVENTORY_EDGE_SCROLL_RATE_ID, AbstractSliderButton.class);
+			assertMultiplierSliderProjection(sensitivity, SENSITIVITY_ID,
+				OFF_STOP_SENSITIVITY, PROJECTED_SENSITIVITY_STOP);
+			assertMultiplierSliderProjection(edge, INVENTORY_EDGE_SCROLL_RATE_ID,
+				OFF_STOP_EDGE_SCROLL_RATE, PROJECTED_EDGE_SCROLL_RATE_STOP);
+
+			int projectedEdgeStop = sensitivityStopIndex(PROJECTED_EDGE_SCROLL_RATE_STOP);
+			int saves = fixture.options().saves;
+			scrollToVisibleListWidget(list, edge, 25);
+			keyboardFocus(screen, edge);
+			scrollToVisibleListWidget(list, edge, 25);
+			clickSliderAt(screen, edge, sensitivityStopPosition(projectedEdgeStop));
+			assertScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				"staying in the projected edge stop must keep the exact off-stop value");
+			assertEquals(saves, fixture.options().saves);
+
+			int nextStop = projectedEdgeStop + 1;
+			@NotNull var nextRate = VirtualPointerSensitivityScale.valueAt(nextStop);
+			clickSliderAt(screen, edge, sensitivityStopPosition(nextStop));
+			assertScaleValues(selector, OFF_STOP_SENSITIVITY, nextRate,
+				"crossing an edge stop edits only the edge scroll rate");
+			assertMultiplierSliderProjection(edge, INVENTORY_EDGE_SCROLL_RATE_ID, nextRate, nextRate);
+			assertEquals(saves + 1, fixture.options().saves);
+
+			int projectedSensitivityStop = sensitivityStopIndex(PROJECTED_SENSITIVITY_STOP);
+			saves = fixture.options().saves;
+			scrollToVisibleListWidget(list, sensitivity, 25);
+			keyboardFocus(screen, sensitivity);
+			scrollToVisibleListWidget(list, sensitivity, 25);
+			clickSliderAt(screen, sensitivity, sensitivityStopPosition(projectedSensitivityStop));
+			assertScaleValues(selector, OFF_STOP_SENSITIVITY, nextRate,
+				"staying in the projected sensitivity stop must keep the exact off-stop value");
+			assertEquals(saves, fixture.options().saves);
+
+			int nextSensitivityStop = projectedSensitivityStop + 1;
+			@NotNull var nextSensitivity = VirtualPointerSensitivityScale.valueAt(nextSensitivityStop);
+			clickSliderAt(screen, sensitivity, sensitivityStopPosition(nextSensitivityStop));
+			assertScaleValues(selector, nextSensitivity, nextRate,
+				"crossing a sensitivity stop edits only pointer sensitivity");
+			assertMultiplierSliderProjection(sensitivity, SENSITIVITY_ID, nextSensitivity, nextSensitivity);
+			assertEquals(saves + 1, fixture.options().saves);
+		});
+	}
+
+	@Test
+	void mountedInventoryWheelSlidersKeepOffStopValuesAndEditIndependently() throws Exception {
+		withScreen(fixture -> {
+			@NotNull var screen = fixture.screen();
+			@NotNull var list = optionsList(screen);
+			@NotNull var selector = Objects.requireNonNull(fixture.config().getSpatialSelector());
+			selector.setInventoryInteractionMode(InventoryInteractionMode.FREE);
+			selector.setVirtualPointerSensitivity(OFF_STOP_SENSITIVITY);
+			selector.setInventoryEdgeScrollRate(OFF_STOP_EDGE_SCROLL_RATE);
+			selector.setInventoryWheelSensitivity(OFF_STOP_WHEEL_SENSITIVITY);
+			selector.setInventoryWheelAcceleration(OFF_STOP_WHEEL_ACCELERATION);
+			keyboardOpenCategory(screen, Category.INPUT_INTERACTION);
+
+			@NotNull var wheelSensitivity = pageWidget(screen, INVENTORY_WHEEL_SENSITIVITY_ID, AbstractSliderButton.class);
+			@NotNull var wheelAcceleration = pageWidget(screen, INVENTORY_WHEEL_ACCELERATION_ID, AbstractSliderButton.class);
+			assertMultiplierSliderProjection(wheelSensitivity, INVENTORY_WHEEL_SENSITIVITY_ID,
+				OFF_STOP_WHEEL_SENSITIVITY, PROJECTED_WHEEL_SENSITIVITY_STOP);
+			assertWheelPercentSliderProjection(wheelAcceleration, INVENTORY_WHEEL_ACCELERATION_ID,
+				OFF_STOP_WHEEL_ACCELERATION, PROJECTED_WHEEL_ACCELERATION_STOP);
+
+			int projectedSensitivityStop = sensitivityStopIndex(PROJECTED_WHEEL_SENSITIVITY_STOP);
+			int saves = fixture.options().saves;
+			revealSlider(screen, list, wheelSensitivity);
+			clickSliderAt(screen, wheelSensitivity, sensitivityStopPosition(projectedSensitivityStop));
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				OFF_STOP_WHEEL_SENSITIVITY, OFF_STOP_WHEEL_ACCELERATION,
+				"staying in the projected wheel sensitivity stop must keep the exact off-stop value");
+			assertMultiplierSliderProjection(wheelSensitivity, INVENTORY_WHEEL_SENSITIVITY_ID,
+				OFF_STOP_WHEEL_SENSITIVITY, PROJECTED_WHEEL_SENSITIVITY_STOP);
+			assertEquals(saves, fixture.options().saves);
+
+			int nextSensitivityStop = projectedSensitivityStop + 1;
+			@NotNull var nextSensitivity = VirtualPointerSensitivityScale.valueAt(nextSensitivityStop);
+			clickSliderAt(screen, wheelSensitivity, sensitivityStopPosition(nextSensitivityStop));
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				nextSensitivity, OFF_STOP_WHEEL_ACCELERATION,
+				"crossing a wheel sensitivity stop edits only wheel sensitivity");
+			assertMultiplierSliderProjection(wheelSensitivity, INVENTORY_WHEEL_SENSITIVITY_ID,
+				nextSensitivity, nextSensitivity);
+			assertEquals(saves + 1, fixture.options().saves);
+
+			int projectedAccelerationStop = wheelScaleStopIndex(PROJECTED_WHEEL_ACCELERATION_STOP);
+			saves = fixture.options().saves;
+			revealSlider(screen, list, wheelAcceleration);
+			clickSliderAt(screen, wheelAcceleration,
+				wheelScaleStopPosition(projectedAccelerationStop)
+					+ 0.25 / (InventoryWheelAccelerationScale.LAST_INDEX + 1));
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				nextSensitivity, OFF_STOP_WHEEL_ACCELERATION,
+				"staying in the projected wheel acceleration stop must keep the exact off-stop value");
+			assertWheelPercentCaption(wheelAcceleration, INVENTORY_WHEEL_ACCELERATION_ID, OFF_STOP_WHEEL_ACCELERATION);
+			assertEquals(saves, fixture.options().saves);
+
+			int nextAccelerationStop = projectedAccelerationStop + 1;
+			@NotNull var nextAcceleration = InventoryWheelAccelerationScale.valueAt(nextAccelerationStop);
+			clickSliderAt(screen, wheelAcceleration, wheelScaleStopPosition(nextAccelerationStop));
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				nextSensitivity, nextAcceleration,
+				"crossing a wheel acceleration stop edits only wheel acceleration");
+			assertWheelPercentSliderProjection(wheelAcceleration, INVENTORY_WHEEL_ACCELERATION_ID,
+				nextAcceleration, nextAcceleration);
+			assertEquals(saves + 1, fixture.options().saves);
+
+			revealSlider(screen, list, wheelSensitivity);
+			saves = fixture.options().saves;
+			@NotNull var minimumSensitivity = VirtualPointerSensitivityScale.valueAt(0);
+			clickSliderAt(screen, wheelSensitivity, 0.0);
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				minimumSensitivity, nextAcceleration,
+				"the wheel sensitivity left endpoint writes only its minimum multiplier");
+			assertMultiplierSliderProjection(wheelSensitivity, INVENTORY_WHEEL_SENSITIVITY_ID,
+				minimumSensitivity, minimumSensitivity);
+			assertEquals(saves + 1, fixture.options().saves);
+
+			clickSliderAt(screen, wheelSensitivity,
+				0.25 / (VirtualPointerSensitivityScale.LAST_INDEX + 1));
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				minimumSensitivity, nextAcceleration,
+				"staying in the minimum wheel sensitivity stop must not write another value");
+			assertEquals(saves + 1, fixture.options().saves);
+
+			@NotNull var maximumSensitivity =
+				VirtualPointerSensitivityScale.valueAt(VirtualPointerSensitivityScale.LAST_INDEX);
+			clickSliderAt(screen, wheelSensitivity, 1.0);
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				maximumSensitivity, nextAcceleration,
+				"the wheel sensitivity right endpoint writes only its maximum multiplier");
+			assertMultiplierSliderProjection(wheelSensitivity, INVENTORY_WHEEL_SENSITIVITY_ID,
+				maximumSensitivity, maximumSensitivity);
+			assertEquals(saves + 2, fixture.options().saves);
+
+			revealSlider(screen, list, wheelAcceleration);
+			saves = fixture.options().saves;
+			clickSliderAt(screen, wheelAcceleration, 0.0);
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				maximumSensitivity, BigDecimal.ZERO,
+				"selecting the wheel acceleration Off stop writes only zero for wheel acceleration");
+			assertWheelPercentCaption(wheelAcceleration, INVENTORY_WHEEL_ACCELERATION_ID, BigDecimal.ZERO);
+			assertEquals(saves + 1, fixture.options().saves);
+
+			clickSliderAt(screen, wheelAcceleration,
+				0.25 / (InventoryWheelAccelerationScale.LAST_INDEX + 1));
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				maximumSensitivity, BigDecimal.ZERO,
+				"staying in the Off stop must keep zero without another write");
+			assertEquals(saves + 1, fixture.options().saves);
+
+			clickSliderAt(screen, wheelAcceleration, 1.0);
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				maximumSensitivity, new BigDecimal("300"),
+				"the wheel acceleration right endpoint writes only its 300 percent boundary");
+			assertWheelPercentCaption(wheelAcceleration, INVENTORY_WHEEL_ACCELERATION_ID, new BigDecimal("300"));
+			assertEquals(saves + 2, fixture.options().saves);
+
+			clickSliderAt(screen, wheelAcceleration, wheelScaleStopPosition(20));
+			assertInventoryScaleValues(selector, OFF_STOP_SENSITIVITY, OFF_STOP_EDGE_SCROLL_RATE,
+				maximumSensitivity, new BigDecimal("100"),
+				"the 100 percent stop remains an interior boundary between both stop regions");
+			assertWheelPercentCaption(wheelAcceleration, INVENTORY_WHEEL_ACCELERATION_ID, new BigDecimal("100"));
+			assertEquals(saves + 3, fixture.options().saves);
+		});
+	}
+
+	@Test
+	void tinyHandwrittenWheelAccelerationKeepsItsValueWithTheHandleAtOff() throws Exception {
+		withScreen(fixture -> {
+			@NotNull var selector = Objects.requireNonNull(fixture.config().getSpatialSelector());
+			selector.setInventoryInteractionMode(InventoryInteractionMode.FREE);
+			@NotNull BigDecimal tiny = new BigDecimal("1E-500");
+			selector.setInventoryWheelAcceleration(tiny);
+			keyboardOpenCategory(fixture.screen(), Category.INPUT_INTERACTION);
+			@NotNull var slider = pageWidget(fixture.screen(), INVENTORY_WHEEL_ACCELERATION_ID, AbstractSliderButton.class);
+			assertEquals(0.0, sliderPosition(slider));
+			assertEquals(tiny, selector.getInventoryWheelAcceleration());
+			assertEquals(Component.translatable(SETTINGS_KEY_PREFIX + INVENTORY_WHEEL_ACCELERATION_ID,
+				LanguageUtils.UNIT_PERCENT.get("1E-500")).getString(), slider.getMessage().getString());
+		});
+	}
+
+	@Test
 	void mountedEntryDwellSliderWritesAllThirtyOneStopsOnPointerInput() throws Exception {
 		withScreen(fixture -> {
 			var screen = fixture.screen();
@@ -2767,9 +3111,74 @@ class SettingsScreenInputLayoutTest {
 		throw new AssertionError("the confirmed scale does not contain the " + stop.toPlainString() + " stop");
 	}
 
-	private static double sensitivityStopPosition(int interiorIndex) {
+	private static void assertMultiplierSliderProjection(@NotNull AbstractSliderButton slider, @NotNull String settingId,
+		@NotNull BigDecimal storedValue, @NotNull BigDecimal projectedStop) throws ReflectiveOperationException {
+		assertEquals(Component.translatable(SETTINGS_KEY_PREFIX + settingId,
+				storedValue.stripTrailingZeros().toPlainString() + "×").getString(),
+			slider.getMessage().getString());
+		assertEquals(sensitivityStopPosition(sensitivityStopIndex(projectedStop)), sliderPosition(slider), 1e-12,
+			settingId + " handle must project to the nearest stop for " + storedValue.toPlainString());
+		assertNotNull(slider.getTooltip());
+	}
+
+	private static void assertWheelPercentSliderProjection(@NotNull AbstractSliderButton slider, @NotNull String settingId,
+		@NotNull BigDecimal storedValue, @NotNull BigDecimal projectedStop) throws ReflectiveOperationException {
+		assertWheelPercentCaption(slider, settingId, storedValue);
+		assertEquals(wheelScaleStopPosition(wheelScaleStopIndex(projectedStop)), sliderPosition(slider), 1e-12,
+			settingId + " handle must project to the nearest stop for " + storedValue.toPlainString());
+		assertNotNull(slider.getTooltip());
+	}
+
+	private static void assertWheelPercentCaption(@NotNull AbstractSliderButton slider, @NotNull String settingId,
+		@NotNull BigDecimal storedValue) {
+		final @NotNull Component renderedValue = storedValue.signum() == 0
+			? LanguageUtils.VALUE_OFF
+			: Component.translatable(LanguageUtils.UNIT_PERCENT.getKey(),
+				Component.literal(OptionUtils.formatDecimal(storedValue)));
+		assertEquals(Component.translatable(SETTINGS_KEY_PREFIX + settingId, renderedValue).getString(),
+			slider.getMessage().getString(),
+			settingId + " must display the exact percentage or localized Off value");
+	}
+
+	private static int wheelScaleStopIndex(@NotNull BigDecimal stop) {
+		for (int index = 0; index <= InventoryWheelAccelerationScale.LAST_INDEX; index++) {
+			if (InventoryWheelAccelerationScale.valueAt(index).compareTo(stop) == 0) return index;
+		}
+		throw new AssertionError("the confirmed wheel scale does not contain the " + stop.toPlainString() + " stop");
+	}
+
+	private static double wheelScaleStopPosition(int index) {
+		if (index == 0) return 0.0;
+		if (index == InventoryWheelAccelerationScale.LAST_INDEX) return 1.0;
+		return (index + 0.5) / (InventoryWheelAccelerationScale.LAST_INDEX + 1);
+	}
+
+	private static void assertInventoryScaleValues(@NotNull SpatialSelectorSettings selector,
+		@NotNull BigDecimal sensitivity, @NotNull BigDecimal edgeScrollRate,
+		@NotNull BigDecimal wheelSensitivity, @NotNull BigDecimal wheelAcceleration, @NotNull String message) {
+		assertScaleValues(selector, sensitivity, edgeScrollRate, message);
+		assertEquals(0, wheelSensitivity.compareTo(selector.getInventoryWheelSensitivity()), message);
+		assertEquals(0, wheelAcceleration.compareTo(selector.getInventoryWheelAcceleration()), message);
+	}
+
+	private static void revealSlider(@NotNull SettingsScreen screen,
+		SettingsScreen.@NotNull SettingsOptionsList list, @NotNull AbstractSliderButton slider) {
+		scrollToVisibleListWidget(list, slider, 25);
+		keyboardFocus(screen, slider);
+		scrollToVisibleListWidget(list, slider, 25);
+	}
+
+	private static void assertScaleValues(@NotNull SpatialSelectorSettings selector, @NotNull BigDecimal sensitivity,
+		@NotNull BigDecimal edgeScrollRate, @NotNull String message) {
+		assertEquals(0, sensitivity.compareTo(selector.getVirtualPointerSensitivity()), message);
+		assertEquals(0, edgeScrollRate.compareTo(selector.getInventoryEdgeScrollRate()), message);
+	}
+
+	private static double sensitivityStopPosition(int index) {
+		if (index == 0) return 0.0;
+		if (index == VirtualPointerSensitivityScale.LAST_INDEX) return 1.0;
 		// The host's IntRange centers an interior position in its bin.
-		return (interiorIndex + 0.5) / (VirtualPointerSensitivityScale.LAST_INDEX + 1);
+		return (index + 0.5) / (VirtualPointerSensitivityScale.LAST_INDEX + 1);
 	}
 
 	private static BigDecimal sensitivity(ConfigHandler<ClientConfig> handler) {
