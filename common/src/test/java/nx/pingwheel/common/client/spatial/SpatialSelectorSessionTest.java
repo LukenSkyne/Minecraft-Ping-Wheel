@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -24,7 +25,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import nx.pingwheel.common.client.spatial.NativeSelectorInput.CursorSample;
+import nx.pingwheel.common.client.spatial.SpatialController.Point;
 import nx.pingwheel.common.client.spatial.SpatialController.PrimaryPress;
+import nx.pingwheel.common.client.spatial.SpatialController.Viewport;
 import nx.pingwheel.common.config.InventoryInteractionMode;
 import nx.pingwheel.common.config.SpatialSelectorSettings;
 import nx.pingwheel.common.config.WheelControlMode;
@@ -1642,6 +1646,55 @@ class SpatialSelectorSessionTest {
 		return settings;
 	}
 
+	private static @NotNull SpatialSelectorSession<@NotNull String> systemSession(long sequence) {
+		@NotNull SpatialSelectorSettings settings = controls(WheelControlMode.LEFT_CLICK_ONLY, true);
+		settings.setUseSystemCursor(true);
+		settings.setVirtualPointerSensitivity(BigDecimal.TWO);
+		return new SpatialSelectorSession<>(target("ordinary", "entity", false), Map.of(), settings.snapshot(),
+			new SpatialSelectorSession.ContentFence(sequence, 42, 53, "ordinary"), new Content(), GEOMETRY);
+	}
+
+	@Test void aStationarySystemCursorReprojectsDuringThePanButCallbacksCanStillUseThePaintedViewport() {
+		@NotNull SpatialSelectorSession<@NotNull String> session = systemSession(31);
+		assertTrue(session.open(0));
+		@NotNull Viewport root = new Viewport(400, 300, 0, 0);
+		@NotNull CursorSample still = new CursorSample(120, 150, false, false);
+		session.applySystemCursor(root, still, 1);
+		session.moveGui(80, 100, 1); // Neither pre-open replay nor virtual sensitivity may displace this hit.
+		assertEquals("intent", session.radialSnapshot().focusId());
+		assertFalse(session.onPaintedPage());
+		@NotNull SpatialSelectorSession<@NotNull String> other = systemSession(32);
+		assertTrue(other.open(0));
+		other.applySystemCursor(root, still, 1);
+		session.markPresented(other.snapshot(), Set.of("intent"));
+		assertNull(session.paintedViewport());
+		session.markPresented(session.snapshot(), Set.of("intent"));
+		assertTrue(session.onPaintedPage());
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(2));
+		assertFalse(session.onPaintedPage());
+		assertEquals(new Point(-80, 0), current(session).origin());
+		assertNull(session.radialSnapshot().focusId());
+		@NotNull Viewport halfway = new Viewport(400, 300, 40, 0);
+		session.applySystemCursor(halfway, still, 82);
+		assertEquals(new Point(-120, 0), session.radialSnapshot().pointer());
+		assertNotNull(session.radialSnapshot().focusId());
+		assertFalse(session.radialSnapshot().radialStrokeReached());
+		assertEquals(root, session.paintedViewport());
+		session.markPresented(session.snapshot(), Set.of());
+		assertTrue(session.onPaintedPage());
+		session.constrainPointer(new Viewport(400, 300, 80, 0), 162);
+		assertEquals(new Point(-160, 0), session.radialSnapshot().pointer());
+		assertTrue(session.radialSnapshot().radialStrokeReached());
+		assertEquals(halfway, session.paintedViewport());
+		session.applySystemCursor(halfway, still, 163);
+		assertFalse(session.radialSnapshot().radialStrokeReached());
+		assertEquals(PrimaryPress.CONFIRM, session.pressPrimary(163));
+		assertTrue(session.radialSnapshot().trail().isEmpty());
+		session.abort();
+		assertNull(session.paintedViewport());
+		assertFalse(session.onPaintedPage());
+	}
+
 	@ParameterizedTest @CsvSource({"PING_KEY_ONLY, false, true, true", "PING_KEY_AND_LEFT_CLICK, true, false, true",
 		"PING_KEY_AND_LEFT_CLICK, false, false, false", "LEFT_CLICK_ONLY, true, false, false"})
 	void holdFreezesTurnAndDwellAdmissionIndependentlyOfTheStoredGesturePreference(
@@ -2812,6 +2865,35 @@ class SpatialSelectorSessionTest {
 			slots.put(type, new PreciseCaptureRefresh.Slot(revision, inputs, outcome));
 		}
 		return new PreciseCaptureRefresh.Published(revision, revision, inputs, slots);
+	}
+
+	@Test void aPaintedSystemCursorPageNeverSubstitutesForAnAcknowledgedPreciseLeaf() {
+		@NotNull var token = new nx.pingwheel.common.interaction.ActiveInteraction().begin();
+		@NotNull Object level = new Object();
+		@NotNull SpatialSelectorSession<@NotNull String> session = systemSession(token.sequence());
+		session.beginLivePrecise(token, level);
+		assertTrue(session.open(0));
+		@NotNull Viewport root = new Viewport(400, 300, 0, 0);
+		session.applySystemCursor(root, new CursorSample(160, 190, false, false), 1);
+		session.markPresented(session.snapshot(), Set.of("precise"));
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(2));
+		assertTrue(session.updatePrecise(publication(token, level, 1, 10, true), 3));
+		SpatialController.@NotNull ChoiceView block = current(session).choices().stream()
+			.filter(choice -> choice.id().equals("precise:block")).findFirst().orElseThrow();
+		double radians = Math.toRadians(block.startDegrees() + block.spanDegrees() / 2);
+		@NotNull Viewport centered = new Viewport(400, 300, 40, -40);
+		session.applySystemCursor(centered, new CursorSample(200 + 80 * Math.sin(radians), 150 - 80 * Math.cos(radians), true, true), 4);
+		assertEquals(block.id(), current(session).focusId());
+		assertTrue(session.markPresented(session.snapshot(), Set.of()).isEmpty());
+		assertTrue(session.onPaintedPage());
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(5));
+		@NotNull var painted = session.markPresented(session.snapshot(), Set.of(block.id())).orElseThrow();
+		assertTrue(session.updatePrecise(publication(token, level, 2, 20, true), 6));
+		assertTrue(session.onPaintedPage());
+		assertEquals(PrimaryPress.CONFIRM, session.pressPrimary(7));
+		@NotNull var intent = assertInstanceOf(SelectorIntent.CreateTarget.class, session.releaseIntent(7));
+		assertSame(painted.choices().get(block.id()), intent.candidate());
+		assertEquals(1, intent.presentationRevision());
 	}
 
 	@Test void livePrecisePressRequiresTheLastPaintedLeafEvenWhenItsInstalledStateIsTheOpposite() {

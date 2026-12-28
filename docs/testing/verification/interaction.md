@@ -34,15 +34,21 @@ resource bounds. A 4097th sample discards all history until a new hold.
 The gesture cases in `ClientPingRuntimeInteractionTest` add crossing before and
 after the wait, frozen settings, an independent long press, release and abort
 paths, one-time selector entry, dwell and trail history, and native ownership. A
-sensitivity case distinguishes raw GUI displacement for shortcut eligibility from
-replay and subsequent pointer movement. Replay and later movement use the
-press-frozen multiplier once per sample. It also covers re-priming without added
-travel and fractional movement on a new hold with a different multiplier.
+sensitivity case checks that raw GUI displacement determines whether the
+shortcut applies. Replay and later virtual pointer movement use the sensitivity
+captured for the hold once per sample. Resetting the starting position adds no
+travel. A new hold tests fractional movement with a different multiplier.
 
 A replayed trajectory can reach a Full Mapping inventory list and its Forward
 stroke. `ClientPingRuntimeInteractionTest` checks that the first native
 baseline capture preserves the turn corner, while a later baseline loss
 discards the corner so the next sample does not complete the turn.
+
+In **Left Click Only** with **Use System Cursor** on, the runtime test moves
+the mouse left to open the wheel early. The simulated cursor reports the
+center. The wheel opens with no focus or trail. Clicking the deadzone cancels
+the wheel. Releasing Ping then sends nothing. A later tap sends Attention,
+the default ping.
 
 Configuration persistence is under
 [configuration verification](configuration-ui.md#inventory-and-spatial-selector-configuration).
@@ -71,6 +77,12 @@ requires the last version recorded as drawn to be selectable.
 `ClientPingRuntimeInteractionTest` releases Ping before or after entering
 Precise. Live refresh continues in both cases. The click confirms the drawn
 candidate once without another live cast.
+
+With the system cursor, clicking Block does nothing when only the
+Precise page (`SpatialSelectorSessionTest`) or a different leaf
+(`ClientPingRuntimeInteractionTest`) is recorded as drawn. Both tests then
+record Block, refresh its candidate and click before the next draw. The
+click confirms the previously drawn candidate.
 
 These checks cover the capture and selection model. Live network refresh timing
 and the painted overlay remain outside them.
@@ -209,6 +221,16 @@ confirms the property action between the circles or navigates at or beyond the
 outer circle. A deadzone press reports `ABANDON` while the session stays
 active. An abort prevents a later press or release from reviving it.
 
+`SpatialControllerTest` holds the system cursor at a fractional GUI position.
+Shifting the view brings the pointer to the stroke and changes a click from
+confirmation to navigation without adding a trail. While pointing is paused,
+the controller ignores clicks and stays active.
+
+In `SpatialSelectorSessionTest`, a pan puts a stationary cursor beyond the
+stroke. A click in the last drawn view, still short of the stroke, returns
+`CONFIRM`. A draw from another session does not count. Navigation leaves the
+new page unpainted. Aborting clears the recorded view.
+
 These are headless model and session fixtures. They do not open a game screen or
 draw an overlay.
 
@@ -301,16 +323,30 @@ probe checks that the filter polls the opposite Control only when exactly one
 Control key is claimed for a same-window macOS Control-left press.
 When the filter clears the Control modifier, the left click does not match a
 right-button binding.
-`NativeSelectorMixinContractTest` checks the client
-hook targets, the non-cancellable `KeyMapping` click and state notifications,
-the cancellable `InputConstants.isKeyDown` mask shared by re-grab, modifier and
-debug checks, and inclusion of `InputConstantsMixin` and `KeyMappingMixin` in
-every loader configuration. Its mouse-press bytecode checks show that the
-rewrite targets only the modifiers argument. The wheel hook anchors at the
-first window lookup before the macOS flag read. Both the wheel hook and the
-vanilla press callback read the modifier slot targeted by the rewrite. These
-checks inspect compiled annotations and instructions. Applying the Mixin and
-running on macOS require separate checks.
+
+`NativeSelectorMixinContractTest` checks the client hook targets, the
+non-cancellable `KeyMapping` click and state notifications and the cancellable
+`InputConstants.isKeyDown` mask shared by re-grab, modifier and debug checks.
+The Common, Forge and NeoForge manifests each register `InputConstantsMixin`,
+`KeyMappingMixin` and `WindowMixin` once on the client side.
+
+The test inspects compiled annotations and instructions. It finds
+non-cancellable hooks at the start of `onEnter` and the end of `onFocus`.
+`WindowMixin` calls the corresponding client handlers without replacing
+the GLFW callbacks. An optional hook targets the second return in `onMove`
+(`ordinal = 1`). The redirect in `grabMouse` targets only the native call
+that can reposition the cursor.
+
+The `setIgnoreFirstMove` hook calls `onMouseDisplayResized`. The test finds
+no direct call in that hook to report a capture change or reset the selector's
+input baseline. Separate hooks report capture changes at the end of `grabMouse`
+and `releaseMouse`.
+
+The mouse-press rewrite targets only the modifiers argument. The wheel hook
+anchors at the first window lookup before the macOS flag read. Both the wheel
+hook and the vanilla press callback read the modifier slot targeted by the
+rewrite.
+
 `PassiveWheelClickMixinTest` invokes the Fabric
 registration and reset handlers with a test map. The Attack and movement
 entries survive a matching wheel binding. Both `WheelClickMappingTest`
@@ -332,9 +368,150 @@ the hold and that a new key can still take ownership after a rebind.
 Exit animation failure and a local row display fallback exercise the distinction
 between discarding optional work and aborting an active interaction.
 
-These are headless runtime, recording-port and mixin-contract fixtures. They
-drive selector state through headless ports and record paint calls, but they do
-not create a game window or draw pixels in it.
+### System cursor position and movement
+
+With [Use System Cursor](../../architecture/picking/wheel.md#system-cursor)
+active, `NativeSelectorInputTest` distinguishes position from movement:
+
+- **Position.** The adapter maps the polled position to GUI coordinates using
+  the HUD's fractional dimensions. Separate checks verify that the callbacks
+  send no movement to the virtual pointer.
+- **Delayed movement.** A poll can report a new position before the mouse
+  movement callback arrives. The first poll after a matching callback counts
+  the move once on the affected axis. A duplicate adds nothing.
+- **Interrupted movement.** A page change, resize or cursor reset discards
+  pending movement. So do leaving and re-entering the window, an invalid
+  position read and an invalid move.
+- **Missing samples.** The adapter requires a valid, focused window where the
+  wheel owns input and vanilla does not hold the mouse grab. A poll yields a
+  sample only if the window reports hover and the position is finite and
+  inside its bounds.
+- **Dragging outside.** An out-of-bounds or non-finite move pauses pointing
+  immediately in the owned window. The adapter keeps ownership. In the case
+  without a leave callback, an in-bounds move restores sampling on its own.
+- **Re-entry.** A reliable position suffices. With simulated Wayland input,
+  opening, re-entry and input resets each require a new move inside the
+  window. A resize notification clears pending movement but leaves an
+  already reliable position usable. It cannot make a stale position valid.
+
+### System cursor ownership
+
+`WheelMouseCaptureLifecycleTest` starts with a simulated mouse that Minecraft
+has grabbed. As the wheel takes control, the test records one release, one
+centering request and one read of the actual position. Closing normally
+restores the grab once without camera movement. In the Wayland case, the
+wheel restores the grab on close without requesting a cursor move at either
+transition.
+
+When the platform ignores the centering request, the tests check two cases:
+
+- **Grabbed.** Even without a position callback, vanilla's cached coordinates
+  match the actual position after release, not the requested center.
+- **Free and outside the window.** The wheel keeps ownership without a usable
+  position. It neither retries centering nor grabs the mouse.
+
+An incompatible cursor mode prevents takeover until the wheel closes,
+whether the mouse starts free or grabbed. The test records no mode writes or
+centering requests. The wheel leaves the grab alone, even if Minecraft grabs
+the mouse later while the wheel is still open. The next opening with a
+compatible mode succeeds.
+
+If the selector loses control while switching to normal cursor mode, it
+cancels centering and gives up its right to restore the grab. The test
+interrupts the switch in six ways:
+
+- The game loses focus, opens a screen or changes windows.
+- The selector hands off control, the cursor switches to hidden mode or
+  another owner grabs the mouse.
+
+After acquisition, losing focus or handing control to a screen also prevents
+restoration. If another owner interrupts a read, the wheel returns no
+coordinates and does not reclaim the grab.
+
+### System cursor events in the runtime
+
+`ClientPingRuntimeInteractionTest` supplies system cursor positions in
+**Left Click Only** and records which pages and choices count as drawn.
+
+#### When the runtime reads the pointer
+
+While capture is pending, the mouse stays grabbed. Releasing Ping before
+capture completes leads to a default ping without a cursor read. Turning off
+**Use System Cursor** after a later capture starts takes effect on the next
+hold.
+
+While the wheel is open and owns input, the runtime polls the pointer on
+interaction frames and on accepted clicks and scrolls. Drawing alone does
+not poll it.
+
+| Event | What the test observes | Conditions |
+| --- | --- | --- |
+| Opening and later interaction frames | Focus follows the reported position, including after Ping release. | The window has focus, the input frame is valid and the cursor position is reliable. |
+| Click before the first draw | The click cannot open Intent. | The pointer is over Intent. |
+| Click after the first draw | The read count increases by one and the click sends Danger. | The reported position has moved from Intent to Danger. |
+| Scroll in a Free list | The list moves beneath the new cursor position. | The displayed page and HUD coordinates are still valid. |
+| Move callback, snapshot or drawing alone | The read count stays the same. | No interaction frame runs between checks. |
+| Click or scroll from another window | The wheel declines the event without polling. | The game window still owns the pointer. |
+
+When the wheel owns a click or scroll but has no usable frame or position,
+it consumes the event without selecting or scrolling.
+
+**Virtual holds.** Scrolling exactly at the deadline keeps the hold active.
+A click or scroll just past the deadline ends the hold. Expiry alone leaves
+the wheel open.
+
+#### Leaving the window and losing focus
+
+- **Window callbacks.** Danger stays focused after both the leave and focus
+  callbacks from another window. Leaving the game window clears focus from
+  Danger but keeps the session open. Losing window focus aborts it.
+- **Radial focus.** A move with `NaN` clears Danger focus immediately in the
+  owned window only. An in-bounds move lets a click confirm Danger without
+  another entry callback.
+- **List edge scrolling.** One case sends window exit and re-entry callbacks
+  between frames. The other reports finite coordinates below the window and
+  then back inside, without a leave callback. The first frame back preserves
+  the scroll position in both cases. The next frame advances it.
+
+#### Panning and resizing
+
+- **Submenu pan.** Before the next draw, clicking the last drawn center
+  cancels the wheel even if the submenu has moved.
+- **Scale and projection.** After GUI scale increases or decreases, the wheel
+  consumes clicks without acting until the next draw. A change in HUD
+  projection also blocks scrolling until the next draw, even when the
+  rounded GUI dimensions stay the same.
+- **Simulated Wayland input.** After an in-bounds move, a resize notification
+  for the same window does not poll or require another move. The next frame
+  updates the coordinates and a click after the draw sends Danger. If the
+  window changes, ownership ends, vanilla reports a grab or the cursor leaves
+  before the notification, the click still needs new movement.
+
+#### Preview updates during input
+
+- **Direct row click.** Scrolling moves the list under the latest cursor
+  position. Preview then replaces the selected row. A move callback leaves
+  the old selection intact. The click sends `SELECT` for the replacement
+  with the new baseline and revision.
+- **Row menu.** A horizontal scroll applies a narrower layout that moves
+  Attention under the old menu center. A click there selects nothing until
+  the new layout is drawn. In a separate case, clicking Attention triggers
+  a wider layout but still sends Attention with the updated row reference.
+- **Removed row.** A scroll that applies the removal closes the row menu
+  without scrolling the list. Clicks and scrolls have no effect on the list
+  until it is drawn.
+- **Return to Details.** After both inventory groups fail, movement from the
+  list cannot focus Back. A resize notification discards a second move. Only
+  after another move does clicking Back return to the root.
+
+These headless tests do not open a window, read a real pointer, draw pixels
+or apply Mixin transformations. For recorded paint and trail checks, see
+[rendering verification](rendering.md#selector-overlay-layout-and-frame-rendering).
+Configuration and persistence coverage is under
+[configuration verification](configuration-ui.md#inventory-and-spatial-selector-configuration).
+The native arrow, ownership, centering, window exit and focus recovery,
+click alignment, Wayland and high-DPI input on macOS remain
+[manual checks](manual-integration.md#system-cursor-in-left-click-only).
 
 ## Inventory list gestures and navigation
 
@@ -749,10 +926,51 @@ frame scrolls at the stationary pointer's height, excluding time away. The
 first mouse position sets a new baseline. The next movement uses the current
 GUI scale. These cases cover resizing, focus changes, reopening, explicit
 reset and the cursor entering the window during a handoff. If the same owner
-keeps control, cursor entry preserves the previous position.
+keeps control, cursor entry preserves the previous position. The first
+sample after a resize notification leaves the virtual pointer in place.
 
 These tests inspect session state, outgoing actions and recorded drawing
 commands. See [manual checks](manual-integration.md#inventory-page-interaction)
+for a running client.
+
+### System cursor in Free lists and row menus
+
+`FreeInventorySessionIntegrationTest` checks session state and selection.
+For packets, see [Preview updates during input](#preview-updates-during-input).
+
+- **Item order.** Vertical mouse movement freezes the order. Panning does
+  not. The delayed callback test covers `ITEM` only. The poll precedes the
+  callback and Preview merges rows before the next poll. A new high-count
+  item sorts last if items were present during the move and first otherwise.
+- **Intent.** Moving right across the scrollbar keeps Intent tied to the
+  original row whether the poll or callback arrives first. A pan cannot
+  complete the crossing. On a direct move to Intent, a click before the
+  callback does nothing. A click afterward opens the menu unless scrolling,
+  row removal or temporary loss of permission interrupted the move.
+- **Pause and resize.** Pausing clears row and button focus and stops wheel
+  and edge scrolling. Time away adds no movement. Neither the first batch
+  while paused nor a later resize selects a row. More rows can arrive under
+  the stationary cursor.
+- **Row menu and Back.** Opening the menu leaves the pointer at Intent.
+  Back returns to the same row without centering the pointer on it. A draw
+  from the previous visit does not count for the returned list.
+- **Replacement.** On the same list page, a direct click confirms the
+  replacement row. An Intent press cannot transfer to it. Removing the row
+  while its menu is open blocks input until the returned list is drawn.
+- **Before a click.** Moving the menu, reordering choices or removing a choice
+  blocks input before the next draw. The first two cases also check that
+  drawing the menu restores input. The session still accepts input after a
+  focus change or a row update that preserves the menu layout.
+- **During a click.** Preview refreshes and the menu moves while the session
+  handles a click on Request. If the row still allows Request, the session
+  keeps that choice with the updated row reference. Otherwise the click
+  yields no action.
+- **Automatic return to Details.** A pan leaves the property unfocused.
+  After pointing pauses and resumes at the same position, the session ignores
+  a click. A vertical move then lets a click confirm the property.
+
+These headless sessions do not draw the native arrow. See the
+[system cursor checks](manual-integration.md#system-cursor-in-left-click-only)
 for a running client.
 
 ## Double-click Danger

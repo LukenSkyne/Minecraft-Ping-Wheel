@@ -5,6 +5,7 @@ import java.util.List;
 
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Unmodifiable;
 import org.junit.jupiter.api.BeforeAll;
@@ -335,11 +336,36 @@ class SpatialOverlayRendererSolidBatchTest {
 		var viewport = new SpatialController.Viewport(320, 240, 7, -3);
 		frame(session, controller, new RecordingWheelGraphics(), viewport, 0);
 		assertTrue(session.paintedChoiceIds().contains("ok"), "the preceding frame published a choice");
+		assertTrue(session.paintedActiveFrame());
 		var failing = new RecordingWheelGraphics();
 		// Only this fixture's tail pointer is fully opaque white; do not depend on a flush count.
 		failing.failWhenSubmitting(0xFFFFFFFF);
 		assertThrows(IllegalStateException.class, () -> frame(session, controller, failing, viewport, 1));
 		assertTrue(session.paintedChoiceIds().isEmpty(), "no current or stale acknowledgement after failed submission");
+		assertFalse(session.paintedActiveFrame(), "a failed finish cannot claim an active painted frame");
+	}
+
+	@Test
+	void systemCursorSuppressesVirtualPointerAndTrailAtTheNativePaintBoundary() throws ReflectiveOperationException {
+		@NotNull var snapshot = new SpatialController.Snapshot(true, new Point(20, -15), List.of(), null, List.of(), 8, false);
+		@NotNull var chrome = state(new ChromePaint(snapshot, false), 100, 80, 1, 1);
+		@NotNull var trail = state(new TrailPaint(List.of(new Point(20, -15))), 100, 80, 1, 1);
+
+		@NotNull var virtualGraphics = new RecordingWheelGraphics();
+		@NotNull var virtualPainter = SpatialOverlayRenderer.nativePainter(virtualGraphics, new MarkerFont());
+		virtualPainter.paint(chrome, null, STYLE);
+		virtualPainter.paint(trail, null, STYLE);
+		virtualPainter.finish();
+		assertFalse(virtualGraphics.batches().isEmpty(), "default mode paints the virtual crosshair and trail");
+
+		@NotNull var systemStyle = new Style(100, 100, 1, 1, 55, 1, true, true, 24, 100,
+			0.375, 0.825, false, true);
+		@NotNull var systemGraphics = new RecordingWheelGraphics();
+		@NotNull var systemPainter = SpatialOverlayRenderer.nativePainter(systemGraphics, new MarkerFont());
+		systemPainter.paint(chrome, null, systemStyle);
+		systemPainter.paint(trail, null, systemStyle);
+		systemPainter.finish();
+		assertTrue(systemGraphics.batches().isEmpty(), "system cursor mode paints neither the virtual crosshair nor the trail");
 	}
 
 	private static SpatialController singleChoiceController() {

@@ -132,7 +132,9 @@ a missing member keeps its model-initialized value. Explicit members follow
 validation and the preference relationships below.
 
 When the client starts capture for a hold, it takes an immutable snapshot of
-the validated `spatialSelector` settings. Later edits apply to the next capture.
+the validated `spatialSelector` settings, including
+`spatialSelector.wheelControlMode` and `spatialSelector.useSystemCursor`.
+Later edits apply to the next capture.
 
 If [long-press compatibility defers a press](../architecture/input/long-press-compatibility.md#pending-first-capture-deferred-fresh-press),
 the client saves the aiming ray and Cancel Marker choice at key down. Edits
@@ -143,10 +145,11 @@ made during the delay still apply to that hold. Enabling compatibility can still
 | --- | --- | --- |
 | `spatialSelector` | object | Container for the preferences below. It is never sent to the server. |
 | `spatialSelector.wheelControlMode` | `PING_KEY_ONLY`, `PING_KEY_AND_LEFT_CLICK` or `LEFT_CLICK_ONLY` | How to navigate and confirm in an [open wheel](../architecture/picking/wheel.md#opening-and-selection). A missing, `null` or unknown mode uses the default, `PING_KEY_ONLY`. |
+| `spatialSelector.useSystemCursor` | boolean | Use the [system cursor](../architecture/picking/wheel.md#system-cursor) at system speed in `LEFT_CLICK_ONLY`. Defaults to `false`. Other modes use the virtual pointer even when this value is `true`. See [when the control appears](../UI/settings-screen.md#input-interaction-controls). |
 | `spatialSelector.submenuHoverEnabled` | boolean | Allow hover to enter and return in `PING_KEY_AND_LEFT_CLICK`, including both [inventory buttons](../architecture/picking/wheel.md#inventory-buttons). Defaults to `true`. |
 | `spatialSelector.gestureSkipHoldEnabled` | boolean | Opt-in gesture shortcut, disabled by default, allowing a physical Ping-key hold and displacement to qualify for early selector opening. [Long-press timing](../architecture/input/long-press.md#optional-physical-hold-gesture) owns eligibility. Compatibility mode takes priority under the preference relationship below. |
 | `spatialSelector.gestureSkipHoldMillis` | number, milliseconds | Minimum continuous physical hold before the optional gesture shortcut may qualify, independent of the ordinary long-press threshold. |
-| `spatialSelector.virtualPointerSensitivity` | number, multiplier | Client-local exact decimal multiplier for admitted mouse movement of the selector's single logical pointer. It is shared by radial navigation and the inventory list. Values outside the supported interval clamp to its endpoints. Any legal value inside it is retained exactly rather than rounded, including one that does not coincide with an editing stop. [Wheel](../architecture/picking/wheel.md#headless-spatial-menu-model) owns where the multiplier applies and where raw displacement still governs. |
+| `spatialSelector.virtualPointerSensitivity` | number, multiplier | Scales virtual pointer movement in radial menus and inventory lists. Values outside the supported range are clamped to its endpoints. The client keeps legal decimal values exactly, even between slider stops. See [how the wheel uses sensitivity and raw movement](../architecture/picking/wheel.md#headless-spatial-menu-model). |
 | `spatialSelector.deadzone` | number, GUI pixels | Radial center deadzone. Its effective maximum is the lower of the preference's absolute maximum and the current `spatialSelector.stroke`, so the two distances may coincide. A deadzone value above that maximum, whether loaded or edited, is lowered to it. Raising the stroke later does not restore the earlier deadzone. |
 | `spatialSelector.stroke` | number, GUI pixels | Radius of the outer circle for radial dwell, turns and [clicks on branches with actions](../architecture/picking/wheel.md#radial-clicks). In `PING_KEY_ONLY`, [inventory side gestures](../architecture/picking/wheel.md#moving-toward-back-or-forward) measure both deadzone and stroke from the panel edge. |
 | `spatialSelector.dwellMillis` | integer, milliseconds | Entry Dwell for opening a submenu by hover. A value outside the supported interval clamps to its endpoints. Any legal value inside it is retained exactly rather than rounded, including one that does not coincide with an editing stop. [Configuration UI](../UI/settings-screen.md#input-interaction-controls) owns the displayed unit and slider projection of this stored value. |
@@ -157,7 +160,7 @@ made during the delay still apply to that hold. Enabling compatibility can still
 | `spatialSelector.inventoryMaxHeightFraction` | number, viewport-height fraction | Maximum inventory content-panel height as a fraction of the current GUI-scaled viewport height, not a fixed panel height. |
 | `spatialSelector.hoverEnabled` | boolean | Persisted key for the Back gesture exception, disabled by default. When `true`, it disables [Back retrace and turn shortcuts](../architecture/picking/wheel.md#headless-spatial-menu-model). It controls neither sustained Back dwell nor protection after turn entry. While gesture awareness is disabled, the stored choice is retained unchanged but has no effect. |
 | `spatialSelector.hoverMillis` | integer, milliseconds | Sustained Back-hover dwell. `-1` (the default) follows the Entry Dwell value from the same held snapshot. Otherwise it uses the same supported interval as `spatialSelector.dwellMillis`, and every legal integer is preserved exactly without quantization. |
-| `spatialSelector.showTrail` | boolean | Whether the shared pointer/active-option trail is drawn. False hides both pointer and option trail without changing gesture selection. |
+| `spatialSelector.showTrail` | boolean | Show the [trail](../architecture/picking/wheel.md#trail-ownership) shared by the virtual pointer and the option that follows it. Hiding the trail does not change gesture selection. The system cursor has no trail. |
 | `spatialSelector.trailLength` | integer, retained points | Maximum retained points in the shared trail history. A larger retained history can draw a longer trail when sufficient movement exists. |
 | `spatialSelector.trailOpacity` | integer, percent | Independent opacity multiplier applied only to the trail. Zero makes the trail fully invisible without changing its history or gesture selection. Percentages above full coverage are accepted. [Wheel](../architecture/picking/wheel.md#native-selector-presentation) owns the rendered result. |
 | `spatialSelector.reduceMotion` | boolean | Reduces selector animation without changing gesture timing or selection. |
@@ -173,8 +176,11 @@ Both click modes force `spatialSelector.inventoryInteractionMode` to `FREE`
 on load or edit, including when either or both names are lowercase.
 Switching back to `PING_KEY_ONLY` does not restore `FULL_MAPPING`. Changing
 wheel controls preserves the independent gesture, hover, timing, scrolling
-and content-intent preferences, even when their [controls are hidden](../UI/settings-screen.md#input-interaction-controls).
-See [configuration revisioning](../architecture/config/revisioning.md#same-version-shape-normalization)
+and content-intent preferences, even when their
+[controls are hidden](../UI/settings-screen.md#input-interaction-controls).
+It also preserves the stored `spatialSelector.useSystemCursor` choice and the
+`spatialSelector.virtualPointerSensitivity` value. See
+[configuration revisioning](../architecture/config/revisioning.md#same-version-shape-normalization)
 for writeback of conflicting preferences.
 
 The three multipliers `spatialSelector.virtualPointerSensitivity`,

@@ -127,6 +127,7 @@ class SettingsScreenInputLayoutTest {
 		TARGET_TEXT_SCALE_ID, ICON_SCALE_ID, DISTANCE_TEXT_SCALE_ID, EXTRA_TEXT_SCALE_ID, AUTHOR_LABEL_SCALE_ID);
 	private static final String HIGH_CONTRAST_ID = "spatial_selector.high_contrast_enabled";
 	private static final @NotNull String SUBMENU_HOVER_ID = "spatial_selector.submenu_hover_enabled";
+	private static final @NotNull String USE_SYSTEM_CURSOR_ID = "spatial_selector.use_system_cursor";
 	private static final String GESTURE_AWARENESS_ID = "spatial_selector.gesture_awareness_enabled";
 	private static final String BACK_GESTURE_EXCEPTION_ID = "spatial_selector.back_gesture_awareness_disabled";
 	private static final String SENSITIVITY_ID = "spatial_selector.virtual_pointer_sensitivity";
@@ -1867,6 +1868,72 @@ class SettingsScreenInputLayoutTest {
 			assertDwellCaption(pageWidget(screen, ENTRY_DWELL_ID, AbstractSliderButton.class), "950ms");
 			assertDwellCaption(pageWidget(screen, BACK_DWELL_ID, AbstractSliderButton.class), BACK_DWELL_ID, "650ms");
 			assertEquals(4, fixture.options().saves, "remounting the sliders must not rewrite off-stop values");
+		});
+	}
+
+	@Test
+	void systemCursorChoiceIsShownOnlyInLeftClickOnlyAndHidesSensitivityWhileActive() throws Exception {
+		withScreen((@NotNull Fixture fixture) -> {
+			final @NotNull var screen = fixture.screen();
+			final @NotNull var selector = Objects.requireNonNull(fixture.config().getSpatialSelector());
+			selector.setWheelControlMode(WheelControlMode.PING_KEY_ONLY);
+			selector.setUseSystemCursor(false);
+			selector.setVirtualPointerSensitivity(new BigDecimal("0.63"));
+			keyboardOpenCategory(screen, Category.INPUT_INTERACTION);
+
+			assertFalse(hasKeyedWidget(screen, USE_SYSTEM_CURSOR_ID));
+			assertTrue(hasKeyedWidget(screen, SENSITIVITY_ID));
+
+			keyboardFocus(screen, dropdown(screen, WheelControlMode.PING_KEY_ONLY));
+			selectByKey(screen, WheelControlMode.LEFT_CLICK_ONLY);
+			assertTrue(hasKeyedWidget(screen, USE_SYSTEM_CURSOR_ID));
+			final @NotNull var toggle = keyedWidget(screen, USE_SYSTEM_CURSOR_ID, CycleButton.class);
+			assertEquals(Boolean.FALSE, toggle.getValue());
+			assertEquals(Component.translatable(SETTINGS_KEY_PREFIX + USE_SYSTEM_CURSOR_ID + ".tooltip"),
+				buttonHint(toggle));
+			assertTrue(hasKeyedWidget(screen, SENSITIVITY_ID));
+			assertEquals(1, fixture.options().saves);
+			final @NotNull var inactiveBefore = selector.snapshot();
+			assertFalse(inactiveBefore.systemCursorActive());
+
+			keyboardFocus(screen, toggle);
+			click(screen, toggle);
+			assertTrue(selector.isUseSystemCursor());
+			assertTrue(selector.snapshot().systemCursorActive());
+			assertTrue(hasKeyedWidget(screen, USE_SYSTEM_CURSOR_ID));
+			assertFalse(hasKeyedWidget(screen, SENSITIVITY_ID),
+				"the virtual pointer sensitivity row is hidden while the system cursor is active");
+			assertEquals(new BigDecimal("0.63"), selector.getVirtualPointerSensitivity());
+			assertFalse(inactiveBefore.systemCursorActive(), "a held snapshot keeps its press-time cursor choice");
+			assertEquals(2, fixture.options().saves);
+
+			final @NotNull var active = selector.snapshot();
+			assertTrue(active.systemCursorActive());
+			keyboardFocus(screen, dropdown(screen, WheelControlMode.LEFT_CLICK_ONLY));
+			selectByKey(screen, WheelControlMode.PING_KEY_ONLY);
+			assertFalse(hasKeyedWidget(screen, USE_SYSTEM_CURSOR_ID));
+			assertTrue(hasKeyedWidget(screen, SENSITIVITY_ID));
+			assertTrue(selector.isUseSystemCursor(), "other modes retain the stored system cursor choice");
+			assertFalse(selector.snapshot().systemCursorActive());
+			assertTrue(active.systemCursorActive(), "the held snapshot keeps its active system cursor choice");
+			assertEquals(new BigDecimal("0.63"), selector.getVirtualPointerSensitivity());
+			assertEquals(3, fixture.options().saves);
+
+			keyboardFocus(screen, dropdown(screen, WheelControlMode.PING_KEY_ONLY));
+			selectByKey(screen, WheelControlMode.LEFT_CLICK_ONLY);
+			assertEquals(Boolean.TRUE, keyedWidget(screen, USE_SYSTEM_CURSOR_ID, CycleButton.class).getValue());
+			assertFalse(hasKeyedWidget(screen, SENSITIVITY_ID));
+			assertEquals(new BigDecimal("0.63"), selector.getVirtualPointerSensitivity());
+			assertEquals(4, fixture.options().saves);
+
+			final @NotNull var restored = keyedWidget(screen, USE_SYSTEM_CURSOR_ID, CycleButton.class);
+			keyboardFocus(screen, restored);
+			click(screen, restored);
+			assertFalse(selector.isUseSystemCursor());
+			assertTrue(hasKeyedWidget(screen, SENSITIVITY_ID));
+			assertFalse(selector.snapshot().systemCursorActive());
+			assertEquals(new BigDecimal("0.63"), selector.getVirtualPointerSensitivity());
+			assertEquals(5, fixture.options().saves);
 		});
 	}
 

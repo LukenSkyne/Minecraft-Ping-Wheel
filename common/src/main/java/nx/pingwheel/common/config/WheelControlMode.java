@@ -35,6 +35,11 @@ public enum WheelControlMode {
 		};
 	}
 
+	/** Whether the selector uses the system cursor for this mode and stored choice. */
+	public boolean systemCursorActive(boolean useSystemCursor) {
+		return this == LEFT_CLICK_ONLY && useSystemCursor;
+	}
+
 	/** Returns the safe runtime value for a missing or malformed persisted preference. */
 	public static @NotNull WheelControlMode effective(@Nullable WheelControlMode mode) {
 		return mode == null ? ConfigDefaults.Client.SpatialSelector.WHEEL_CONTROL_MODE : mode;

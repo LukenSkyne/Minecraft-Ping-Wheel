@@ -291,6 +291,7 @@ public final class ClientPingRuntime {
 	private @Nullable SpatialSelectorSession<ClientInventory.PreviewEntryReference> selector;
 	private @Nullable NativeSelectorInput selectorInput;
 	private NativeSelectorInput.@Nullable Frame lastSelectorFrame;
+	private NativeSelectorInput.@Nullable Frame paintedSelectorFrame;
 	private @Nullable InteractionToken preparingWheel;
 	private boolean drawingSelector;
 	private final EnumSet<Stage> interruptedStages = EnumSet.noneOf(Stage.class);
@@ -345,7 +346,13 @@ public final class ClientPingRuntime {
 			java.util.function.Consumer<PreciseCaptureRefresh.Outcome> completion) { return false; }
 		/** Samples candidate positions at the physical edge, not during a capture or release. */
 		@Nullable CancellationContext cancellation(CapturedRay ray);
-		void syncMouse(PingInteractionPhase phase);
+		void syncMouse(@NotNull PingInteractionPhase phase);
+		default void syncMouse(@NotNull PingInteractionPhase phase, boolean systemCursor) { syncMouse(phase); }
+		default NativeSelectorInput.@Nullable CursorRead readSystemCursor() { return null; }
+		/** Window identity survives focus loss. Input ownership can survive an unavailable viewport. */
+		default boolean matchesMouseWindow(long window, boolean requireOwnership) {
+			return inputFrame().filter(frame -> frame.window() == window && (!requireOwnership || ownsPointer(frame))).isPresent();
+		}
 		void disposeMouse(boolean screenTransition);
 		default void warnWheelClickConflict() {}
 		Optional<NativeSelectorInput.Frame> inputFrame();
@@ -683,7 +690,7 @@ public final class ClientPingRuntime {
 			case JUST_DISABLED -> rapidDangerController.reset();
 			case DISABLED -> rapidDangerController.onRenderFrame(keyDown, timeSource.nowMillis());
 		}
-		if (selectorInput != null || gestureSkipHold.active()) synchronizeNativeInput();
+		if (!systemCursorWheelOpen() && (selectorInput != null || gestureSkipHold.active())) synchronizeNativeInput();
 	}
 
 	/**
@@ -833,14 +840,14 @@ public final class ClientPingRuntime {
 			config.getWheelTargetFontSize(), selectorSettings.rootDistance(), selectorSettings.submenuRadiusScale().doubleValue(),
 			selectorSettings.showTrail(), selectorSettings.reduceMotion(), selectorSettings.trailLength(), selectorSettings.trailOpacity(),
 			selectorSettings.inventoryMaxWidthFraction().doubleValue(), selectorSettings.inventoryMaxHeightFraction().doubleValue(),
-			selectorSettings.highContrastEnabled());
+			selectorSettings.highContrastEnabled(), selectorSettings.systemCursorActive());
 		if (press == null) machine.abort();
 		else {
 			CapturedRay pressRay = press.ray();
 			try { interactionAccess.capture(token, pressRay, (snapshot, candidates) -> completeCapture(token, snapshot, pressRay, candidates)); }
 			catch (RuntimeException | LinkageError failure) { if (baselineToken == token) baselineAbort(); throw failure; }
 		}
-		interactionAccess.syncMouse(machine.phase());
+		syncMouse();
 		// A previous screen/selector may relinquish native ownership during sync;
 		// sample the settled press baseline rather than that owner's coordinates.
 		if (baselineToken == token && gestureSkipHold.active())
@@ -861,6 +868,14 @@ public final class ClientPingRuntime {
 	private boolean clickOnlyWheelOpen() {
 		return selectorInput != null && ownsWheel(baselineToken)
 			&& selectorSettings.wheelControlMode() == WheelControlMode.LEFT_CLICK_ONLY;
+	}
+
+	private boolean systemCursorWheelOpen() {
+		return selectorInput != null && ownsWheel(baselineToken) && selectorSettings.systemCursorActive();
+	}
+
+	private void syncMouse() {
+		interactionAccess.syncMouse(machine.phase(), systemCursorWheelOpen());
 	}
 
 	/** The machine becomes terminal before validation and dispatch, while the wheel still owns its preview. */
@@ -900,7 +915,12 @@ public final class ClientPingRuntime {
 
 	private boolean prepareSelection(NativeSelectorInput.@Nullable Frame frame, long now, boolean freeInventory) {
 		if (frame == null) return !freeInventory || refreshSelectorContent(now);
-		return prepareInventoryGeometry(frame, now, freeInventory) && constrainPreparedSelector(frame, now);
+		if (!prepareInventoryGeometry(frame, now, freeInventory)) return false;
+		if (!selectorSettings.systemCursorActive()) return constrainPreparedSelector(frame, now);
+		// A refresh can remove the item menu or the whole list. Never act on the page beneath it.
+		@Nullable SpatialSelectorSession<ClientInventory.@NotNull PreviewEntryReference> opened = selector;
+		SpatialController.@Nullable Viewport painted = opened == null ? null : opened.paintedViewport();
+		return opened != null && painted != null && opened.onPaintedPage() && constrainSelectorViewport(painted, now);
 	}
 
 	/** The only terminal selection path for both Ping release and an admitted wheel click. */
@@ -967,7 +987,7 @@ public final class ClientPingRuntime {
 		} finally {
 			if (baselineToken == releasing) {
 				if (machine.phase() == PingInteractionPhase.IDLE) finishSelector(false);
-				interactionAccess.syncMouse(machine.phase());
+				syncMouse();
 				synchronizeNativeInput();
 			}
 		}
@@ -1031,12 +1051,12 @@ public final class ClientPingRuntime {
 	) {
 		@Nullable InteractionToken presented = baselineToken;
 		if (!keyDown && machine.phase() != PingInteractionPhase.WHEEL_OPEN) baselineHeld = false;
-		var inputFrame = machine.phase() == PingInteractionPhase.IDLE ? Optional.<NativeSelectorInput.Frame>empty() : wheelInputFrame();
+		@NotNull Optional<NativeSelectorInput.@NotNull Frame> inputFrame = machine.phase() == PingInteractionPhase.IDLE
+			|| systemCursorWheelOpen() ? Optional.empty() : wheelInputFrame();
 		if (presented != baselineToken) return noSelection();
-		boolean presentable = inputFrame.isPresent();
 		if (!baselineHeld || ClientConfig.HANDLER.getConfig().isLongPressCompatibilityMode()) gestureSkipHold.reset();
 		inputFrame.ifPresentOrElse(gestureSkipHold::synchronize, gestureSkipHold::rePrime);
-		machine.presentFrameAt(keyDown && presentable, observedTimeMillis,
+		machine.presentFrameAt(keyDown && inputFrame.isPresent(), observedTimeMillis,
 			baselineHeld && gestureSkipHold.eligible(frameTimeMillis));
 		if (selectorContent != null && machine.phase() != PingInteractionPhase.IDLE) {
 			try { selectorContent.tick(); }
@@ -1053,19 +1073,15 @@ public final class ClientPingRuntime {
 			baselineMenuOpened = true;
 			if (selector == null) openSelector(frameTimeMillis);
 			if (!ownsWheel(presented)) return noSelection();
-			if (selector != null && presentable) {
-				var frame = inputFrame.orElseThrow();
-				boolean freeInventory = isFreeInventoryPathActive();
-				if (!prepareInventoryGeometry(frame, frameTimeMillis, freeInventory)
-					|| !projectSelector(frame, frameTimeMillis, false)) return noSelection();
-				if (freeInventory && selector != null && selector.inventoryPathActive()) {
-					// A click-only wheel or virtual hold need not have a physical key down.
-					// Only ownership of the current window admits timed list motion.
-					boolean owned = selectorInput != null && selectorInput.ownsInput() && ownsPointer(frame);
-					if (!tickSelectorAfterContent(frameTimeMillis, owned)) return noSelection();
-				} else if (!freeInventory && !tickSelector(frameTimeMillis)) return noSelection();
-				if (!projectSelector(frame, frameTimeMillis, true)) return noSelection();
+			if (systemCursorWheelOpen()) {
+				// The frame that made opening eligible can still describe vanilla's grab.
+				syncMouse();
+				if (!ownsWheel(presented)) return noSelection();
+				inputFrame = wheelInputFrame();
+				if (!ownsWheel(presented)) return noSelection();
 			}
+			if (selector != null && inputFrame.isPresent() && !presentSelectorFrame(inputFrame.get(), frameTimeMillis))
+				return noSelection();
 			synchronizePreciseBranch();
 		}
 		// Only an explicit release or click can end the wheel. A stale false key
@@ -1078,7 +1094,7 @@ public final class ClientPingRuntime {
 		var sent = action.isPresent() ? dispatcher.dispatchOutcome(action.get()) : ClientPingActionDispatcher.DispatchOutcome.OTHER;
 		var outcome = baselineOutcome(action, sent);
 		if (baselineToken == presented && machine.phase() == PingInteractionPhase.IDLE) finishSelector(false);
-		interactionAccess.syncMouse(machine.phase());
+		if (!systemCursorWheelOpen()) syncMouse();
 		return outcome;
 	}
 
@@ -1256,23 +1272,27 @@ public final class ClientPingRuntime {
 			interactionAccess::capturePrecise, interactionAccess::capturePreciseDistant,
 			update -> { if (selector == opened && baselineToken == token && interactionAccess.lifecycle().level() == level)
 				opened.updatePrecise(update, timeSource.nowMillis()); });
-		boolean replay = gestureSkipHold.active();
-		var trajectory = gestureSkipHold.take();
+		// The shortcut still qualifies a system-cursor hold, but its relative path has no absolute meaning.
+		boolean systemCursor = selectorSettings.systemCursorActive();
+		boolean replay = !systemCursor && gestureSkipHold.active();
+		GestureSkipHold.@NotNull Trajectory trajectory = gestureSkipHold.take();
 		// Keep sample timing and corners, not merely the final pointer. This only
 		// seeds gesture history; machine eligibility still belongs to this frame.
 		long start = replay ? trajectory.pressTimeMillis() : now;
 		if (prepareWheel(token, Stage.OPEN, () -> opened.open(start)) == null) return;
 		// Constructing a session alone does not prove that its initial content can be opened.
 		wheelPrepared(Stage.OPEN);
-		var frame = wheelInputFrame();
-		if (!ownsWheel(token) || frame.isPresent() && !constrainSelector(frame.get(), start)) return;
+		if (!systemCursor) {
+			@NotNull Optional<NativeSelectorInput.@NotNull Frame> frame = wheelInputFrame();
+			if (!ownsWheel(token) || frame.isPresent() && !constrainSelector(frame.get(), start)) return;
+		}
 		if (replay) for (var sample : trajectory.samples()) {
 			if (selector != opened || context.token() != baselineToken || !activeInteraction.isCurrent(context.token())) return;
 			if (!navigateWheel(token, () -> opened.moveGui(sample.deltaX(), sample.deltaY(), sample.timeMillis()))) return;
 		}
 		if (selector != opened || context.token() != baselineToken || !activeInteraction.isCurrent(context.token())) return;
 		selectorInput = new NativeSelectorInput(opened);
-		selectorInput.open();
+		selectorInput.open(systemCursor);
 		if (clickOnlyWheelOpen()) rapidDangerController.reset();
 		if (selectorSettings.wheelControlMode().usesWheelClick()) interactionAccess.warnWheelClickConflict();
 	}
@@ -1308,6 +1328,7 @@ public final class ClientPingRuntime {
 		baselineHeld = false;
 		if (selectorInput != null) selectorInput.release();
 		lastSelectorFrame = null;
+		paintedSelectorFrame = null;
 		if (selector != null) selector.abort();
 		selector = null; selectorInput = null;
 		NativeSelectorContent old = selectorContent;
@@ -1396,8 +1417,10 @@ public final class ClientPingRuntime {
 		lastSelectorFrame = frame.orElse(null);
 		// Observe handoffs and scale changes before a due edge step, even without a mouse callback.
 		if (selectorInput != null) {
-			if (lastSelectorFrame == null) selectorInput.rePrime();
-			else selectorInput.synchronize(lastSelectorFrame);
+			if (lastSelectorFrame == null) {
+				selectorInput.rePrime();
+				if (selectorSettings.systemCursorActive() && selector != null) selector.pauseSystemCursor();
+			} else selectorInput.synchronize(lastSelectorFrame);
 		}
 		return frame;
 	}
@@ -1422,15 +1445,64 @@ public final class ClientPingRuntime {
 	}
 
 	/** The interaction frame samples the pan once. Navigation retargets that projection, paint only consumes it. */
-	private boolean projectSelector(NativeSelectorInput.@NotNull Frame frame, long nowMillis, boolean retarget) {
+	private boolean presentSelectorFrame(NativeSelectorInput.@NotNull Frame frame, long nowMillis) {
+		@Nullable SpatialSelectorSession<ClientInventory.@NotNull PreviewEntryReference> opened = selector;
+		if (opened == null) return false;
+		boolean systemCursor = selectorSettings.systemCursorActive();
+		long inputPage = systemCursor ? opened.pageGeneration() : 0;
+		boolean freeInventory = isFreeInventoryPathActive();
+		if (!prepareInventoryGeometry(frame, nowMillis, systemCursor || freeInventory)) return false;
+		SpatialController.@Nullable Viewport viewport = selectorViewport(frame, nowMillis, false);
+		if (viewport == null) return false;
+		if (systemCursor) {
+			@Nullable InteractionToken token = baselineToken;
+			boolean reliable = applySystemCursor(frame, viewport, nowMillis, inputPage);
+			if (!ownsWheel(token) || !tickSelectorAfterContent(nowMillis, reliable)) return false;
+		} else {
+			if (!constrainSelectorViewport(viewport, nowMillis)) return false;
+			if (freeInventory && opened.inventoryPathActive()) {
+				// A click-only wheel or virtual hold need not have a physical key down.
+				boolean owned = selectorInput != null && selectorInput.ownsInput() && ownsPointer(frame);
+				if (!tickSelectorAfterContent(nowMillis, owned)) return false;
+			} else if (!freeInventory && !tickSelector(nowMillis)) return false;
+		}
+		SpatialController.@Nullable Viewport retargeted = selectorViewport(frame, nowMillis, true);
+		return retargeted != null && constrainSelectorViewport(retargeted, nowMillis);
+	}
+
+	private SpatialController.@Nullable Viewport selectorViewport(NativeSelectorInput.@NotNull Frame frame, long nowMillis,
+		boolean retarget) {
 		SpatialController.@Nullable Snapshot snapshot = prepareWheel(baselineToken, Stage.SNAPSHOT, selector::radialSnapshot);
-		if (snapshot == null) return false;
+		if (snapshot == null) return null;
 		long nanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(nowMillis);
+		return prepareWheel(baselineToken, Stage.VIEWPORT, () -> retarget ? selectorPaint.retargetViewport(snapshot, selectorStyle, nanos)
+			: selectorPaint.prepareViewport(snapshot, frame.guiWidth(), frame.guiHeight(), selectorStyle, nanos));
+	}
+
+	private boolean constrainSelectorViewport(SpatialController.@NotNull Viewport viewport, long nowMillis) {
 		return prepareWheel(baselineToken, Stage.VIEWPORT, () -> {
-			selector.constrainPointer(retarget ? selectorPaint.retargetViewport(snapshot, selectorStyle, nanos)
-				: selectorPaint.prepareViewport(snapshot, frame.guiWidth(), frame.guiHeight(), selectorStyle, nanos), nowMillis);
+			selector.constrainPointer(viewport, nowMillis);
 			return true;
 		}) != null;
+	}
+
+	/** Only a presenting frame or an owned press/scroll may consume absolute movement evidence. */
+	private boolean applySystemCursor(NativeSelectorInput.@NotNull Frame frame, SpatialController.@NotNull Viewport viewport,
+		long nowMillis, long inputPage) {
+		@Nullable InteractionToken token = baselineToken;
+		@Nullable NativeSelectorInput input = selectorInput;
+		@Nullable SpatialSelectorSession<ClientInventory.@NotNull PreviewEntryReference> opened = selector;
+		if (input == null || opened == null) return false;
+		NativeSelectorInput.@Nullable CursorSample polled = prepareWheel(token, Stage.WINDOW, () -> input.sampleSystemCursor(frame,
+			input.ownsInput() && ownsPointer(frame) ? interactionAccess.readSystemCursor() : null));
+		// Revocation can return to Details before we poll. Keep the position, not movement from the departed page.
+		// The adapter fenced deferred evidence before polling. This sample is the new page's baseline.
+		NativeSelectorInput.@Nullable CursorSample sample = polled != null && inputPage != opened.pageGeneration()
+			? new NativeSelectorInput.CursorSample(polled.guiX(), polled.guiY(), false, false) : polled;
+		return prepareWheel(token, Stage.VIEWPORT, () -> {
+			opened.applySystemCursor(viewport, sample, nowMillis);
+			return true;
+		}) != null && sample != null;
 	}
 	/**
 	 * Interaction geometry is measured before viewport confinement and before
@@ -1527,9 +1599,9 @@ public final class ClientPingRuntime {
 			wheelFailed(token, failure);
 			return;
 		} finally { preparingWheel = previous; }
-		if (opened == null || snapshot == null || selector != opened || !ownsWheel(token)) return;
-		@Unmodifiable Set<String> paintedChoiceIds = selectorPaint.paintedChoiceIds();
-		acknowledgeSelectorPaint(opened, snapshot, paintedChoiceIds);
+		if (opened == null || snapshot == null || selector != opened || !ownsWheel(token) || !selectorPaint.paintedActiveFrame()) return;
+		@NotNull @Unmodifiable Set<@NotNull String> paintedChoiceIds = selectorPaint.paintedChoiceIds();
+		acknowledgeSelectorPaint(opened, snapshot, paintedChoiceIds, frame);
 		if (!interruptedStages.isEmpty() && !paintedChoiceIds.isEmpty()) {
 			wheelPrepared(Stage.FRAME);
 			wheelPrepared(Stage.NODE);
@@ -1549,14 +1621,18 @@ public final class ClientPingRuntime {
 			: selectorContent.label(choice.label());
 	}
 	/** Actual renderer handoff; a headless recording may acknowledge only paint it exercised. */
-	void acknowledgeSelectorPaint(SpatialSelectorSession.Snapshot snapshot, Set<String> paintedChoiceIds) {
-		acknowledgeSelectorPaint(selector, snapshot, paintedChoiceIds);
+	void acknowledgeSelectorPaint(SpatialSelectorSession.@NotNull Snapshot snapshot,
+		@NotNull @Unmodifiable Set<@NotNull String> paintedChoiceIds) {
+		acknowledgeSelectorPaint(selector, snapshot, paintedChoiceIds, lastSelectorFrame);
 	}
-	private void acknowledgeSelectorPaint(SpatialSelectorSession<ClientInventory.PreviewEntryReference> opened,
-		SpatialSelectorSession.Snapshot snapshot, Set<String> paintedChoiceIds) {
+	private void acknowledgeSelectorPaint(@Nullable SpatialSelectorSession<ClientInventory.@NotNull PreviewEntryReference> opened,
+		SpatialSelectorSession.@NotNull Snapshot snapshot, @NotNull @Unmodifiable Set<@NotNull String> paintedChoiceIds,
+		NativeSelectorInput.@Nullable Frame inputFrame) {
 		if (opened == null || selector != opened || baselineToken == null || !activeInteraction.isCurrent(baselineToken)) return;
 		opened.markPresented(snapshot, paintedChoiceIds).ifPresent(frame ->
 			machine.markSelectorPresented(baselineToken, frame.revision(), frame.contexts()));
+		// Pair the native transform only with a viewport accepted by this session.
+		if (opened.paintedViewport() == snapshot.viewport()) paintedSelectorFrame = inputFrame;
 	}
 	private void synchronizePreciseBranch() {
 		if (preciseRefresh == null) return;
@@ -1684,8 +1760,24 @@ public final class ClientPingRuntime {
 		if (selectorInput != null) selectorInput.rePrime();
 		gestureSkipHold.rePrime();
 	}
+	/** Vanilla resets relative mouse travel on resize, but a stationary system cursor can still be reliable. */
+	public void onMouseDisplayResized() {
+		@Nullable NativeSelectorInput input = selectorInput;
+		NativeSelectorInput.@Nullable Frame previous = lastSelectorFrame;
+		if (input != null && systemCursorWheelOpen() && previous != null && ownsPointer(previous)
+			&& interactionAccess.matchesMouseWindow(previous.window(), true)) {
+			input.discardSystemCursorMotion();
+		} else if (selectorInput == input) rePrimeSelectorInput();
+	}
 	/** Entry can precede a pending real position callback; validate ownership without replacing its baseline. */
 	public void onMouseCursorEntered() { synchronizeNativeInput(); }
+	public void onMouseCursorBoundary(long window, boolean entered) {
+		if (window == 0 || !systemCursorWheelOpen() || !interactionAccess.matchesMouseWindow(window, false)) return;
+		if (selectorInput != null) selectorInput.onCursorBoundary(window, entered);
+	}
+	public void onMouseWindowFocusLost(long window) {
+		if (window != 0 && systemCursorWheelOpen() && interactionAccess.matchesMouseWindow(window, false)) abort();
+	}
 	public void onVanillaMouseCaptureChanged(boolean grabbing) { wheelMouseCapture.vanillaCaptureChanged(grabbing); rePrimeSelectorInput(); }
 	private final WheelMouseCapture.InputTransition mouseInputTransition = new WheelMouseCapture.InputTransition() {
 		public void before() { rePrimeSelectorInput(); }
@@ -1724,6 +1816,10 @@ public final class ClientPingRuntime {
 		else {
 			var frame = current.get();
 			long now = timeSource.nowMillis();
+			if (selectorSettings.systemCursorActive()) {
+				input.onMove(window, x, y, frame, now);
+				return;
+			}
 			boolean freeInventory = isFreeInventoryPathActive();
 			if (!prepareInventoryGeometry(frame, now, freeInventory)) return;
 			if (freeInventory && (selector == null || !selector.inventoryPathActive())) {
@@ -1734,6 +1830,30 @@ public final class ClientPingRuntime {
 			}
 		}
 		synchronizePreciseBranch();
+	}
+
+	private boolean ownsEventWindow(NativeSelectorInput.@Nullable Frame frame, long window) {
+		return frame != null ? ownsWindow(frame, window)
+			: systemCursorWheelOpen() && interactionAccess.matchesMouseWindow(window, true);
+	}
+
+	/** An owned event observes virtual expiry without advancing a frame or extending the hold. */
+	private boolean prepareWheelEvent(@NotNull InteractionToken token,
+		@NotNull SpatialSelectorSession<ClientInventory.@NotNull PreviewEntryReference> opened,
+		NativeSelectorInput.@Nullable Frame frame, long now) {
+		if (compatibilityController.observeModeTransition() == LongPressCompatibilityController.ModeObservation.JUST_DISABLED) {
+			rapidDangerController.reset();
+			return false;
+		}
+		if (!ownsWheel(token) || selector != opened) return false;
+		compatibilityController.expireVirtualHoldBeforeClick(now);
+		if (!ownsWheel(token) || selector != opened || frame == null) return false;
+		if (!selectorSettings.systemCursorActive()) return true;
+		SpatialController.@Nullable Viewport painted = opened.paintedViewport();
+		// A pan keeps the last displayed offset usable. A resize needs a paint in the new coordinate system.
+		return painted != null && painted.width() == frame.guiWidth() && painted.height() == frame.guiHeight()
+			&& frame.sameCursorProjection(paintedSelectorFrame) && opened.canStartSystemCursorEvent()
+			&& applySystemCursor(frame, painted, now, opened.pageGeneration());
 	}
 
 	/** Claims the physical down edge only for an installed wheel that owns this window. */
@@ -1747,18 +1867,10 @@ public final class ClientPingRuntime {
 		// A nested edge or a failed window read must neither navigate nor leak to the game.
 		if (preparingWheel == token) return previous != null && ownsWindow(previous, window);
 		NativeSelectorInput.@Nullable Frame frame = wheelInputFrame().orElse(null);
-		if (frame == null) return selectorInput != input && previous != null && ownsWindow(previous, window);
-		if (!ownsWindow(frame, window)) return false;
-		if (compatibilityController.observeModeTransition() == LongPressCompatibilityController.ModeObservation.JUST_DISABLED) {
-			rapidDangerController.reset();
-			return true;
-		}
-		if (!ownsWheel(token) || selector != opened) return true;
-
+		if (selectorInput != input) return previous != null && ownsWindow(previous, window);
+		if (!ownsEventWindow(frame, window)) return false;
 		long now = timeSource.nowMillis();
-		// Adjudicate the surface at virtual release, not the child this click could open.
-		compatibilityController.expireVirtualHoldBeforeClick(now);
-		if (!ownsWheel(token) || selector != opened) return true;
+		if (!prepareWheelEvent(token, opened, frame, now)) return true;
 		boolean freeInventory = isFreeInventoryPathActive();
 		SpatialSelectorSession.@Nullable InventoryInput inventoryInput = opened.previewInventoryInput();
 		boolean itemMenu = inventoryInput instanceof SpatialSelectorSession.FreeItemRelease;
@@ -1786,21 +1898,25 @@ public final class ClientPingRuntime {
 	public boolean onMouseScroll(long window, double horizontal, double vertical) {
 		if (!observeInteractionLifecycle()) return false;
 		if (selectorInput == null || machine.phase() != PingInteractionPhase.WHEEL_OPEN) return false;
-		var input = selectorInput;
+		@NotNull NativeSelectorInput input = selectorInput;
 		NativeSelectorInput.@Nullable Frame previous = lastSelectorFrame;
 		// A nested callback cannot sample or navigate while its owner is preparing this frame.
 		if (preparingWheel != null && preparingWheel == baselineToken) return previous != null && ownsWindow(previous, window);
-		var frame = wheelInputFrame();
-		if (frame.isEmpty()) {
-			// A failed read disposed the owner. A merely absent viewport still passes through as before.
-			if (selectorInput != input) return previous != null && ownsWindow(previous, window);
-			input.rePrime();
-			return false;
+		NativeSelectorInput.@Nullable Frame current = wheelInputFrame().orElse(null);
+		if (selectorInput != input) return previous != null && ownsWindow(previous, window);
+		if (selectorSettings.systemCursorActive()) {
+			if (!ownsEventWindow(current, window) || !input.ownsInput()) return false;
+			long now = timeSource.nowMillis();
+			@Nullable InteractionToken token = baselineToken;
+			@Nullable SpatialSelectorSession<ClientInventory.@NotNull PreviewEntryReference> opened = selector;
+			if (token == null || opened == null || !prepareWheelEvent(token, opened, current, now)
+				|| current == null || !prepareSelection(current, now, isFreeInventoryPathActive())) return true;
+			return input.onScroll(window, horizontal, vertical, current, now);
 		}
-		var current = frame.get();
+		if (current == null) return false;
 		long now = timeSource.nowMillis();
 		boolean freeInventory = isFreeInventoryPathActive();
-		if (selectorInput != input || !prepareInventoryGeometry(current, now, freeInventory)) {
+		if (!prepareInventoryGeometry(current, now, freeInventory)) {
 			// This callback belonged to the old wheel. Do not leak an owned scroll to the hotbar.
 			return ownsWindow(current, window);
 		}
@@ -1916,7 +2032,7 @@ public final class ClientPingRuntime {
 			} finally {
 				if (validatingFrozenTapToken == token) validatingFrozenTapToken = null;
 				activeInteraction.invalidate(token);
-				interactionAccess.syncMouse(machine.phase());
+				syncMouse();
 			}
 		}
 		@Override public PingInteractionPhase phase() {
@@ -1953,9 +2069,16 @@ public final class ClientPingRuntime {
 		public boolean capturePreciseDistant(PreciseCaptureRefresh.Request request,
 			java.util.function.Consumer<PreciseCaptureRefresh.Outcome> completion) { return startPreciseDistant(request, completion); }
 		public @Nullable CancellationContext cancellation(CapturedRay ray) { return buildCancellationContext(ray); }
-		public void syncMouse(PingInteractionPhase phase) {
+		public void syncMouse(@NotNull PingInteractionPhase phase) { syncMouse(phase, false); }
+		@Override public void syncMouse(@NotNull PingInteractionPhase phase, boolean systemCursor) {
 			if (Game == null) return;
-			wheelMouseCapture.sync(phase, Game, mouseInputTransition);
+			wheelMouseCapture.sync(phase, Game, mouseInputTransition, systemCursor);
+		}
+		@Override public NativeSelectorInput.@Nullable CursorRead readSystemCursor() {
+			return Game == null ? null : wheelMouseCapture.readSystemCursor(Game);
+		}
+		@Override public boolean matchesMouseWindow(long window, boolean requireOwnership) {
+			return Game != null && Game.getWindow().getWindow() == window && (!requireOwnership || wheelMouseCapture.ownsInput(Game));
 		}
 		public void disposeMouse(boolean screenTransition) { wheelMouseCapture.close(Game, screenTransition, mouseInputTransition); rePrimeSelectorInput(); }
 		@Override public void warnWheelClickConflict() {
@@ -1964,13 +2087,17 @@ public final class ClientPingRuntime {
 				player.displayClientMessage(Component.translatable("pingforit.wheel.key_conflict").withStyle(ChatFormatting.RED), false);
 			}
 		}
-		public Optional<NativeSelectorInput.Frame> inputFrame() {
+		public @NotNull Optional<NativeSelectorInput.@NotNull Frame> inputFrame() {
 			if (Game == null) return Optional.empty();
-			var window = Game.getWindow();
-			if (window.getScreenWidth() <= 0 || window.getScreenHeight() <= 0
-				|| window.getGuiScaledWidth() <= 0 || window.getGuiScaledHeight() <= 0) return Optional.empty();
-			return Optional.of(new NativeSelectorInput.Frame(window.getWindow(), window.getScreenWidth(), window.getScreenHeight(),
-				window.getGuiScaledWidth(), window.getGuiScaledHeight(), Game.isWindowActive(), Game.mouseHandler.isMouseGrabbed(), wheelMouseCapture.ownsInput(Game)));
+			@NotNull var window = Game.getWindow();
+			int width = window.getScreenWidth(), height = window.getScreenHeight();
+			int guiWidth = window.getGuiScaledWidth(), guiHeight = window.getGuiScaledHeight();
+			if (width <= 0 || height <= 0 || guiWidth <= 0 || guiHeight <= 0) return Optional.empty();
+			boolean focused = Game.isWindowActive(), grabbed = Game.mouseHandler.isMouseGrabbed(), owned = wheelMouseCapture.ownsInput(Game);
+			if (!systemCursorWheelOpen()) return Optional.of(new NativeSelectorInput.Frame(window.getWindow(), width, height,
+				guiWidth, guiHeight, focused, grabbed, owned));
+			return NativeSelectorInput.Frame.fromDisplay(window.getWindow(), width, height, guiWidth, guiHeight,
+				window.getWidth(), window.getHeight(), window.getGuiScale(), focused, grabbed, owned);
 		}
 		public Optional<GestureSkipHold.Position> mousePosition() {
 			return Game == null ? Optional.empty() : Optional.of(new GestureSkipHold.Position(Game.mouseHandler.xpos(), Game.mouseHandler.ypos()));

@@ -4,11 +4,13 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import nx.pingwheel.common.CommonClient;
+import nx.pingwheel.common.client.ClientPingRuntime;
 import nx.pingwheel.common.client.WheelMouseCapture;
 import nx.pingwheel.common.client.input.LookInputTracker;
 import nx.pingwheel.common.util.InputUtils;
 import nx.pingwheel.common.util.ToggleInputState;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -26,6 +28,8 @@ public abstract class MouseHandlerMixin implements WheelMouseCapture.MouseState 
 	@Shadow @Final private Minecraft minecraft;
 	@Shadow private double accumulatedDX;
 	@Shadow private double accumulatedDY;
+	@Shadow private double xpos;
+	@Shadow private double ypos;
 	@Shadow private boolean ignoreFirstMove;
 	@Shadow private boolean mouseGrabbed;
 	@Unique private double pingforit$pendingYawDegrees;
@@ -60,6 +64,11 @@ public abstract class MouseHandlerMixin implements WheelMouseCapture.MouseState 
 		target = "Lcom/mojang/blaze3d/platform/InputConstants;grabOrReleaseMouse(JIDD)V"))
 	private void pingforit$releaseCursor(long window, int mode, double x, double y) {
 		WheelMouseCapture.releaseCursor(window, mode, x, y);
+	}
+	@Redirect(method = "grabMouse", at = @At(value = "INVOKE",
+		target = "Lcom/mojang/blaze3d/platform/InputConstants;grabOrReleaseMouse(JIDD)V"))
+	private void pingforit$restoreCursor(long window, int mode, double x, double y) {
+		if (!WheelMouseCapture.restoreWithoutWarp(window, mode)) InputConstants.grabOrReleaseMouse(window, mode, x, y);
 	}
 	@Redirect(method = "onPress(JIII)V", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/MouseHandler;grabMouse()V"))
@@ -139,8 +148,14 @@ public abstract class MouseHandlerMixin implements WheelMouseCapture.MouseState 
 	}
 
 	@Inject(method = "onMove(JDD)V", at = @At("TAIL"))
-	private void pingforit$selectorMove(long window, double x, double y, CallbackInfo callback) {
+	private void pingforit$selectorMove(long window, double x, double y, @NotNull CallbackInfo callback) {
 		CommonClient.INSTANCE.onMouseMove(window, x, y);
+	}
+	// The original 1.21.1 bytecode returns early after ignoreFirstMove updates xpos/ypos. Recompiled
+	// Forge/NeoForge have just one return (TAIL above). Wayland needs this first position after entry.
+	@Inject(method = "onMove(JDD)V", at = @At(value = "RETURN", ordinal = 1), require = 0, expect = 0)
+	private void pingforit$selectorEntryMove(long window, double x, double y, @NotNull CallbackInfo callback) {
+		if (CommonClient.INSTANCE.isSelectorMouseTransition()) CommonClient.INSTANCE.onMouseMove(window, x, y);
 	}
 	@Inject(method = "onScroll(JDD)V", at = @At("HEAD"), cancellable = true)
 	private void pingforit$selectorScroll(long window, double horizontal, double vertical, CallbackInfo callback) {
@@ -170,9 +185,10 @@ public abstract class MouseHandlerMixin implements WheelMouseCapture.MouseState 
 		CommonClient.INSTANCE.onMouseCaptureChanged();
 	}
 	@Inject(method = "setIgnoreFirstMove", at = @At("HEAD"))
-	private void pingforit$reprime(CallbackInfo callback) {
+	private void pingforit$reprime(@NotNull CallbackInfo callback) {
 		CommonClient.INSTANCE.onLookInputReset();
-		CommonClient.INSTANCE.onMouseCaptureChanged();
+		@Nullable ClientPingRuntime runtime = CommonClient.INSTANCE.getPingRuntime();
+		if (runtime != null) runtime.onMouseDisplayResized();
 	}
 	@Inject(method = "cursorEntered", at = @At("HEAD"))
 	private void pingforit$cursorEntered(CallbackInfo callback) {
@@ -182,4 +198,6 @@ public abstract class MouseHandlerMixin implements WheelMouseCapture.MouseState 
 	}
 	@Override
 	public void pingforit$clearAccumulatedMovement() { accumulatedDX = 0; accumulatedDY = 0; }
+	@Override
+	public void pingforit$syncAbsolutePosition(double x, double y) { xpos = x; ypos = y; }
 }

@@ -240,29 +240,51 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   **Wheel Controls** offers **Ping Key Only**, **Ping Key + Left Click** and
   **Left Click Only** in that order. Check its closed help and each choice's
   tooltip. **Ping Key Only** should hide **Allow Hover to Open Submenus** and
-  show Gesture Awareness. Under **Content & inventory selection**, Inventory
-  Page Interaction should be visible.
+  **Use System Cursor**, and show Gesture Awareness. Under **Content & inventory
+  selection**, Inventory Page Interaction should be visible.
+- [ ] **Default and saved values.** Use a test profile so you can reset its
+  client settings without losing your own.
+  1. Close the client. In the test profile's active `pingforit.json`, remove
+     `spatialSelector.useSystemCursor` if present. Set
+     `spatialSelector.virtualPointerSensitivity` to `0.63`, a value between
+     slider stops.
+  2. Start the client. Under **Controls & Gestures**, select **Left Click
+     Only**. Check that **Use System Cursor** appears just below **Wheel
+     Controls**, defaults to off and has a tooltip.
+  3. Turn it on. The toggle should stay visible and **Virtual Pointer
+     Sensitivity** should disappear. Click **Back** to return to the overview,
+     then **Done**. Check the file for `useSystemCursor` set to `true` and
+     `virtualPointerSensitivity` still set to `0.63`.
+  4. Restart and reopen **Controls & Gestures**. The toggle should still be
+     on. Try each of the other two modes. The toggle should disappear. Check
+     the slider caption for `0.63×` even though the handle sits at the nearest
+     stop.
+  5. Return to **Left Click Only**. Check that the toggle is on, then turn
+     it off. The slider should return with the same value.
+  6. Turn the toggle on again. Click **Back**, choose **Reset All** and
+     confirm. After restarting, check for **Ping Key Only** and the default
+     sensitivity. Select **Left Click Only** and check that the toggle is off.
 - [ ] Select **Ping Key + Left Click** with **Allow Hover to Open Submenus**
   on. The hover switch, Entry Dwell and Back-Hover Dwell should be visible.
   Gesture Awareness, **Return Ignores Gesture Awareness** and Inventory Page
   Interaction should be hidden. Turn the switch off. Both dwell sliders should
   disappear while Center Deadzone and Entry Stroke Length stay. Switch to
-  **Ping Key Only** and back, close with Done and reopen. The switch should
-  return off with both dwell sliders hidden. Turn it on and check that both
-  sliders return with their previous captions. In **Left Click Only**, the
-  hover switch and both dwell sliders should also be hidden. With
+  **Ping Key Only** and back, click **Back** and **Done**, then reopen the
+  category. The switch should be off and both dwell sliders hidden.
+  Turn it on and check that both sliders return with their previous captions.
+  In **Left Click Only**, the hover switch and both dwell sliders should
+  also be hidden. With
   **Long-Press Compatibility Mode** off, Gesture Skips Long Press, Minimum
   Gesture Hold and the three Free scrolling sliders should stay visible and
   editable in both **Ping Key + Left Click** and **Left Click Only**.
 - [ ] Start in **Ping Key Only** with **Full Mapping**, Gesture Awareness on
   and **Return Ignores Gesture Awareness** on. Switch to **Ping Key + Left
-  Click**, finish with Done, then repeat for **Left Click Only**. Inventory
-  Page Interaction should become **Free** and its control should disappear.
-  Switch back to **Ping Key Only**. Inventory Page Interaction should show
-  **Free**, not restore **Full Mapping**, while Gesture Awareness and Return
-  Ignores Gesture Awareness keep their stored values. Select **Ping Key + Left
-  Click** again and check that **Allow Hover to Open Submenus** kept its stored
-  value.
+  Click**. The Inventory Page Interaction control should disappear. Click
+  **Back** and **Done**, then reopen the category. Switch to **Ping Key Only**.
+  Inventory Page Interaction should show **Free** and both gesture switches
+  should still be on. Repeat from **Full Mapping** with **Left Click Only**.
+  Select **Ping Key + Left Click** again and check that **Allow Hover to Open
+  Submenus** kept its stored value.
 - [ ] Open the vanilla **Controls** screen and find **Wheel Left Click**.
   Check that its default is left mouse and that it accepts a keyboard key and
   another mouse button. Reset the controls. **Wheel Left Click** should return
@@ -400,6 +422,126 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
 - [ ] Repeat the binding reset, conflict warning and attack-preservation checks
   on Fabric, Forge and NeoForge. Open one **Ping Key + Left Click** and one
   **Left Click Only** wheel on each loader.
+
+#### System cursor in Left Click Only
+
+Select **Left Click Only** and turn on **Use System Cursor**. Unless a check
+says otherwise, start in a world where moving the mouse turns the camera.
+Repeat the settings and wheel checks on Fabric, Forge and NeoForge. Where
+available, cover Windows, macOS with high DPI, and Linux on X11 and Wayland.
+
+**Opening and closing**
+
+- [ ] Hold Ping. Until the wheel opens, the arrow stays hidden and moving the
+  mouse turns the camera. When the [wheel takes control](../../architecture/picking/wheel.md#system-cursor),
+  the arrow appears and moving it no longer turns the camera.
+- [ ] Where centering is supported, check for one attempt at opening. If it
+  fails, check which option is under the actual arrow. Moving the mouse
+  afterward should never snap the arrow back to the center.
+- [ ] On Wayland, the wheel skips centering. Before you move the mouse inside
+  the window, no option has focus and clicking does nothing. Move the mouse
+  to start pointing. Repeat this step after each window re-entry.
+- [ ] Close the wheel normally. Minecraft should grab the mouse again without
+  a camera jump. Repeat with the mouse initially free. It should stay free.
+- [ ] On any platform, open the wheel while another component holds the
+  cursor in an incompatible mode, such as hidden or captured. The wheel
+  should leave the mode and grab untouched. Restore a compatible mode while
+  the wheel is open. The wheel should still leave the cursor alone.
+  Release Ping and press it again to cancel. Open a new wheel to check that
+  it can take control.
+- [ ] Turn **Long-Press Compatibility Mode** off, turn **Gesture Skips Long
+  Press** on, and set **Minimum Gesture Hold** below **Wheel Hold Time**. Hold
+  Ping and move beyond **Center Deadzone** between the two thresholds. The
+  wheel should open early. Check focus against the first usable cursor
+  position. The wheel should not replay your earlier path or draw its trail.
+
+**Pointer speed and appearance**
+
+- [ ] Make the virtual pointer easy to distinguish from the system cursor:
+  1. In **Controls & Gestures**, turn **Use System Cursor** off. Move
+     **Virtual Pointer Sensitivity** to one end of the slider.
+  2. Click **Back**, then **Wheel Appearance**. Turn on **Show Gesture Trail**
+     and set **Trail Opacity** above zero.
+  3. Click **Back**, reopen **Controls & Gestures** and turn **Use System
+     Cursor** on again. For the row menu checks, also turn on **Enable Intent
+     Selection for Content**. Click **Back**, then **Done**.
+  4. Open the wheel and release Ping. The arrow should move at desktop speed
+     and stay visible in menus and lists. Check for a virtual crosshair or
+     trail while navigating and during exit. Neither should appear.
+- [ ] Set **Center Deadzone** below **Entry Stroke Length**. Point at an
+  enabled action or branch at or beyond the outer circle. Its title should
+  grow and follow the arrow while sibling titles shrink. A connector should
+  span any gap. **Back**, disabled choices and reserved entries should stay
+  put. Click a branch to enter it. On separate visits, click an action to
+  confirm it in a row menu and in **Precise**.
+
+**Panning and resizing**
+
+- [ ] Turn **Reduce Selector Motion** off. Navigate through **Details**, the
+  inventory list and **Back**. Move to each control, click it and stop
+  moving the mouse. The arrow should stay put as the view moves beneath it.
+  During a pan, check that highlighting and clicks match the displayed view.
+- [ ] In the list, move right from a row to **Intent**, click, then stop
+  moving. The row menu should open without moving the arrow. Check the
+  same on returning to the list.
+- [ ] Resize the window or toggle fullscreen with a menu or list open. After
+  the redraw, check that the highlight and clicks align with the arrow.
+  Repeat at different GUI scales and on a high-DPI display.
+- [ ] In a development client, change the window size, GUI dimensions or HUD
+  projection. Send a click or list scroll before the next draw. The wheel
+  should consume it without acting. Try again after the draw. Leave this
+  check pending if you cannot control the timing.
+- [ ] On Wayland, move the arrow inside the window. Resize that window while
+  the wheel keeps control. After the redraw, click without moving the arrow.
+  The click should act at the displayed position.
+
+**Window boundaries and focus**
+
+- [ ] Open a **Free** list with more rows than fit. Move below the rows to
+  start edge scrolling, then leave the window without switching focus. The
+  wheel should stay open and scrolling should stop. Re-enter below the rows.
+  Scrolling should resume as soon as the window reports a reliable position.
+- [ ] Bind **Wheel Left Click** to a keyboard key. Open the wheel, then move
+  the arrow through an enabled **Danger** sector and out of the window. Keep
+  the game focused. Press and release the bound key. The wheel should stay
+  open without sending a ping or triggering another action. Re-enter through
+  the same sector and press again once pointing resumes. Check for a Danger
+  ping, then restore the original binding.
+- [ ] In a development client, drag the arrow below the list and out of the
+  window without a leave callback. Pointing and edge scrolling should stop.
+  Move back inside below the list. Scrolling should resume without an enter
+  event. Check that the first frame back adds no distance for the time away.
+- [ ] In a multiplayer world, lose window focus or open a Minecraft screen
+  while a wheel is open. The wheel aborts without a ping or marker. The
+  selector makes no extra grab or release. Minecraft may restore the mouse
+  itself. Return to the game and repeat the opening check.
+- [ ] In a development client, let another mouse owner grab while a wheel is
+  open. Pointing should stop. Check that the wheel leaves the new grab
+  intact, including when it closes.
+
+**Inventory changes**
+
+- [ ] Open a row's Ping Type menu and hold the arrow still. Remove the row or
+  revoke its last allowed Ping Type while keeping the list accessible. The
+  wheel should return to the list without moving the arrow or marking the
+  removed row. Once the list appears, check the target under the arrow.
+- [ ] In a development client, after an automatic return, click and scroll
+  before the redraw. Both are consumed without action and do not pass through
+  to the returned page.
+- [ ] Use a target with a property that stays selectable in **Details** after
+  you lose inventory access. Open the list and keep the arrow still while
+  revoking access to the entire list. The wheel should return to **Details**
+  without moving the arrow. After the redraw, click without moving. Nothing
+  should be selected, even if the arrow is over the property. If the arrow
+  is in the deadzone, that click should leave the wheel open. Move into the
+  property's sector between the two circles and click to confirm it.
+- [ ] In a development client, keep the arrow on a selectable row A and click
+  as Preview replaces it with row B before the redraw. If B is authorized, the
+  click should mark B. Repeat with a replacement that does not allow the
+  annotation. No ping should be sent.
+- [ ] On a new visit, move right from A to **Intent** and click as Preview
+  refreshes. Only A's menu may open, and only if A remains visible with an
+  allowed choice. The click must not open B's menu.
 
 ### Wheel Back progress and ice
 

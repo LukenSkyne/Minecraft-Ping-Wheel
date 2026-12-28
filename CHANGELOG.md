@@ -88,6 +88,24 @@ mode, a wheel click won't also trigger an attack. If **Ping** and
 **Wheel Left Click** share a key or button, a red chat warning appears each
 time you open the wheel in a click mode.
 
+### Using the system cursor
+
+**Left Click Only** has a new option: **Use System Cursor** (off by default).
+Turn it on to replace the virtual crosshair and trail with your usual mouse
+pointer. It moves at system speed and stays put as menus and lists move
+beneath it. The **Virtual Pointer Sensitivity** slider is hidden, but the
+game remembers your setting.
+
+When the wheel takes control of the pointer:
+
+- On systems that allow centering, the wheel tries once as it opens. If that
+  fails, the wheel uses the pointer's actual position.
+- On Wayland, the wheel skips centering. Move the pointer inside the game
+  window to start pointing at options.
+
+If the cursor is in an incompatible mode when the wheel opens, the wheel
+won't take control of it, even if the mode changes before you close the wheel.
+
 ### Hover and gestures
 
 - When hover is available, pause at or beyond the outer ring to open a submenu

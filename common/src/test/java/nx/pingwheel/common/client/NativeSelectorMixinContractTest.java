@@ -3,6 +3,7 @@ package nx.pingwheel.common.client;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,18 +11,22 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.KeyboardHandler;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.screens.Screen;
+import nx.pingwheel.common.CommonClient;
 import nx.pingwheel.common.mixin.InputConstantsMixin;
 import nx.pingwheel.common.mixin.KeyMappingMixin;
 import nx.pingwheel.common.mixin.KeyboardHandlerMixin;
 import nx.pingwheel.common.mixin.MouseHandlerMixin;
+import nx.pingwheel.common.mixin.WindowMixin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
@@ -53,12 +58,18 @@ class NativeSelectorMixinContractTest {
 		}
 		for (String method : List.of("grabMouse", "releaseMouse", "cursorEntered", "setIgnoreFirstMove"))
 			assertEquals(void.class, MouseHandler.class.getDeclaredMethod(method).getReturnType());
-		for (String field : List.of("accumulatedDX", "accumulatedDY")) {
+		for (@NotNull String field : List.of("accumulatedDX", "accumulatedDY", "xpos", "ypos")) {
 			assertEquals(double.class, MouseHandler.class.getDeclaredField(field).getType());
 			assertTrue(bridge.fields.stream().anyMatch(value -> value.name.equals(field) && value.desc.equals("D")));
 		}
-		assertFalse(bridge.fields.stream().anyMatch(field -> field.name.equals("xpos") || field.name.equals("ypos")),
-			"scoped disabled release leaves vanilla's centered position bookkeeping intact");
+		for (@NotNull String coordinate : List.of("xpos", "ypos")) {
+			@NotNull @Unmodifiable List<@NotNull String> writers = bridge.methods.stream()
+				.filter(hook -> fieldReads(hook).stream().anyMatch(field -> field.getOpcode() == Opcodes.PUTFIELD
+					&& field.owner.equals(bridge.name) && field.name.equals(coordinate)))
+				.map(hook -> hook.name).toList();
+			assertEquals(List.of("pingforit$syncAbsolutePosition"), writers,
+				"only explicit system cursor synchronization may write vanilla's " + coordinate);
+		}
 		assertTrue(WheelMouseCapture.MouseState.class.isAssignableFrom(MouseHandlerMixin.class));
 	}
 	@Test void cursorEntryHookUsesOwnershipAwareDelegateWithoutCancellingVanillaIgnoreFirstMove() throws Exception {
@@ -79,13 +90,86 @@ class NativeSelectorMixinContractTest {
 			&& call.name.equals("onMouseCursorEntered") && call.desc.equals("()V")));
 		assertFalse(calls.stream().anyMatch(call -> call.name.equals("onMouseCaptureChanged")), "entry is not a capture reset");
 		assertEquals(void.class, ClientPingRuntime.class.getDeclaredMethod("onMouseCursorEntered").getReturnType());
-		var resets = bridge.methods.stream().filter(method -> annotations(method.visibleAnnotations, method.invisibleAnnotations).stream()
-			.anyMatch(annotation -> annotation.desc.equals("Lorg/spongepowered/asm/mixin/injection/Inject;")
-				&& ((List<?>) value(annotation, "method")).contains("setIgnoreFirstMove"))).toList();
+	}
+	@Test void displayResizeAndRealGrabTransitionsUseSeparateSelectorResets() throws Exception {
+		@NotNull ClassNode bridge = readClass(MouseHandlerMixin.class, "MouseHandlerMixin.class");
+		@NotNull MethodNode resize = method(readClass(Minecraft.class, "Minecraft.class"), "resizeDisplay");
+		assertTrue(calls(resize).stream().anyMatch(call -> call.owner.equals("net/minecraft/client/MouseHandler")
+			&& call.name.equals("setIgnoreFirstMove") && call.desc.equals("()V")));
+		@NotNull @Unmodifiable List<@NotNull MethodNode> resets = bridge.methods.stream()
+			.filter(method -> annotations(method.visibleAnnotations, method.invisibleAnnotations).stream()
+				.anyMatch(annotation -> annotation.desc.equals("Lorg/spongepowered/asm/mixin/injection/Inject;")
+					&& ((List<?>) value(annotation, "method")).contains("setIgnoreFirstMove"))).toList();
 		assertEquals(1, resets.size());
-		assertTrue(java.util.stream.StreamSupport.stream(resets.getFirst().instructions.spliterator(), false)
-			.anyMatch(instruction -> instruction instanceof MethodInsnNode call && call.name.equals("onMouseCaptureChanged")),
-			"explicit resets retain the old re-prime delegate");
+		@NotNull MethodNode display = resets.getFirst();
+		assertEquals("HEAD", atValue(display));
+		assertNull(value(inject(display), "cancellable"));
+		assertTrue(calls(display).stream().anyMatch(call -> call.owner.equals("nx/pingwheel/common/client/ClientPingRuntime")
+			&& call.name.equals("onMouseDisplayResized") && call.desc.equals("()V")));
+		assertFalse(calls(display).stream().anyMatch(call -> call.name.equals("onMouseCaptureChanged")
+			|| call.name.equals("rePrimeSelectorInput")), "display resize must not invalidate a stationary Wayland cursor");
+		for (@NotNull String hook : List.of("pingforit$afterWarp", "pingforit$afterRelease")) {
+			@NotNull MethodNode capture = method(bridge, hook);
+			assertEquals(List.of(hook.equals("pingforit$afterWarp") ? "grabMouse" : "releaseMouse"), value(inject(capture), "method"));
+			assertEquals("TAIL", atValue(capture));
+			assertTrue(calls(capture).stream().anyMatch(call -> call.owner.equals("nx/pingwheel/common/CommonClient")
+				&& call.name.equals("onMouseCaptureChanged") && call.desc.equals("()V")));
+		}
+	}
+	@Test void windowHooksObserveBothEntryEdgesAndPostVanillaFocusLossWithoutReplacingCallbacks() throws Exception {
+		@NotNull ClassNode window = readClass(Window.class, "Window.class");
+		@NotNull ClassNode bridge = readClass(WindowMixin.class, "WindowMixin.class");
+		@NotNull AnnotationNode mixin = annotations(bridge.visibleAnnotations, bridge.invisibleAnnotations).stream()
+			.filter(annotation -> annotation.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;")).findFirst().orElseThrow();
+		assertEquals(List.of(Type.getType(Window.class)), value(mixin, "value"));
+		@NotNull ClassNode client = readClass(CommonClient.class, "CommonClient.class");
+		for (@NotNull String name : List.of("onEnter", "onFocus")) {
+			boolean entry = name.equals("onEnter");
+			@NotNull MethodNode target = method(window, name);
+			assertEquals("(JZ)V", target.desc);
+			assertTrue(Modifier.isPrivate(target.access));
+			assertTrue(calls(target).stream().anyMatch(call -> call.owner.equals("com/mojang/blaze3d/platform/WindowEventHandler")
+				&& call.name.equals(entry ? "cursorEntered" : "setWindowActive") && call.desc.equals(entry ? "()V" : "(Z)V")));
+			@NotNull MethodNode hook = method(bridge, entry ? "pingforit$cursorBoundary" : "pingforit$focusChanged");
+			assertEquals("(JZLorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V", hook.desc);
+			assertEquals(List.of(name + target.desc), value(inject(hook), "method"));
+			assertEquals(entry ? "HEAD" : "TAIL", atValue(hook));
+			assertNull(value(inject(hook), "cancellable"));
+			@NotNull String delegate = entry ? "onMouseCursorBoundary" : "onMouseWindowFocusLost";
+			@NotNull String descriptor = entry ? "(JZ)V" : "(J)V";
+			assertTrue(calls(hook).stream().anyMatch(call -> call.owner.equals(client.name)
+				&& call.name.equals(delegate) && call.desc.equals(descriptor)));
+			assertTrue(calls(method(client, delegate)).stream().anyMatch(call -> call.owner.equals("nx/pingwheel/common/client/ClientPingRuntime")
+				&& call.name.equals(delegate) && call.desc.equals(descriptor)));
+		}
+		assertFalse(bridge.methods.stream().flatMap(hook -> calls(hook).stream()).anyMatch(call -> call.owner.equals("org/lwjgl/glfw/GLFW")
+			&& (call.name.equals("glfwSetCursorEnterCallback") || call.name.equals("glfwSetWindowFocusCallback"))));
+	}
+	@Test void optionalEntryMoveCoversTheMiddleReturnOfTheThreeReturnVanillaVariant() throws Exception {
+		@NotNull MethodNode entryMove = method(readClass(MouseHandlerMixin.class, "MouseHandlerMixin.class"), "pingforit$selectorEntryMove");
+		assertEquals("(JDDLorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V", entryMove.desc);
+		assertEquals(List.of("onMove(JDD)V"), value(inject(entryMove), "method"));
+		assertEquals("RETURN", atValue(entryMove));
+		assertEquals(1, value((AnnotationNode) ((List<?>) value(inject(entryMove), "at")).getFirst(), "ordinal"));
+		assertEquals(0, value(inject(entryMove), "require"), "recompiled clients have a single shared return");
+		assertNull(value(inject(entryMove), "cancellable"));
+		assertTrue(calls(entryMove).stream().anyMatch(call -> call.owner.equals("nx/pingwheel/common/CommonClient")
+			&& call.name.equals("onMouseMove") && call.desc.equals("(JDD)V")));
+	}
+	@Test void grabRedirectCanSkipOnlyTheNativeWarpWhileRetainingVanillaGrabBookkeeping() throws Exception {
+		@NotNull MethodNode grab = method(readClass(MouseHandler.class, "MouseHandler.class"), "grabMouse");
+		assertEquals("()V", grab.desc);
+		@NotNull String nativeTarget = "Lcom/mojang/blaze3d/platform/InputConstants;grabOrReleaseMouse(JIDD)V";
+		assertEquals(1, calls(grab).stream().filter(call -> ("L" + call.owner + ";" + call.name + call.desc).equals(nativeTarget)).count());
+		@NotNull MethodNode hook = method(readClass(MouseHandlerMixin.class, "MouseHandlerMixin.class"), "pingforit$restoreCursor");
+		@NotNull AnnotationNode redirect = annotations(hook.visibleAnnotations, hook.invisibleAnnotations).stream()
+			.filter(annotation -> annotation.desc.equals("Lorg/spongepowered/asm/mixin/injection/Redirect;")).findFirst().orElseThrow();
+		assertEquals("(JIDD)V", hook.desc);
+		assertEquals(List.of("grabMouse"), value(redirect, "method"));
+		assertEquals(nativeTarget, value((AnnotationNode) value(redirect, "at"), "target"));
+		assertTrue(calls(hook).stream().anyMatch(call -> call.owner.equals("nx/pingwheel/common/client/WheelMouseCapture")
+			&& call.name.equals("restoreWithoutWarp") && call.desc.equals("(JI)Z")));
+		assertTrue(calls(hook).stream().anyMatch(call -> ("L" + call.owner + ";" + call.name + call.desc).equals(nativeTarget)));
 	}
 	@Test void releaseRedirectTargetsTheActualVanillaWarpThenModeCallAndGrabGuardKeepsRawPressDelivery() throws Exception {
 		ClassNode vanilla = readClass(MouseHandler.class, "MouseHandler.class");
@@ -356,7 +440,7 @@ class NativeSelectorMixinContractTest {
 			var client = json.getAsJsonArray("client").asList().stream().map(value -> value.getAsString()).toList();
 			assertEquals(1, common.stream().filter("BaseContainerLockAccessor"::equals).count());
 			assertFalse(client.contains("BaseContainerLockAccessor"));
-			for (@NotNull String entry : List.of("MouseHandlerMixin", "KeyboardHandlerMixin", "KeyMappingMixin", "InputConstantsMixin",
+			for (@NotNull String entry : List.of("MouseHandlerMixin", "WindowMixin", "KeyboardHandlerMixin", "KeyMappingMixin", "InputConstantsMixin",
 				"ClientLevelPreviewAccessor", "BlockStatePredictionPreviewAccessor")) {
 				assertEquals(1, client.stream().filter(entry::equals).count(), module + " " + entry);
 				assertFalse(common.contains(entry));

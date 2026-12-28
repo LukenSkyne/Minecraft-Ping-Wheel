@@ -14,8 +14,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * <p>The controller owns a stack of {@link MenuState}s over an immutable
  * {@link SpatialMenu} tree. A session starts at the root centre and is advanced
- * with explicit monotonic timestamps plus physical mouse deltas; the virtual
- * pointer (and its bounded trail) is the only pointer state, so tests can drive
+ * with explicit monotonic timestamps and either physical mouse deltas or an
+ * absolute GUI position. Both use one logical pointer, so tests can drive
  * exact trajectories without a game client. Bearings are degrees, {@code 0} is
  * up and positive is clockwise. Selection uses half-open sectors, the centre
  * deadzone means abandon, and release is the only operation that commits an
@@ -332,6 +332,10 @@ public final class SpatialController {
 	private SpatialMenu root;
 	private final Tuning tuning;
 	private final @Nullable String externalSurfaceId;
+	private final boolean systemCursor;
+	private boolean pointerPaused;
+	private boolean waitForCursorMovement;
+	private long pageGeneration;
 	private final BackHoverController backHover = new BackHoverController();
 	/** Present only until this turn-opened visit's first effective Back touch. */
 	private @Nullable Long backProtectionTurn;
@@ -359,10 +363,15 @@ public final class SpatialController {
 	}
 
 	/** The caller may designate a branch whose child is a placeholder for an external surface. */
-	SpatialController(SpatialMenu root, Tuning tuning, @Nullable String externalSurfaceId) {
+	SpatialController(@NotNull SpatialMenu root, @NotNull Tuning tuning, @Nullable String externalSurfaceId) {
+		this(root, tuning, externalSurfaceId, false);
+	}
+
+	SpatialController(@NotNull SpatialMenu root, @NotNull Tuning tuning, @Nullable String externalSurfaceId, boolean systemCursor) {
 		this.root = Objects.requireNonNull(root, "root");
 		this.tuning = Objects.requireNonNull(tuning, "tuning");
 		this.externalSurfaceId = externalSurfaceId;
+		this.systemCursor = systemCursor;
 
 		for (SpatialMenu.Choice choice : root.choices()) {
 			if (!choice.hasSector()) {
@@ -374,6 +383,8 @@ public final class SpatialController {
 	/** Starts a fresh session at the root centre with the frozen tuning. */
 	public void start(long nowMillis) {
 		active = true;
+		pointerPaused = systemCursor;
+		waitForCursorMovement = false;
 		pointer = confined(new Point(0.0, 0.0));
 		retraceStart = pointer;
 		pendingReturn = null;
@@ -388,7 +399,7 @@ public final class SpatialController {
 		stack.add(rootState);
 
 		backHover.start(tuning.backDwellMillis());
-		resetBackVisit();
+		beginPage();
 		backThaw = null;
 
 		setFocus(nowMillis);
@@ -396,6 +407,37 @@ public final class SpatialController {
 
 	public boolean isActive() {
 		return active;
+	}
+
+	/** Even returning to the same menu starts a different visit. In-place content replacements do not. */
+	private void beginPage() {
+		pageGeneration++;
+		resetBackVisit();
+	}
+
+	long pageGeneration() { return pageGeneration; }
+
+	/** An absolute screen point follows neither the overlay's pan nor the virtual input path. */
+	@NotNull Point projectSystemCursor(@NotNull Viewport projection, @NotNull Point gui, boolean moved, long nowMillis) {
+		viewport = projection;
+		pointer = new Point(gui.x() - projection.centerX() - projection.viewX(),
+			gui.y() - projection.centerY() - projection.viewY());
+		pointerPaused = false;
+		if (moved) waitForCursorMovement = false;
+		setFocus(nowMillis);
+		return pointer;
+	}
+
+	void pauseSystemCursor() {
+		pointerPaused = true;
+		activeMenu().focus = null;
+		alignExternalBack(false, false);
+	}
+
+	/** Free's automatic return guard without a virtual landing or a cursor warp. */
+	void waitForSystemCursorMovement() {
+		waitForCursorMovement = true;
+		activeMenu().focus = null;
 	}
 
 	/** Placement changes since this hold began, independent of stack-depth and pointer-sample changes. */
@@ -583,7 +625,7 @@ public final class SpatialController {
 	 * The existing focus is resolved without advancing a tick or timer.
 	 */
 	public @NotNull PrimaryPress pressPrimary(boolean allowSelection, long nowMillis) {
-		if (!active) return PrimaryPress.IGNORED;
+		if (!active || pointerPaused || waitForCursorMovement) return PrimaryPress.IGNORED;
 		@NotNull MenuState menu = activeMenu();
 		if (menu.surface) return PrimaryPress.IGNORED;
 
@@ -644,9 +686,10 @@ public final class SpatialController {
 		state.enteredAt = nowMillis;
 		state.lastMovement = nowMillis;
 		stack.add(state);
-		resetBackVisit();
+		beginPage();
 		viewport = projection;
-		rebaseInternal(landing, nowMillis);
+		if (systemCursor) setFocus(nowMillis);
+		else rebaseInternal(landing, nowMillis);
 	}
 
 	/**
@@ -821,7 +864,7 @@ public final class SpatialController {
 				pendingReturn = null;
 				retraceStart = pointer;
 				freshTrail();
-				resetBackVisit();
+				beginPage();
 				break;
 			}
 			if (next != null) state.menu = next;
@@ -882,7 +925,7 @@ public final class SpatialController {
 		}
 
 		@Nullable String focusId = menus.get(menus.size() - 1).focusId();
-		boolean radialStrokeReached = !currentMenu.surface && radius >= tuning.stroke();
+		boolean radialStrokeReached = !pointerPaused && !waitForCursorMovement && !currentMenu.surface && radius >= tuning.stroke();
 		return new Snapshot(true, pointer, List.copyOf(trail), focusId, List.copyOf(menus), tuning.deadzone(), tuning.stroke(),
 			radialStrokeReached, trailSequence, trailEpoch, trailAlignment, trailAlignmentSequence,
 			dwellWindow(currentMenu, radius), backFreeze, backThaw, tuning.hoverAllowed());
@@ -903,6 +946,7 @@ public final class SpatialController {
 
 	/** Explicit discontinuity plus one seed; never inferred from coincident coordinates. */
 	private void freshTrail() {
+		if (systemCursor) return;
 		trailEpoch++;
 		trail.clear();
 		appendTrail();
@@ -995,7 +1039,7 @@ public final class SpatialController {
 	}
 
 	private @Nullable Resolved focusAt(@NotNull MenuState menu) {
-		if (menu.surface || pendingReturn != null && pendingReturn.idleUntilInput()) return null;
+		if (pointerPaused || waitForCursorMovement || menu.surface || pendingReturn != null && pendingReturn.idleUntilInput()) return null;
 		double dx = pointer.x() - menu.origin.x();
 		double dy = pointer.y() - menu.origin.y();
 
@@ -1151,7 +1195,7 @@ public final class SpatialController {
 		// A physical turn's segment from the corner to the pointer still belongs
 		// to this stroke. For dwell entry the two points already coincide.
 		retraceStart = origin;
-		resetBackVisit();
+		beginPage();
 		freshTrail();
 		setFocus(nowMillis);
 	}
@@ -1167,7 +1211,7 @@ public final class SpatialController {
 
 		stack.remove(stack.size() - 1);
 		pendingReturn = null;
-		resetBackVisit();
+		beginPage();
 		MenuState parent = activeMenu();
 		if (userReturn) {
 			Point returnedOrigin = parent.origin;

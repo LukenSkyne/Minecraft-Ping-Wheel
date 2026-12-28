@@ -42,6 +42,7 @@
 		"KeyMappingMixin",
 		"KeyboardHandlerMixin",
 		"MouseHandlerMixin",
+		"WindowMixin",
 		"ClientGameTimeMixin",
 		"MinecraftMixin",
 		"GameRendererMixin",

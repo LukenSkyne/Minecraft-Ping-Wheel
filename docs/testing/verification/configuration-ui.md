@@ -89,6 +89,20 @@ and a volume setting also keeps its original bytes. After a writeback fails,
 the test checks that retrying the save leaves a replacement file marked for
 a newer mod version untouched.
 
+`SystemCursorConfigTest` checks that **Use System Cursor** defaults to off in
+new settings and when the key is missing or `null`. It tests both values in
+all three wheel modes. The settings and their snapshots report the option as
+active only when it is on in **Left Click Only**. After validation, the test
+checks that the stored value and mode are unchanged. Snapshot constructors
+that omit the option default it to off.
+
+The file test loads a same-version file without the key and saves it without
+edits. It compares the file text with the original after each operation.
+The test then enables the option in **Left Click Only**, saves and reloads.
+It switches to **Ping Key + Left Click**, saves and reloads again. The stored
+value is still `true`, but the option is inactive. Resetting changes the
+value to `false` both on disk and in the reloaded settings.
+
 `SpatialSelectorSettingsTest`,
 `GestureSelectionModeConfigTest` and `VirtualPointerSensitivityConfigTest`
 check that previous snapshot constructors supply `PING_KEY_ONLY`, enabled
@@ -359,8 +373,9 @@ menu.
 pointer position entry with its mode-filtered rows. `OFF` adds neither radius nor
 margins. `CROSSHAIR` adds the radius. `SCREEN_EDGE` adds the two paired margin
 rows. The test also checks the order of the controls in **Content & inventory
-selection** and checks that **Wheel Controls** and **Allow Hover to Open
-Submenus** begin the spatial-selector section before pointer sensitivity.
+selection** and checks that **Wheel Controls**, **Use System Cursor** and
+**Allow Hover to Open Submenus** precede **Virtual Pointer Sensitivity** in the
+spatial-selector section.
 
 `SettingsEnumOptionTest` exercises client dropdowns, including Inventory Page
 Interaction and **Wheel Controls** under Controls & Gestures. It checks the
@@ -387,12 +402,17 @@ owns the display and editing rules.
 `SpatialInventoryLocalizationTest`, `SpatialSelectorLocalizationTest`,
 `SpatialSelectorSettingsLocalizationTest` and
 `PresentationSettingsLocalizationTest` cover localization resources and format
-expectations across all eight bundled locales. `ClientConfigLocalizationTest`
-and `SettingsLocalizationCoverageTest` check the Inventory Page Interaction
-label, help, choice labels and choice tooltips, the Wheel Controls label, help,
-choice labels and choice tooltips, and Allow Hover to Open Submenus in all
-eight locales. These tests also check the labels, help and argument signatures
-of Inventory Edge Scroll Rate, Wheel Sensitivity and Wheel Acceleration.
+expectations across all eight bundled locales.
+
+`ClientConfigLocalizationTest` and `SettingsLocalizationCoverageTest` check
+labels and help in all eight locales for:
+
+- **Inventory Page Interaction** and **Wheel Controls**, including the label
+  and tooltip for each choice.
+- **Allow Hover to Open Submenus** and **Use System Cursor**.
+- **Inventory Edge Scroll Rate**, **Wheel Sensitivity** and **Wheel
+  Acceleration**, including the arguments their format strings accept.
+
 `ConfigEnumLocalizationTest` checks enum value labels and choice tooltip keys
 for Wheel Controls and the other enums in `en_us` and `tr_tr` under the root,
 US and `tr_TR` JVM default locales.
@@ -434,16 +454,37 @@ both dwell sliders. Returning to **Ping Key + Left Click** keeps the stored
 off choice and leaves both sliders hidden until hover is enabled, when they
 return with their exact off-stop captions and no extra native save calls.
 
-For **Ping Key + Left Click** or **Left Click Only**, highlighting the mode in
-the dropdown changes no setting and makes no native save call, and an open menu
-keeps the current rows visible. Confirming changes **Inventory Page
-Interaction** to **Free**, hides that control, Gesture Awareness and **Return
-Ignores Gesture Awareness**, and shows the applicable hover and dwell rows.
-With long-press compatibility off, Gesture Skips Long Press and Minimum
-Gesture Hold remain active, as do pointer sensitivity and all three inventory
-scrolling sliders. Returning to **Ping Key Only** shows **Free** without
-restoring **Full Mapping** and keeps the stored hover, Gesture Awareness and
-Return Ignores Gesture Awareness choices.
+`SettingsScreenInputLayoutTest` checks which controls the screen builds at
+each step. It starts with **Use System Cursor** off.
+
+| Action | Use System Cursor | Virtual Pointer Sensitivity |
+| --- | --- | --- |
+| Start in **Ping Key Only** | Hidden | Present |
+| Select **Left Click Only** | Off, with the expected tooltip key | Present |
+| Turn the toggle on | On | Hidden |
+| Switch to **Ping Key Only** | Hidden, still set to on | Present |
+| Return to **Left Click Only** | On | Hidden |
+| Turn the toggle off | Off | Present |
+
+The stored sensitivity stays the same throughout. The test counts one call
+to the simulated save handler per mode change or toggle click. The snapshot
+taken before the first toggle click still reports the option as inactive
+afterward. On switching to **Ping Key Only**, a new snapshot reports the
+option as inactive. The one taken in **Left Click Only** with the toggle on
+still reports it as active.
+
+A separate test starts in **Ping Key Only** with **Full Mapping** selected.
+**Allow Hover to Open Submenus** is on. **Long-Press Compatibility Mode** and
+**Use System Cursor** are off. The test runs once for each click mode:
+
+- Highlighting the mode leaves the settings and rows in place without a save
+  call. Confirming sets **Inventory Page Interaction** to **Free** and hides
+  it along with **Gesture Awareness** and **Return Ignores Gesture Awareness**.
+  The hover and dwell rows appear in **Ping Key + Left Click** only.
+- Both click modes keep **Gesture Skips Long Press**, **Minimum Gesture Hold**,
+  **Virtual Pointer Sensitivity** and all three inventory scrolling sliders active.
+- Returning to **Ping Key Only** brings back the inventory control set to
+  **Free**. The hover and gesture preferences retain their original values.
 
 For values between stops, the tests compare the exact caption with the
 position of the handle at the nearest stop. Staying on that stop keeps the
@@ -517,7 +558,10 @@ off-screen pointer controls remain unverified. See the
 [direction-indicator scenario](manual-integration.md#direction-indicator). Live
 dropdown rendering, tooltips, spoken narration, GUI scale changes and physical
 Alt or Option input also remain unverified. See the
-[settings scenario](manual-integration.md#settings).
+[settings scenario](manual-integration.md#settings). The mounted
+**Use System Cursor** cases do not render the row or its help. Live row
+visibility, help and persistence across a restart remain unverified. See the
+[wheel controls scenario](manual-integration.md#wheel-controls).
 
 ## Assembled settings-screen resize
 

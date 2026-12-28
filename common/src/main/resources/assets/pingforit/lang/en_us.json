@@ -455,6 +455,8 @@
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Hover to enter submenus or go back. Gesture shortcuts are optional. Release Ping to confirm."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "Press Wheel Left Click to enter a submenu or go back, not to confirm. Release Ping to confirm."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Press Wheel Left Click to navigate or confirm, even while holding Ping. Releasing Ping keeps the wheel open. Press Ping again or click the center to cancel."
+  ,"settings.pingforit.spatial_selector.use_system_cursor": "Use System Cursor"
+  ,"settings.pingforit.spatial_selector.use_system_cursor.tooltip": "Off: use the virtual pointer and its sensitivity setting.\nOn: use the system cursor at your desktop pointer speed."
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Allow Hover to Open Submenus"
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled.tooltip": "Off: click to enter a submenu or go back.\nOn: you can also hover at or beyond the outer ring or over the Back and Intent buttons in the inventory."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled": "Gesture Skips Long Press"

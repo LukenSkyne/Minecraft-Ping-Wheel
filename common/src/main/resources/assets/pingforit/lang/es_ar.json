@@ -459,6 +459,8 @@
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Dejá el cursor sobre una opción para entrar en un submenú o volver. También podés activar los gestos. Soltá Ping para confirmar."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "El clic izquierdo en la rueda solo sirve para entrar en un submenú o volver. Soltá Ping para confirmar."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Hacé clic izquierdo para navegar o confirmar, incluso mientras mantenés Ping. Al soltar Ping, la rueda sigue abierta. Volvé a pulsar Ping o hacé clic en el centro para cancelar."
+  ,"settings.pingforit.spatial_selector.use_system_cursor": "Usar el cursor del sistema"
+  ,"settings.pingforit.spatial_selector.use_system_cursor.tooltip": "Desactivado: usar el puntero virtual y su ajuste de sensibilidad.\nActivado: usar el cursor del sistema a la velocidad normal del mouse."
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Abrir submenús al dejar el cursor encima"
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled.tooltip": "Desactivado: hacé clic para entrar en un submenú o volver.\nActivado: también podés dejar el cursor sobre el aro exterior o más allá, o sobre los botones Atrás e Intención del inventario."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled": "Omitir pulsación larga con gesto"

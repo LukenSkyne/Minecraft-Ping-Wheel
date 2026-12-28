@@ -24,6 +24,10 @@ class SpatialOverlayRendererTrailTest {
 	private static SpatialOverlayRenderer.Style style(boolean reduced, int cap, int opacity) {
 		return new SpatialOverlayRenderer.Style(25, 70, 1, 1, 88, 1, true, reduced, cap, opacity);
 	}
+	private static @NotNull SpatialOverlayRenderer.Style systemStyle(boolean reduced, int cap, int opacity) {
+		return new SpatialOverlayRenderer.Style(25, 70, 1, 1, 88, 1, true, reduced, cap, opacity,
+			0.375, 0.825, false, true);
+	}
 	private static final class Painter implements SpatialOverlayRenderer.FramePainter {
 		final List<SpatialOverlayTransitions.State<SpatialOverlayRenderer.VisualKey, SpatialOverlayRenderer.Paint>> paints = new ArrayList<>();
 		Predicate<SpatialOverlayTransitions.State<SpatialOverlayRenderer.VisualKey, SpatialOverlayRenderer.Paint>> accepts = s -> true;
@@ -70,6 +74,43 @@ class SpatialOverlayRendererTrailTest {
 	}
 	private static SpatialController.Point actual(SpatialOverlayTransitions.State<SpatialOverlayRenderer.VisualKey, SpatialOverlayRenderer.Paint> state,
 		SpatialController.Viewport view) { return p(state.x() - view.centerX() - view.viewX(), state.y() - view.centerY() - view.viewY()); }
+
+	@Test void systemCursorSuppressesTrailHistoryAndPaintAcrossActiveAndExitFrames() {
+		for (boolean system : List.of(false, true)) {
+			@NotNull var c = controller(16);
+			@NotNull var s = new SpatialOverlayRenderer.Session();
+			@NotNull var painter = new Painter();
+			@NotNull var applied = system ? systemStyle(false, 16, 50) : style(false, 16, 50);
+			@NotNull var seed = system ? systemStyle(true, 16, 50) : style(true, 16, 50);
+			c.movePhysical(0, -100, 1);
+			frame(s, c, painter, seed, 0, VIEW, null);
+			frame(s, c, painter, applied, 1, VIEW, null);
+			frame(s, c, painter, applied, 1 + D, VIEW, null);
+			boolean trailPainted = painter.paints.stream().anyMatch(
+				(SpatialOverlayTransitions.@NotNull State<SpatialOverlayRenderer.@NotNull VisualKey,
+					SpatialOverlayRenderer.@NotNull Paint> state) ->
+					state.data() instanceof SpatialOverlayRenderer.TrailPaint);
+			assertEquals(!system, trailPainted, "only virtual mode paints a trail");
+			if (system) assertTrue(s.trailPoints().isEmpty(), "system mode keeps no virtual trail history");
+			else assertFalse(s.trailPoints().isEmpty(), "virtual mode still records its trail history");
+			assertTrue(painter.hidden(), "system mode hides the pointer even outside a follower; virtual mode has a follower here");
+			assertEquals(1, painter.connectors, "the follower connector remains in both modes");
+			assertTrue(s.paintedChoiceIds().contains("a"), "painted follower acknowledgement remains in both modes");
+			assertTrue(s.paintedActiveFrame());
+
+			c.release(2 + D);
+			frame(s, c, painter, applied, 2 + D, VIEW, null);
+			frame(s, c, painter, applied, 2 + D + D / 2, VIEW, null);
+			boolean exitTrailPainted = painter.paints.stream().anyMatch(
+				(SpatialOverlayTransitions.@NotNull State<SpatialOverlayRenderer.@NotNull VisualKey,
+					SpatialOverlayRenderer.@NotNull Paint> state) ->
+					state.data() instanceof SpatialOverlayRenderer.TrailPaint);
+			assertEquals(!system, exitTrailPainted, "system mode also suppresses an exiting or detached trail");
+			if (system) assertTrue(s.trailPoints().isEmpty(), "exit cannot revive system-mode trail history");
+			else assertFalse(s.trailPoints().isEmpty(), "virtual mode keeps its exiting visual history");
+			assertFalse(s.paintedActiveFrame(), "an exit frame is not an active frame");
+		}
+	}
 
 	@Test void historicalTrailIsBelowEveryTextAndCommitsActualChangingFollowerOnlyAfterPaint() {
 		var c = controller(32); var s = new SpatialOverlayRenderer.Session(); var painter = new Painter();
@@ -212,6 +253,7 @@ class SpatialOverlayRendererTrailTest {
 		assertEquals(prior, s.trailPoints(), "zero opacity does not mutate history");
 		frame(s, c, painter, new SpatialOverlayRenderer.Style(25, 70, 1, 1, 88, 1, false, true, 16, 90), 3, pan, null);
 		assertTrue(painter.paints.stream().noneMatch(state -> state.data() instanceof SpatialOverlayRenderer.TrailPaint));
+		assertEquals(prior, s.trailPoints(), "hiding the trail keeps recording history in virtual mode");
 	}
 
 	@Test void actualOffscreenFollowerCannotSampleEvenWhenSubmissionSucceedsAndConfinedTargetIsVisible() {

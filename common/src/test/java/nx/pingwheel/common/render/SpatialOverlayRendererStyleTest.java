@@ -2,6 +2,7 @@ package nx.pingwheel.common.render;
 
 import net.minecraft.network.chat.Component;
 import nx.pingwheel.common.client.spatial.SpatialController;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -21,6 +22,27 @@ class SpatialOverlayRendererStyleTest {
 		assertEquals(1.4, style.inventoryTextScale());
 		assertFalse(style.showTrail());
 		assertTrue(style.reduceMotion());
+	}
+
+	@Test
+	void systemCursorModeIsExplicitAndCompatibilityFormsKeepTheVirtualPointer() {
+		assertFalse(SpatialOverlayRenderer.Style.NATIVE.systemCursorActive());
+		@NotNull var legacyFull = new SpatialOverlayRenderer.Style(100, 100, 1, 1, 88, 1, true, false,
+			24, 100, 0.7, 0.7, false);
+		assertFalse(legacyFull.systemCursorActive());
+		@NotNull var legacyFactory = SpatialOverlayRenderer.Style.fromLegacyFontSizes(100, 100, 100, 100, 88, 1,
+			true, false, 24, 100, 0.7, 0.7, false);
+		assertFalse(legacyFactory.systemCursorActive());
+
+		@NotNull var system = new SpatialOverlayRenderer.Style(100, 100, 1, 1, 88, 1, true, false,
+			24, 100, 0.7, 0.7, false, true);
+		assertTrue(system.systemCursorActive());
+		assertEquals(0.7, system.inventoryMaxWidthFraction());
+		@NotNull var factory = SpatialOverlayRenderer.Style.fromLegacyFontSizes(100, 100, 100, 100, 88, 1,
+			true, false, 24, 100, 0.7, 0.7, false, true);
+		assertTrue(factory.systemCursorActive());
+		assertEquals(0.7, factory.inventoryMaxWidthFraction());
+		assertEquals(system.targetOpacityPercent(), factory.targetOpacityPercent());
 	}
 
 	@Test
@@ -107,6 +129,12 @@ class SpatialOverlayRendererStyleTest {
 		assertEquals(0.2, SpatialOverlayRenderer.layerAlpha(sector, 1.0, style), 1.0e-12);
 		assertEquals(0.8, SpatialOverlayRenderer.layerAlpha(node, 1.0, style), 1.0e-12);
 		assertEquals(1.0, SpatialOverlayRenderer.layerAlpha(chrome, 1.0, style), 1.0e-12);
+		@NotNull var system = new SpatialOverlayRenderer.Style(20, 80, 1.0, 1.0, 88, 1, true, false,
+			24, 100, 0.7, 0.7, false, true);
+		@NotNull var trail = new SpatialOverlayRenderer.TrailPaint(java.util.List.of(new SpatialController.Point(0, 0)));
+		assertEquals(0.0, SpatialOverlayRenderer.layerAlpha(trail, 1.0, system));
+		assertFalse(SpatialOverlayRenderer.renders(trail, 1.0, system),
+			"system cursor mode suppresses the trail regardless of its opacity");
 	}
 
 	@Test

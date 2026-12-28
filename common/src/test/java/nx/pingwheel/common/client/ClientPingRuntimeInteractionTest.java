@@ -119,6 +119,7 @@ class ClientPingRuntimeInteractionTest {
 	private int oldDangerWindow;
 	private double oldDangerAngle;
 	private @NotNull WheelControlMode oldControlMode = WheelControlMode.PING_KEY_ONLY;
+	private boolean oldUseSystemCursor;
 	private boolean oldSubmenuHover;
 	private boolean oldContentIntent;
 	private @NotNull InventoryInteractionMode oldInventoryMode = InventoryInteractionMode.FREE;
@@ -143,6 +144,7 @@ class ClientPingRuntimeInteractionTest {
 		oldDangerWindow = config.getDoubleClickDangerWindowMs();
 		oldDangerAngle = config.getDoubleClickDangerAngleDegrees();
 		oldControlMode = config.getSpatialSelector().getWheelControlMode();
+		oldUseSystemCursor = config.getSpatialSelector().isUseSystemCursor();
 		oldSubmenuHover = config.getSpatialSelector().isSubmenuHoverEnabled();
 		oldContentIntent = config.getSpatialSelector().isContentIntentEnabled();
 		oldInventoryMode = config.getSpatialSelector().getInventoryInteractionMode();
@@ -159,6 +161,7 @@ class ClientPingRuntimeInteractionTest {
 		config.getSpatialSelector().setGestureAwarenessEnabled(false);
 		config.setDoubleClickDangerWindowMs(100); config.setDoubleClickDangerAngleDegrees(3.5);
 		config.getSpatialSelector().setWheelControlMode(WheelControlMode.PING_KEY_ONLY);
+		config.getSpatialSelector().setUseSystemCursor(false);
 		config.getSpatialSelector().setInventoryInteractionMode(InventoryInteractionMode.FREE);
 		config.getSpatialSelector().setVirtualPointerSensitivity(BigDecimal.ONE);
 		config.getSpatialSelector().setInventoryWheelSensitivity(BigDecimal.ONE);
@@ -182,6 +185,7 @@ class ClientPingRuntimeInteractionTest {
 		config.setDoubleClickDangerWindowMs(oldDangerWindow);
 		config.setDoubleClickDangerAngleDegrees(oldDangerAngle);
 		config.getSpatialSelector().setWheelControlMode(oldControlMode);
+		config.getSpatialSelector().setUseSystemCursor(oldUseSystemCursor);
 		config.getSpatialSelector().setSubmenuHoverEnabled(oldSubmenuHover);
 		config.getSpatialSelector().setContentIntentEnabled(oldContentIntent);
 		config.getSpatialSelector().setInventoryInteractionMode(oldInventoryMode);
@@ -199,6 +203,9 @@ class ClientPingRuntimeInteractionTest {
 		String dimension = DIMENSION;
 		int captures, cancellationSamples, resets, disposals;
 		int conflictChecks;
+		boolean systemCursor;
+		int cursorReads;
+		NativeSelectorInput.@Nullable CursorRead cursor = new NativeSelectorInput.CursorRead(1000, 700, true, false);
 		boolean screenDisposal;
 		CapturedRay ray = CapturedRay.defaultRay();
 		TargetSnapshot snapshot = CHEST;
@@ -265,13 +272,27 @@ class ClientPingRuntimeInteractionTest {
 			return new CancellationContext(OWNER, dimension, frozen.origin(), frozen.direction(),
 				candidates.stream().filter(candidate -> candidateAvailable.test(candidate.markerId())).toList());
 		}
-		public void syncMouse(PingInteractionPhase phase) { grabbed = phase != PingInteractionPhase.WHEEL_OPEN; }
-		public void disposeMouse(boolean screenTransition) { disposals++; screenDisposal = screenTransition; grabbed = !screenTransition; }
+		public void syncMouse(@NotNull PingInteractionPhase phase) { grabbed = phase != PingInteractionPhase.WHEEL_OPEN; }
+		@Override public void syncMouse(@NotNull PingInteractionPhase phase, boolean systemCursor) {
+			syncMouse(phase);
+			this.systemCursor = systemCursor;
+		}
+		@Override public NativeSelectorInput.@Nullable CursorRead readSystemCursor() {
+			cursorReads++;
+			assertTrue(systemCursor && nativeOwned && !grabbed && focus);
+			return cursor;
+		}
+		@Override public boolean matchesMouseWindow(long window, boolean requireOwnership) {
+			return frame.window() == window && (!requireOwnership || focus && !grabbed && nativeOwned);
+		}
+		public void disposeMouse(boolean screenTransition) {
+			disposals++; screenDisposal = screenTransition; grabbed = !screenTransition; systemCursor = false;
+		}
 		@Override public void warnWheelClickConflict() { conflictChecks++; }
-		public Optional<NativeSelectorInput.Frame> inputFrame() {
+		public @NotNull Optional<NativeSelectorInput.@NotNull Frame> inputFrame() {
 			readingFrame.run();
 			return validFrame ? Optional.of(new NativeSelectorInput.Frame(frame.window(), frame.windowWidth(), frame.windowHeight(),
-				frame.guiWidth(), frame.guiHeight(), focus, grabbed, nativeOwned)) : Optional.empty();
+				frame.guiWidth(), frame.guiHeight(), frame.projectionWidth(), frame.projectionHeight(), focus, grabbed, nativeOwned)) : Optional.empty();
 		}
 		public SpatialSelectorSession.ListGeometry listGeometry(SpatialOverlayRenderer.Style style) {
 			measuring.run();
@@ -389,6 +410,21 @@ class ClientPingRuntimeInteractionTest {
 		void press(long time) { now = time; clock.value = time; runtime.onPress(time); }
 		void release(long time) { now = time; clock.value = time; runtime.onRelease(); }
 		void click(long time) { clock(time); assertTrue(runtime.onWheelClick(access.frame.window())); }
+		/** Set the position a poll will return, without delivering a move callback. */
+		void pointSystemCursor(SpatialController.@NotNull Viewport viewport, double x, double y) {
+			access.cursor = new NativeSelectorInput.CursorRead(
+				(viewport.centerX() + viewport.viewX() + x) * access.frame.windowWidth() / access.frame.projectionWidth(),
+				(viewport.centerY() + viewport.viewY() + y) * access.frame.windowHeight() / access.frame.projectionHeight(), true, false);
+		}
+		void pointSystemChoice(@NotNull String id) {
+			SpatialSelectorSession.@NotNull Snapshot snapshot = snapshot();
+			SpatialController.@NotNull MenuView active = snapshot.radial().menus().getLast();
+			SpatialController.@NotNull ChoiceView choice = active.choices().stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
+			double bearing = Math.toRadians(choice.startDegrees() + choice.spanDegrees() / 2);
+			double distance = snapshot.settings().stroke() * 2;
+			pointSystemCursor(snapshot.viewport(), active.origin().x() + Math.sin(bearing) * distance,
+				active.origin().y() - Math.cos(bearing) * distance);
+		}
 		void clickChoice(@NotNull String choice, long time) { focus(choice, time); click(time); }
 		void clickIntoList(long time) {
 			clickChoice("content", time);
@@ -533,6 +569,43 @@ class ClientPingRuntimeInteractionTest {
 		return new Fixture();
 	}
 
+	private static @NotNull Fixture systemCursorFixture() {
+		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
+		settings.setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		settings.setUseSystemCursor(true);
+		settings.setContentIntentEnabled(true);
+		settings.setStroke(64);
+		settings.setDeadzone(20);
+		return freeEdgeFixture();
+	}
+
+	private static @NotNull Fixture openSystemCursorList() {
+		@NotNull Fixture f = systemCursorFixture();
+		f.press(0); f.inventoryRows(itemMenuRowsWithK2()); f.frame(250, true); f.paint(); f.release(255);
+		f.pointSystemChoice("content"); f.click(260); f.frame(265, false); f.paint();
+		@NotNull String list = f.menu().choices().stream().filter(choice -> choice.id().endsWith(":inventory"))
+			.findFirst().orElseThrow().id();
+		f.pointSystemChoice(list); f.click(270);
+		f.access.cursor = new NativeSelectorInput.CursorRead(1000, 700, true, false);
+		f.frame(280, false);
+		@NotNull SpatialInventoryLayout panel = f.listPanel();
+		f.pointSystemCursor(f.snapshot().viewport(), panel.centerX(), panel.centerY());
+		f.frame(290, false); f.paint();
+		assertEquals("ITEM:k2", f.snapshot().inventory().selectedKey());
+		return f;
+	}
+
+	private static @NotNull Fixture openSystemCursorItemMenu() {
+		@NotNull Fixture f = openSystemCursorList();
+		SpatialInventoryLayout.@NotNull Button intent = f.listPanel().intentButton(SpatialInventoryLayout.ButtonSizes.DEFAULT, 2);
+		f.pointSystemCursor(f.snapshot().viewport(), intent.centerX(), intent.centerY());
+		NativeSelectorInput.@NotNull CursorRead position = java.util.Objects.requireNonNull(f.access.cursor);
+		f.runtime.onMouseMove(1, position.x(), position.y());
+		f.click(300); f.frame(310, false); f.paint();
+		assertEquals("ITEM:k2", f.snapshot().inventoryView().retainedRowKey());
+		return f;
+	}
+
 	private static @NotNull List<InventoryS2CPacket.@NotNull Entry> itemMenuRowsWithK2() {
 		@NotNull List<InventoryS2CPacket.@NotNull Entry> rows = new ArrayList<>(stoneRows(30));
 		rows.set(2, row("k2", 998));
@@ -573,6 +646,205 @@ class ClientPingRuntimeInteractionTest {
 		f.move(item.parentOrigin().x() - pointer.x(), item.parentOrigin().y() - pointer.y(), time);
 		assertEquals(back, f.menu().focusId(), "the pointer holds the item menu Back before the dwell completes");
 		assertEquals("ITEM:k2", f.snapshot().inventoryView().retainedRowKey());
+	}
+
+	@Test void systemCursorWaitsForActualOpeningKeepsTheFrozenModeAndPollsAgainAtClick() throws ReflectiveOperationException {
+		@NotNull Fixture f = systemCursorFixture();
+		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
+		f.access.pending = true;
+		f.press(0); f.frame(250, true);
+		assertFalse(f.access.systemCursor); assertTrue(f.access.grabbed); assertEquals(0, f.access.cursorReads);
+		f.release(260); f.access.completions.getLast().run(); f.frame(300, false);
+		assertEquals(1, f.creates().size()); assertEquals("attention", f.creates().getFirst().pingType());
+		assertEquals(0, f.access.cursorReads);
+
+		f.access.pending = false;
+		f.press(500); settings.setUseSystemCursor(false);
+		f.access.cursor = new NativeSelectorInput.CursorRead(800, 700, true, false);
+		f.frame(750, true);
+		assertTrue(f.access.systemCursor); assertTrue(f.access.selectorStyle.systemCursorActive());
+		assertEquals("intent", f.menu().focusId(), "the opening frame reads the post-release cursor");
+		assertEquals(1, f.access.cursorReads);
+		f.release(760); f.frame(770, false);
+		assertTrue(f.access.systemCursor); assertFalse(f.access.grabbed);
+		assertEquals(1, f.inventory.stats().previewChannels());
+		f.runtime.drawSelector(null); f.click(780);
+		assertEquals(1, f.snapshot().radial().menus().size(), "an undrawn frame cannot admit a click");
+		int reads = f.access.cursorReads;
+		f.access.cursor = new NativeSelectorInput.CursorRead(1000, 500, true, false);
+		f.runtime.onMouseMove(1, 1000, 500); f.runtime.onMouseCursorEntered();
+		f.access.font = RecordingWheelGraphics::markerFont;
+		f.runtime.drawSelector(new RecordingWheelGraphics());
+		assertEquals("intent", f.menu().focusId());
+		assertFalse(f.runtime.onWheelClick(2)); assertFalse(f.runtime.onMouseScroll(2, 0, -1));
+		assertEquals(reads, f.access.cursorReads, "movement, snapshots, paint and foreign events must not poll");
+		f.click(790);
+		assertEquals(reads + 1, f.access.cursorReads);
+		assertEquals(2, f.creates().size()); assertEquals("danger", f.creates().getLast().pingType());
+		assertEquals(2, f.access.captures); assertTrue(f.access.grabbed); assertFalse(f.access.systemCursor);
+		f.press(1100); f.frame(1350, true);
+		assertFalse(f.access.systemCursor); assertFalse(f.access.selectorStyle.systemCursorActive());
+		f.runtime.onMouseWindowFocusLost(1);
+		assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase(), "the system cursor callback is mode-specific");
+		f.runtime.abort();
+	}
+
+	@Test void systemCursorShortcutOpensWithoutReplayingThePhysicalPath() {
+		@NotNull Fixture f = systemCursorFixture();
+		ClientConfig.HANDLER.getConfig().setGestureSkipHoldEnabled(true);
+		f.press(0); f.move(-60, 0, 20); f.frame(74, true);
+		assertEquals(PingInteractionPhase.PRESSED, f.runtime.phase()); assertTrue(f.access.grabbed);
+		f.frame(75, true);
+		assertTrue(f.access.systemCursor);
+		assertEquals(new SpatialController.Point(0, 0), f.snapshot().radial().pointer());
+		assertNull(f.menu().focusId()); assertTrue(f.snapshot().radial().trail().isEmpty());
+		f.paint(); f.click(80); f.release(85);
+		assertTrue(f.creates().isEmpty()); assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
+		f.press(500); f.frame(575, true);
+		assertEquals(PingInteractionPhase.PRESSED, f.runtime.phase());
+		f.release(580); assertEquals("attention", f.creates().getFirst().pingType());
+	}
+
+	@Test void systemCursorLeavePausesImmediatelyButOnlyFocusLossAbortsTheSession() {
+		@NotNull Fixture f = systemCursorFixture();
+		f.access.cursor = new NativeSelectorInput.CursorRead(1000, 500, true, false);
+		f.press(0); f.frame(250, true); f.paint(); f.release(255);
+		f.runtime.onMouseCursorBoundary(2, false); f.runtime.onMouseWindowFocusLost(2);
+		assertEquals("danger", f.menu().focusId());
+		f.runtime.onMouseCursorBoundary(1, false);
+		assertNull(f.menu().focusId());
+		f.click(260); f.scroll(-1, 270);
+		assertTrue(f.creates().isEmpty()); assertTrue(f.access.systemCursor);
+		f.runtime.onMouseCursorBoundary(1, true);
+		f.access.cursor = new NativeSelectorInput.CursorRead(1000, 500, true, true);
+		f.frame(280, false); f.click(290);
+		assertNull(f.menu().focusId(), "a stale position is not a move after re-entry");
+		f.runtime.onMouseMove(1, 1000, 500); f.frame(300, false);
+		assertEquals("danger", f.menu().focusId());
+		f.access.focus = false; f.access.nativeOwned = false; f.access.validFrame = false;
+		f.runtime.onMouseWindowFocusLost(1);
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase()); assertFalse(f.access.systemCursor);
+		assertTrue(f.access.resets > 0); assertEquals(0, f.inventory.stats().previewChannels());
+		f.access.focus = true; f.access.nativeOwned = true; f.access.validFrame = true;
+		f.frame(310, false); assertFalse(f.runtime.onWheelClick(1));
+		assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
+	}
+
+	@ParameterizedTest @CsvSource({"635, false", "636, false", "637, true"})
+	void fractionalHudHeightKeepsClicksInsideAndOnTheDeadzoneFromUnpinging(int nativeY, boolean unping) {
+		@NotNull Fixture f = systemCursorFixture();
+		ClientConfig.HANDLER.getConfig().getSpatialSelector().setDeadzone(24);
+		f.access.frame = NativeSelectorInput.Frame.fromDisplay(1, 1920, 1077, 480, 270, 1920, 1077, 4, true, false, true).orElseThrow();
+		// The layout center is y=135. The inclusive lower edge at y=159 is framebuffer pixel 636.
+		f.access.cursor = new NativeSelectorInput.CursorRead(960, nativeY, true, false);
+		f.press(0); f.frame(250, true); f.paint(); f.release(255);
+		if (unping) assertEquals("cancel-marker", f.menu().focusId());
+		else assertNull(f.menu().focusId());
+		f.click(260);
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
+		assertEquals(unping ? List.of(MARKER_A) : List.of(), removals(f));
+		assertTrue(f.creates().isEmpty());
+	}
+
+	@ParameterizedTest @ValueSource(booleans = {true, false})
+	void systemClicksWaitForPaintWhenResizeCrossesTheGuiScaleThreshold(boolean increaseScale) {
+		@NotNull Fixture f = systemCursorFixture();
+		NativeSelectorInput.@NotNull Frame scaleTwo = NativeSelectorInput.Frame.fromDisplay(
+			1, 1280, 719, 640, 360, 1280, 719, 2, true, false, true).orElseThrow();
+		NativeSelectorInput.@NotNull Frame scaleThree = NativeSelectorInput.Frame.fromDisplay(
+			1, 1280, 720, 427, 240, 1280, 720, 3, true, false, true).orElseThrow();
+		f.access.frame = increaseScale ? scaleTwo : scaleThree;
+		// Mixing the new projection with the old center turns Reserved into Danger, or Intent into Unping.
+		f.access.cursor = new NativeSelectorInput.CursorRead(increaseScale ? 960 : 426, 360, true, false);
+		f.press(0); f.frame(250, true); f.paint(); f.release(255);
+		assertEquals(increaseScale ? "reserved-ne" : "intent", f.menu().focusId());
+		f.access.frame = increaseScale ? scaleThree : scaleTwo;
+		if (increaseScale) f.runtime.onMouseDisplayResized(); // The inverse crossing precedes the notification.
+		f.click(260);
+		assertTrue(f.creates().isEmpty()); assertTrue(removals(f).isEmpty());
+		assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
+		f.frame(270, false); f.runtime.drawSelector(null); f.click(275);
+		assertTrue(f.creates().isEmpty()); assertTrue(removals(f).isEmpty());
+		assertEquals(1, f.snapshot().radial().menus().size(), "an input frame alone cannot admit navigation");
+		f.paint();
+		if (increaseScale) {
+			f.click(280);
+			assertEquals("reserved-ne", f.menu().focusId());
+			f.access.cursor = new NativeSelectorInput.CursorRead(426, 360, true, false);
+		}
+		f.click(290);
+		assertEquals("intent", f.menu().entryChoiceId());
+		f.runtime.abort();
+	}
+
+	@Test void sameWindowDisplayResizeReprojectsAndConfirmsAStationaryWaylandCursor() {
+		@NotNull Fixture f = systemCursorFixture();
+		f.access.cursor = new NativeSelectorInput.CursorRead(1000, 500, true, true);
+		f.press(0); f.frame(250, true);
+		assertNull(f.menu().focusId());
+		f.runtime.onMouseMove(1, 1000, 500); f.frame(260, true); f.paint(); f.release(265);
+		assertEquals(new SpatialController.Point(0, -100), f.snapshot().radial().pointer());
+		assertEquals("danger", f.menu().focusId());
+		int reads = f.access.cursorReads;
+		f.access.frame = new NativeSelectorInput.Frame(1, 2000, 1400, 500, 350, true, false);
+		f.runtime.onMouseDisplayResized();
+		assertEquals(reads, f.access.cursorReads, "resize is neither a poll nor an input frame");
+		f.frame(270, false); f.paint();
+		assertEquals(new SpatialController.Point(0, -50), f.snapshot().radial().pointer());
+		assertEquals("danger", f.menu().focusId());
+		f.click(280);
+		assertEquals(1, f.creates().size()); assertEquals("danger", f.creates().getFirst().pingType());
+	}
+
+	@ParameterizedTest @ValueSource(strings = {"window", "handoff", "capture", "reentry"})
+	void displayNotificationCannotCarryWaylandFreshnessAcrossInputLoss(@NotNull String interruption) {
+		@NotNull Fixture f = systemCursorFixture();
+		f.access.cursor = new NativeSelectorInput.CursorRead(1000, 500, true, true);
+		f.press(0); f.frame(250, true); f.runtime.onMouseMove(1, 1000, 500); f.frame(260, true); f.paint();
+		assertEquals("danger", f.menu().focusId());
+		NativeSelectorInput.@NotNull Frame original = f.access.frame;
+		switch (interruption) {
+			case "window" -> f.access.frame = new NativeSelectorInput.Frame(2, 2000, 1400, 500, 350, true, false);
+			case "handoff" -> f.access.nativeOwned = false;
+			case "capture" -> f.runtime.onVanillaMouseCaptureChanged(true);
+			case "reentry" -> f.runtime.onMouseCursorBoundary(1, false);
+			default -> fail(interruption);
+		}
+		f.runtime.onMouseDisplayResized();
+		f.access.frame = original; f.access.nativeOwned = true;
+		if (interruption.equals("reentry")) f.runtime.onMouseCursorBoundary(1, true);
+		f.frame(270, true); f.paint(); f.click(280);
+		assertNull(f.menu().focusId()); assertTrue(f.creates().isEmpty());
+		f.runtime.onMouseMove(1, 1000, 500); f.click(290);
+		assertEquals("danger", f.creates().getFirst().pingType());
+	}
+
+	@Test void invalidSystemMotionPausesTheOwnedSessionButNotAForeignWindow() {
+		@NotNull Fixture f = systemCursorFixture();
+		f.access.cursor = new NativeSelectorInput.CursorRead(1000, 500, true, true);
+		f.press(0); f.frame(250, true); f.runtime.onMouseMove(1, 1000, 500); f.frame(260, true); f.paint();
+		f.runtime.onMouseMove(2, Double.NaN, 500);
+		assertEquals("danger", f.menu().focusId());
+		f.runtime.onMouseMove(1, Double.NaN, 500);
+		assertNull(f.menu().focusId(), "no frame or poll is needed to clear pointing");
+		f.click(270); f.scroll(-1, 275);
+		assertTrue(f.creates().isEmpty()); assertTrue(f.access.systemCursor);
+		f.runtime.onMouseMove(1, 1000, 500); f.click(280);
+		assertEquals("danger", f.creates().getFirst().pingType());
+	}
+
+	@Test void systemClickUsesThePaintedOffsetRatherThanAnUnpaintedPan() {
+		@NotNull Fixture f = systemCursorFixture();
+		f.press(0); f.frame(250, true); f.paint();
+		f.pointSystemChoice("intent"); f.click(260); f.paint();
+		SpatialController.@NotNull Viewport painted = f.snapshot().viewport();
+		SpatialController.@NotNull Point origin = f.menu().origin();
+		f.pointSystemCursor(painted, origin.x(), origin.y());
+		f.frame(270, true);
+		assertNotEquals(painted.viewX(), f.snapshot().viewport().viewX());
+		f.click(280);
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase(), "the displayed submenu center cancels");
+		assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
 	}
 
 	@Test void onlyAnActuallyOpenClickEnabledWheelClaimsItsOwnWindowAndChecksConflictsOnce() {
@@ -1959,6 +2231,142 @@ class ClientPingRuntimeInteractionTest {
 		assertTrue(f.creates().isEmpty());
 	}
 
+	@Test void systemScrollWaitsForTheNewProjectionEvenWhenTheCeiledLayoutIsUnchanged() {
+		@NotNull Fixture f = openSystemCursorList();
+		f.access.frame = NativeSelectorInput.Frame.fromDisplay(
+			1, 2000, 1400, 1000, 700, 3999, 2799, 4, true, false, true).orElseThrow();
+		f.scroll(-1, 295); f.assertWindow(0);
+		f.frame(300, false); f.scroll(-1, 310); f.assertWindow(0);
+		f.paint(); f.scroll(-1, 320); f.assertWindow(1);
+		assertEquals("ITEM:k3", f.snapshot().inventory().selectedKey());
+		f.runtime.abort();
+	}
+
+	@Test void systemScrollPollsTheCurrentRowAndDirectClickMayUseItsAuthorizedReplacement() {
+		@NotNull Fixture f = openSystemCursorList();
+		long request = f.request();
+		f.access.validFrame = false;
+		f.click(295); f.scroll(-1, 296);
+		assertFalse(f.runtime.onWheelClick(2)); assertFalse(f.runtime.onMouseScroll(2, 0, -1));
+		f.access.nativeOwned = false;
+		assertFalse(f.runtime.onWheelClick(1)); assertFalse(f.runtime.onMouseScroll(1, 0, -1));
+		f.access.nativeOwned = true; f.access.validFrame = true;
+		f.access.cursor = null;
+		f.scroll(-1, 300); f.click(301);
+		f.assertWindow(0); assertTrue(f.selects().isEmpty());
+		@NotNull SpatialInventoryLayout panel = f.listPanel();
+		f.pointSystemCursor(f.snapshot().viewport(), panel.centerX(), panel.rowTop(1) + panel.rowHeight() / 2);
+		f.scroll(-1, 310);
+		f.assertWindow(1);
+		assertEquals("ITEM:k2", f.snapshot().inventory().selectedKey(), "the wheel moves rows under the latest cursor position");
+		@NotNull List<InventoryS2CPacket.@NotNull Entry> replacement = itemMenuRowsWithK2();
+		replacement.set(2, row("replacement", 998));
+		f.inventoryUpdate(320, 10, 2, 2, replacement);
+		f.runtime.onMouseMove(1, 1001, 700);
+		assertEquals("ITEM:k2", f.snapshot().inventory().selectedKey(), "the move callback does not refresh Preview");
+		f.click(330);
+		f.assertInventoryExit(request, "replacement");
+		assertEquals(10, f.selects().getFirst().baselineId()); assertEquals(2, f.selects().getFirst().stateRevision());
+		assertTrue(f.creates().isEmpty());
+	}
+
+	@ParameterizedTest @ValueSource(booleans = {false, true})
+	void systemCursorExitAndReentryBetweenFramesDiscardEdgeScrollTime(boolean dragWithoutLeave) {
+		@NotNull Fixture f = openSystemCursorList();
+		f.access.cursor = new NativeSelectorInput.CursorRead(1000, 1398, true, dragWithoutLeave);
+		if (dragWithoutLeave) f.runtime.onMouseMove(1, 1000, 1398);
+		f.frame(300, false); f.frame(350, false);
+		double before = f.snapshot().inventory().windowStart();
+		assertTrue(before > 0);
+		if (dragWithoutLeave) {
+			f.runtime.onMouseMove(1, 1000, 1401);
+			f.runtime.onMouseMove(1, 1000, 1398);
+		} else {
+			f.runtime.onMouseCursorBoundary(1, false);
+			f.runtime.onMouseCursorBoundary(1, true);
+		}
+		f.frame(1000, false);
+		f.assertWindow(before);
+		f.frame(1050, false);
+		assertTrue(f.snapshot().inventory().windowStart() > before);
+		f.runtime.abort();
+	}
+
+	@Test void systemItemClickRetainsThePressedActionAndUsesTheCurrentReferenceAcrossRelayout() {
+		@NotNull Fixture f = openSystemCursorItemMenu();
+		@NotNull String leaf = f.menu().choices().stream().filter(choice -> "pingforit.ping_type.attention".equals(choice.label()))
+			.findFirst().orElseThrow().id();
+		f.pointSystemChoice(leaf);
+		f.access.panelWidth = 520;
+		f.inventoryUpdate(320, 10, 2, 2, itemMenuRowsWithK2());
+		f.click(330);
+		assertRefreshedItem(f, "attention");
+	}
+
+	@Test void horizontalScrollRelayoutCannotTurnThePaintedItemCenterIntoAnUnseenAction() {
+		@NotNull Fixture f = openSystemCursorItemMenu();
+		SpatialController.@NotNull Point center = f.menu().origin();
+		f.pointSystemCursor(f.snapshot().viewport(), center.x(), center.y());
+		f.access.panelWidth = 160;
+		f.inventoryUpdate(320, 10, 2, 2, itemMenuRowsWithK2());
+		assertTrue(f.runtime.onMouseScroll(1, 1, 0));
+		assertNotEquals(center, f.menu().origin(), "the refreshed panel shifted the retained row menu");
+		assertItemFocus(f, "attention");
+		f.click(330);
+		assertTrue(f.selects().isEmpty()); assertTrue(f.validations.isEmpty());
+		assertEquals("ITEM:k2", f.snapshot().inventoryView().retainedRowKey());
+		f.paint(); f.click(340);
+		assertRefreshedItem(f, "attention");
+	}
+
+	@Test void unconsumedListMovementCannotRearmDetailsOnTheFrameThatRevokesInventory() {
+		@NotNull Fixture f = openSystemCursorList();
+		// Lower left is Back after Details becomes centered again. The callback still belongs to the list.
+		f.access.cursor = new NativeSelectorInput.CursorRead(800, 900, true, false);
+		f.runtime.onMouseMove(1, 800, 900);
+		f.clock(300);
+		for (@NotNull InventoryResourceKind lane : InventoryResourceKind.values()) {
+			f.runtime.onInventoryPacket(InventoryS2CPacket.previewState(lane, 7, 100, 1, f.request(), 2, 0,
+				InventoryS2CPacket.PreviewPhase.SCAN, InventoryS2CPacket.PreviewCondition.FAILED,
+				nx.pingwheel.common.presentation.inventory.InventoryFailureReason.SOURCE_UNAVAILABLE).stamp(100, 1));
+		}
+		f.frame(310, false);
+		assertTrue(f.menu().menuId().endsWith(":content"));
+		SpatialController.@NotNull Point pointer = java.util.Objects.requireNonNull(f.snapshot().radial().pointer());
+		assertEquals(-100, pointer.x() - f.menu().origin().x(), 1e-9);
+		assertEquals(100, pointer.y() - f.menu().origin().y(), 1e-9);
+		assertNull(f.menu().focusId(), "the position is real but the movement predates the return");
+		f.paint(); f.click(320);
+		assertTrue(f.menu().menuId().endsWith(":content"));
+		f.access.cursor = new NativeSelectorInput.CursorRead(795, 905, true, false);
+		f.runtime.onMouseMove(1, 795, 905); f.runtime.onMouseDisplayResized(); f.click(325);
+		assertTrue(f.menu().menuId().endsWith(":content"), "resize discards prior movement even if GUI dimensions did not change");
+		f.access.cursor = new NativeSelectorInput.CursorRead(790, 910, true, false);
+		f.runtime.onMouseMove(1, 790, 910); f.click(330);
+		assertEquals(1, f.snapshot().radial().menus().size(), "fresh movement lets Back return to the root");
+		assertTrue(f.creates().isEmpty()); assertTrue(f.selects().isEmpty());
+		f.runtime.abort();
+	}
+
+	@Test void systemScrollRevokingAnItemMenuCannotScrollOrClickThroughUntilTheListIsPainted() {
+		@NotNull Fixture f = openSystemCursorItemMenu();
+		long request = f.request();
+		f.inventoryUpdate(320, 10, 2, 2, itemMenuRowsWithoutK2());
+		f.scroll(-1, 330);
+		assertTrue(f.menu().menuId().endsWith(":inventory"));
+		f.assertWindow(0);
+		f.access.cursor = new NativeSelectorInput.CursorRead(1000, 700, true, false);
+		f.frame(340, false);
+		@NotNull SpatialInventoryLayout panel = f.listPanel();
+		f.pointSystemCursor(f.snapshot().viewport(), panel.centerX(), panel.centerY());
+		f.runtime.drawSelector(null);
+		f.click(350); f.scroll(-1, 360);
+		assertTrue(f.selects().isEmpty()); assertTrue(f.validations.isEmpty()); f.assertWindow(0);
+		f.paint(); f.click(370);
+		f.assertInventoryExit(request, "k3");
+		assertTrue(f.creates().isEmpty());
+	}
+
 	@Test void releasedClickOnlyWheelKeepsTheSamePreviewAndSelectsTheLatestScrolledRowBeforeClose() {
 		ClientConfig.HANDLER.getConfig().getSpatialSelector().setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
 		@NotNull Fixture f = freeEdgeFixture();
@@ -2664,6 +3072,26 @@ class ClientPingRuntimeInteractionTest {
 		assertTrue(removals(f).isEmpty()); assertTrue(f.access.grabbed);
 	}
 
+	@Test void systemCursorRequiresTheActualPreciseLeafPaintAndDoesNotConfirmAnUnpaintedRefresh() {
+		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
+		int previousPeriod = settings.getPreciseCapturePeriodTicks();
+		try {
+			settings.setPreciseCapturePeriodTicks(1);
+			@NotNull Fixture f = systemCursorFixture();
+			f.press(0); f.frame(250, true); f.paint(); f.release(255);
+			f.access.snapshot = STONE;
+			f.pointSystemChoice("precise"); f.click(260); f.frame(270, false);
+			f.runtime.acknowledgeSelectorPaint(f.snapshot(), Set.of("precise:entity_block"));
+			f.pointSystemChoice("precise:block"); f.click(280);
+			assertTrue(f.creates().isEmpty(), "painting another leaf cannot admit this one");
+			f.paint();
+			f.access.snapshot = TargetSnapshotFactory.block(DIMENSION, 20, 5, 6, "minecraft:stone", false, BlockFace.SOUTH);
+			f.tick(300); f.click(310);
+			assertEquals(2, f.access.liveRequests.size()); assertEquals(1, f.creates().size());
+			assertEquals(STONE.target(), f.creates().getFirst().target());
+		} finally { settings.setPreciseCapturePeriodTicks(previousPeriod); }
+	}
+
 	@ParameterizedTest @ValueSource(booleans = {false, true})
 	void releasedClickOnlyWheelRefreshesPreciseAndConfirmsOnlyThePaintedCandidate(boolean releaseBeforeEntry) {
 		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
@@ -2830,6 +3258,9 @@ class ClientPingRuntimeInteractionTest {
 		f.runtime.rePrimeSelectorInput(); f.move(1000, 1000, 280);
 		assertEquals(new SpatialController.Point(13, -3), f.snapshot().radial().pointer());
 		f.move(3, 2, 290); assertEquals(new SpatialController.Point(16, -1), f.snapshot().radial().pointer());
+		f.runtime.onMouseDisplayResized(); f.move(1000, 1000, 300);
+		assertEquals(new SpatialController.Point(16, -1), f.snapshot().radial().pointer());
+		f.move(2, 1, 310); assertEquals(new SpatialController.Point(18, 0), f.snapshot().radial().pointer());
 	}
 	@Test void cursorEntryDuringNativeHandoffOrInvalidFrameClearsTheRuntimeBaselineWithoutMovementCallback() {
 		Fixture f = new Fixture(); f.press(0); f.frame(250, true); f.prime(); f.move(10, 5, 260);
@@ -2941,6 +3372,26 @@ class ClientPingRuntimeInteractionTest {
 		f.focus(list, 340); f.frame(355, false);
 		assertEquals(list, f.menu().focusId());
 		return f;
+	}
+
+	@ParameterizedTest @ValueSource(booleans = {false, true})
+	void ownedSystemClickOrScrollResolvesAnExpiredVirtualHoldWithoutClosingTheWheel(boolean scrollFirst) {
+		ClientConfig.HANDLER.getConfig().setLongPressCompatibilityMode(true);
+		@NotNull Fixture f = systemCursorFixture();
+		f.press(0); f.release(10); f.press(115); f.release(116); f.press(230); f.release(231);
+		f.frame(250, false); f.paint(); f.pointSystemChoice("intent");
+		f.scroll(-1, 355);
+		assertTrue(f.runtime.hasCompatibilityState(), "the exact slice still belongs to the virtual hold");
+		if (scrollFirst) {
+			f.scroll(-1, 356);
+			assertFalse(f.runtime.hasCompatibilityState());
+		}
+		f.click(357);
+		assertFalse(f.runtime.hasCompatibilityState()); assertTrue(f.access.systemCursor);
+		assertEquals(2, f.snapshot().radial().menus().size());
+		assertEquals(1, f.creates().size()); assertEquals(2, f.access.captures);
+		f.press(365); f.release(370);
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase()); assertEquals(2, f.access.captures);
 	}
 
 	@Test void overdueMixedClickReleasesTheVirtualWheelBeforeNavigatingIntoInventory() {

@@ -306,6 +306,7 @@ class ClientConfigLocalizationTest {
 			"settings.pingforit.spatial_selector.precise_capture_period_ticks");
 		@NotNull @Unmodifiable List<@NotNull String> booleanLabels = List.of(
 			"settings.pingforit.spatial_selector.gesture_skip_hold_enabled",
+			"settings.pingforit.spatial_selector.use_system_cursor",
 			"settings.pingforit.spatial_selector.submenu_hover_enabled",
 			"settings.pingforit.spatial_selector.gesture_awareness_enabled",
 			"settings.pingforit.spatial_selector.back_gesture_awareness_disabled",

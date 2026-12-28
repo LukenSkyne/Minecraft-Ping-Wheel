@@ -31,6 +31,7 @@ import nx.pingwheel.common.interaction.cancel.WorldVector;
 import nx.pingwheel.common.render.SpatialInventoryView.Status;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -183,6 +184,56 @@ class SpatialViewOffsetProjectionTest {
 		paint.drawFrame(item.radial(), item.inventoryView(), null, null, style, 422_000_000L, item.viewport(), 320, 240, recorder);
 		assertEquals(new SpatialController.Viewport(320, 240, 0, 0), paint.exitViewport(320, 240),
 			"a reset during submission fences the old frame's commit");
+		assertFalse(paint.paintedActiveFrame(), "a reset during finish invalidates the active paint result");
+	}
+
+	@Test
+	void systemCursorKeepsMenuCenteringAnimationWhilePaintUsesThePublishedProjection() {
+		@NotNull var controller = controller();
+		@NotNull var paint = new SpatialOverlayRenderer.Session();
+		@NotNull var style = new SpatialOverlayRenderer.Style(100, 100, 1, 1, 88, 1, true, false, 16, 50,
+			0.375, 0.825, false, true);
+		assertTrue(style.systemCursorActive());
+		paint.prepareViewport(controller.snapshot(), 400, 300, style, 0);
+		controller.enterExternal(child("child"), -60, 0, 1);
+		assertEquals(0.0, paint.prepareViewport(controller.snapshot(), 400, 300, style, 1_000_000L).viewX(), 1e-9,
+			"the menu-centering transition starts at the displayed translation");
+		@NotNull var quarter = paint.prepareViewport(controller.snapshot(), 400, 300, style, 41_000_000L);
+		assertEquals(9.375, quarter.viewX(), 1e-9);
+		@NotNull var active = controller.snapshot();
+		@NotNull var origin = active.menus().getLast().origin();
+		@NotNull var chromeX = new double[] {Double.NaN};
+		@NotNull var childGuideX = new double[] {Double.NaN};
+		@NotNull var painter = new SpatialOverlayRenderer.FramePainter() {
+			@Override public int lineHeight() { return FONT_LINE_HEIGHT; }
+			@Override public int width(@NotNull FormattedText text) { return text.getString().length() * 6; }
+			@Override public @NotNull StringSplitter splitter() { return new StringSplitter((point, style) -> 6); }
+			@Override public boolean paint(SpatialOverlayTransitions.@NotNull State<SpatialOverlayRenderer.@NotNull VisualKey,
+				SpatialOverlayRenderer.@NotNull Paint> state, SpatialOverlayRenderer.@Nullable NodeLayout layout,
+				SpatialOverlayRenderer.@NotNull Style applied) {
+				if (state.present() && state.data() instanceof SpatialOverlayRenderer.ChromePaint chrome)
+					chromeX[0] = state.x();
+				if (state.present() && state.data() instanceof SpatialOverlayRenderer.GuidePaint && state.key().owner().equals("child"))
+					childGuideX[0] = state.x();
+				return true;
+			}
+			@Override public void connector(SpatialOverlayRenderer.@NotNull GuideLine line, double alpha) {}
+		};
+		paint.drawFrame(active, null, (@NotNull SpatialController.ChoiceView choice) -> Component.literal(choice.label()), null, style,
+			41_000_000L, quarter, 400, 300, painter);
+		paint.drawFrame(active, null, (@NotNull SpatialController.ChoiceView choice) -> Component.literal(choice.label()), null, style,
+			260_000_000L, quarter, 400, 300, painter);
+		assertEquals(quarter, paint.lastViewport(400, 300), "paint does not resample or advance the pan");
+		assertEquals(quarter.centerX() + quarter.viewX(), chromeX[0], 1e-9);
+		assertEquals(quarter.centerX() + origin.x() + quarter.viewX(), childGuideX[0], 1e-9,
+			"menu geometry uses the same published projection");
+		assertTrue(paint.paintedActiveFrame());
+
+		@NotNull var half = paint.prepareViewport(active, 400, 300, style, 81_000_000L);
+		assertEquals(30.0, half.viewX(), 1e-9, "system cursor mode retains the menu-centering animation");
+		@NotNull var settled = paint.prepareViewport(active, 400, 300, style, 161_000_000L);
+		assertEquals(60.0, settled.viewX(), 1e-9);
+		assertEquals(200.0, settled.centerX() + origin.x() + settled.viewX(), 1e-9);
 	}
 
 	@Test

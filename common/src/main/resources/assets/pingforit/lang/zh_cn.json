@@ -453,6 +453,8 @@
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "悬停进入子菜单或返回，也可启用手势快捷操作。松开 Ping 键确认选择。"
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "按下轮盘左键只进入子菜单或返回，不确认选择。松开 Ping 键确认。"
   ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "按下轮盘左键切换菜单或确认选择，无需先松开 Ping 键。松开 Ping 键后轮盘仍保持打开。再次按下 Ping 键或点击中心死区即可取消。"
+  ,"settings.pingforit.spatial_selector.use_system_cursor": "使用系统光标"
+  ,"settings.pingforit.spatial_selector.use_system_cursor.tooltip": "关闭：使用虚拟指针及其灵敏度设置。\n开启：使用系统光标，移动速度与桌面鼠标一致。"
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "允许通过悬停进入子菜单"
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled.tooltip": "关闭：必须按下轮盘左键才能进入子菜单或返回。\n开启：也可以在轮盘外圈或更远处悬停，或悬停在库存页的“返回”和“意图”按钮上。"
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled": "手势跳过长按"

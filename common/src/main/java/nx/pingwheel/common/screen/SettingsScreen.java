@@ -1043,6 +1043,9 @@ public class SettingsScreen extends OptionsSubScreen {
 		return switch (setting) {
 			case ITEM_ICON_BACKPLATE_VISIBLE -> this.config.isItemIconVisible();
 			case PRESERVE_COLORED_TARGET_NAMES -> this.config.isMarkerNameColorEnabled();
+			case SPATIAL_USE_SYSTEM_CURSOR ->
+				this.spatialSelector().getWheelControlMode() == WheelControlMode.LEFT_CLICK_ONLY;
+			case SPATIAL_VIRTUAL_POINTER_SENSITIVITY -> !this.spatialSelector().systemCursorActive();
 			case SPATIAL_SUBMENU_HOVER_ENABLED ->
 				this.spatialSelector().getWheelControlMode() == WheelControlMode.PING_KEY_AND_LEFT_CLICK;
 			case SPATIAL_GESTURE_AWARENESS_ENABLED, SPATIAL_INVENTORY_INTERACTION_MODE ->
@@ -1224,6 +1227,7 @@ public class SettingsScreen extends OptionsSubScreen {
 			case CANCEL_HALF_CONE_ANGLE_DEGREES -> this.getCancelHalfConeAngleDegreesOption();
 			case DOUBLE_CLICK_DANGER_WINDOW -> this.getDoubleClickDangerWindowMsOption();
 			case DOUBLE_CLICK_DANGER_ANGLE -> this.getDoubleClickDangerAngleDegreesOption();
+			case SPATIAL_USE_SYSTEM_CURSOR -> this.getUseSystemCursorOption();
 			case SPATIAL_SUBMENU_HOVER_ENABLED -> this.getSubmenuHoverEnabledOption();
 			case SPATIAL_VIRTUAL_POINTER_SENSITIVITY -> this.getSpatialVirtualPointerSensitivityOption();
 			case SPATIAL_DWELL_MILLIS -> this.getSpatialDwellOption();
@@ -3636,6 +3640,17 @@ public class SettingsScreen extends OptionsSubScreen {
 				selector.setWheelControlMode(mode);
 				this.inputActions.runAfterDispatch(() -> this.rebuildPage(true));
 			});
+	}
+
+	private @NotNull OptionInstance<@NotNull Boolean> getUseSystemCursorOption() {
+		final @NotNull LanguageUtils text = LanguageUtils.settings(Setting.SPATIAL_USE_SYSTEM_CURSOR.id());
+		final @NotNull SpatialSelectorSettings selector = this.spatialSelector();
+		return OptionUtils.ofBool(text.getKey(), selector::isUseSystemCursor,
+			(@NotNull Boolean enabled) -> {
+				selector.setUseSystemCursor(enabled);
+				this.inputActions.runAfterDispatch(() -> this.rebuildPage(true));
+			},
+			() -> text.path("tooltip").get());
 	}
 
 	private @NotNull OptionInstance<@NotNull Boolean> getSubmenuHoverEnabledOption() {

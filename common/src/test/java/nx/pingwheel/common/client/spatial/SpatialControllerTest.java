@@ -2,6 +2,7 @@ package nx.pingwheel.common.client.spatial;
 
 import java.util.List;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SpatialControllerTest {
 
 	private static final double DELTA = 1.0e-9;
+	@Test
+	void absoluteHitUsesFractionalGuiCoordinatesWithoutConfiningOrAccumulatingAStroke() {
+		@NotNull SpatialController controller = new SpatialController(dualBranchPressRoot(), pressTuning(10, 50, false), null, true);
+		controller.start(0);
+		SpatialController.@NotNull Point gui = new SpatialController.Point(100.75, 40.5);
+		controller.projectSystemCursor(new SpatialController.Viewport(101, 81, 0.5, 0), gui, true, 1);
+		assertEquals(new SpatialController.Point(49.75, 0), controller.snapshot().pointer());
+		assertEquals(SpatialController.PrimaryPress.CONFIRM, controller.pressPrimary(true, 2));
+		controller.projectSystemCursor(new SpatialController.Viewport(101, 81, 0.25, 0), gui, false, 3);
+		assertTrue(controller.snapshot().radialStrokeReached());
+		controller.tick(1000);
+		assertEquals(1, controller.snapshot().menus().size());
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, controller.pressPrimary(true, 1001));
+		assertEquals(new SpatialController.Point(50, 0), activeOrigin(controller));
+		assertTrue(controller.snapshot().trail().isEmpty());
+		controller.pauseSystemCursor();
+		assertEquals(SpatialController.PrimaryPress.IGNORED, controller.pressPrimary(true, 1002), "no deadzone cancellation outside the window");
+		assertTrue(controller.isActive());
+	}
 
 	@ParameterizedTest
 	@CsvSource({"-1000,0,0,40", "1000,0,100,40", "0,-1000,50.5,0", "0,1000,50.5,79",

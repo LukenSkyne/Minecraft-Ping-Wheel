@@ -650,6 +650,12 @@ public class CommonClient {
 		Game = Minecraft.getInstance();
 		if (pingRuntime != null) pingRuntime.onMouseMove(window, x, y);
 	}
+	public void onMouseCursorBoundary(long window, boolean entered) {
+		if (pingRuntime != null) pingRuntime.onMouseCursorBoundary(window, entered);
+	}
+	public void onMouseWindowFocusLost(long window) {
+		if (pingRuntime != null) pingRuntime.onMouseWindowFocusLost(window);
+	}
 
 	/** Raw ordinary mouse-look bridge; the runtime accumulator never reads the camera. */
 	public void onLookInput(double yawDegrees, double pitchDegrees) {
