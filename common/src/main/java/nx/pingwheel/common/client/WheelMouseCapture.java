@@ -363,8 +363,9 @@ public final class WheelMouseCapture {
 			return;
 		}
 		long window = ownedWindow;
+		int heldMode = ownedMode;
 		boolean held = mouse != null && holdsCursor(mouse);
-		boolean systemCursor = ownedMode == CURSOR_MODE_NORMAL;
+		boolean systemCursor = heldMode == CURSOR_MODE_NORMAL;
 		boolean restoreMode = held && !systemCursor;
 		boolean reclaim = held && !handoff && mouse.focused()
 			&& nextAction(false, releasedByWheel, mouse.screenOpen(), mouse.grabbed()) == Action.GRAB;
@@ -372,17 +373,24 @@ public final class WheelMouseCapture {
 		long version = ownershipVersion;
 		if (mouse == null) return;
 		transition(mouse, () -> {
-			if (restoreMode && version == ownershipVersion && mouse.window() == window && !mouse.grabbed()
-				&& mouse.cursorMode() == CURSOR_MODE_DISABLED) mouse.setCursorMode(CURSOR_MODE_NORMAL);
-			// Re-check after a potentially reentrant native mode write: never grab over a newer owner.
-			if (reclaim && version == ownershipVersion && mouse.window() == window && mouse.focused()
-				&& !mouse.screenOpen() && !mouse.grabbed() && mouse.cursorMode() == CURSOR_MODE_NORMAL) {
-				@Nullable MouseAccess previous = restoringGrab;
-				restoringGrab = mouse;
-				try { restoreGrab(mouse, window, version, systemCursor); }
-				finally { restoringGrab = previous; }
-				if (version == ownershipVersion && mouse.window() == window && mouse.grabbed())
-					logger.debug("The wheel capture restored the vanilla mouse grab after selector ownership ended.");
+			// Re-check after beforeTransition: never reclaim over a newer owner, changed mode or state.
+			boolean reclaiming = reclaim && version == ownershipVersion && mouse.window() == window
+				&& mouse.focused() && !mouse.screenOpen() && !mouse.grabbed()
+				&& mouse.cursorMode() == heldMode;
+			try {
+				if (reclaiming) {
+					@Nullable MouseAccess previous = restoringGrab;
+					restoringGrab = mouse;
+					try { restoreGrab(mouse, window, version, systemCursor); }
+					finally { restoringGrab = previous; }
+					if (version == ownershipVersion && mouse.window() == window && mouse.grabbed())
+						logger.debug("The wheel capture restored the vanilla mouse grab after selector ownership ended.");
+				}
+			} finally {
+				// Keep DISABLED after a successful direct reclaim; otherwise release our virtual mode once.
+				if (restoreMode && version == ownershipVersion && mouse.window() == window
+					&& !mouse.grabbed() && mouse.cursorMode() == CURSOR_MODE_DISABLED)
+					mouse.setCursorMode(CURSOR_MODE_NORMAL);
 			}
 		});
 	}

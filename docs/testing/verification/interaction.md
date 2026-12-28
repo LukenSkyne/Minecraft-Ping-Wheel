@@ -368,6 +368,21 @@ the hold and that a new key can still take ownership after a rebind.
 Exit animation failure and a local row display fallback exercise the distinction
 between discarding optional work and aborting an active interaction.
 
+### Virtual pointer ownership
+
+`WheelMouseCaptureLifecycleTest` uses a simulated mouse. On a normal close,
+it records one grab and only `DISABLED` cursor mode writes. Pending mouse
+movement causes no camera rotation in the simulation. If another owner grabs
+and releases the mouse during the handoff, the wheel does not grab it again,
+even if the cursor returns to `DISABLED`.
+
+If the window loses focus during the grab attempt, the mouse remains free.
+The wheel sets the cursor mode to `NORMAL` once and does not retry the grab
+when focus returns. If the grab throws, the original exception propagates.
+Cleanup restores `NORMAL` only while the wheel still owns the cursor. The
+test records no cleanup writes if the window or cursor mode changes or
+another mouse capture notification arrives.
+
 ### System cursor position and movement
 
 With [Use System Cursor](../../architecture/picking/wheel.md#system-cursor)

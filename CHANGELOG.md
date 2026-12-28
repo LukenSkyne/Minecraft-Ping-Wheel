@@ -241,6 +241,13 @@ offers a Ping Type menu. Go the same distance past the edge opposite **Back**.
 - Both **Wheel Option Font Size** and **Wheel Target Font Size** now top out
   at 400%, down from 1000%.
 
+## Wheel Control
+
+- Fixed incompatibility issues with [Ixeris](https://github.com/decce6/Ixeris), 
+  which used to leave `GLFW` to `GLFW_CURSOR_NORMAL` instead of setting it to
+  `GLFW_CURSOR_DISABLED` and give the mouse back to Minecraft.
+
+
 ## Settings dropdowns
 
 - Settings such as **Team Color**, **Player Info** and **Wheel Controls** now

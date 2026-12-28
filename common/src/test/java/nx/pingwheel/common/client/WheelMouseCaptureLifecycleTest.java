@@ -28,6 +28,7 @@ class WheelMouseCaptureLifecycleTest {
 		int centerAttempts, reads;
 		@NotNull Runnable duringRead = () -> {};
 		@NotNull Runnable grabHead = () -> {};
+		@Nullable Runnable nextTransition;
 		int vanillaScrolls, resets, positionCallbacks;
 		final List<Boolean> edges = new ArrayList<>();
 		final List<SpatialController.Point> moves = new ArrayList<>();
@@ -66,7 +67,12 @@ class WheelMouseCaptureLifecycleTest {
 		NativeSelectorInput.Frame frame() {
 			return new NativeSelectorInput.Frame(window, width, height, guiWidth, guiHeight, focused, grabbed, owner.ownsInput(this));
 		}
-		public void beforeTransition() { accumulatedDX = accumulatedDY = 0; input.rePrime(); }
+		public void beforeTransition() {
+			accumulatedDX = accumulatedDY = 0; input.rePrime();
+			@Nullable Runnable reentry = nextTransition;
+			nextTransition = null; // A nested vanilla grab also enters this hook.
+			if (reentry != null) reentry.run();
+		}
 		public NativeSelectorInput.@Nullable CursorRead afterTransition(boolean systemAcquisition) {
 			accumulatedDX = accumulatedDY = 0;
 			if (window == 0L) return null;
@@ -480,10 +486,39 @@ class WheelMouseCaptureLifecycleTest {
 		assertTrue(mouse.grabbed); assertEquals(List.of("release", "grab", "grab"), mouse.events);
 		assertTrue(mouse.logs.isEmpty());
 	}
-	@Test void restoreRefusedByVanillaAfterFocusLossDoesNotReportSuccessOrRetry() {
-		@NotNull Mouse mouse = new Mouse(); mouse.openSystem(); mouse.logs.clear();
-		mouse.grabHead = () -> mouse.focused = false;
-		mouse.idle(); mouse.focused = true; mouse.idle();
+	@ParameterizedTest @ValueSource(booleans = {false, true})
+	void restoreRefusedByVanillaAfterFocusLossDoesNotReportSuccessOrRetry(boolean systemCursor) {
+		@NotNull Mouse mouse = new Mouse();
+		if (systemCursor) mouse.openSystem(); else mouse.open();
+		mouse.logs.clear(); mouse.modes.clear();
+		mouse.grabHead = () -> {
+			assertEquals(systemCursor ? WheelMouseCapture.CURSOR_MODE_NORMAL : WheelMouseCapture.CURSOR_MODE_DISABLED, mouse.mode);
+			mouse.focused = false;
+		};
+		mouse.idle();
+		assertEquals(WheelMouseCapture.CURSOR_MODE_NORMAL, mouse.mode);
+		mouse.focused = true; mouse.idle();
+		assertEquals(systemCursor ? List.of() : List.of(WheelMouseCapture.CURSOR_MODE_NORMAL), mouse.modes);
+		assertFalse(mouse.grabbed); assertEquals(List.of("release", "grab"), mouse.events);
+		assertTrue(mouse.logs.isEmpty());
+	}
+	@ParameterizedTest @ValueSource(strings = {"owned", "mode", "window", "capture"})
+	void throwingGrabReleasesOnlyTheStillOwnedVirtualCursorAndPropagatesTheFailure(@NotNull String state) {
+		@NotNull Mouse mouse = new Mouse(); mouse.open(); mouse.modes.clear(); mouse.logs.clear();
+		@NotNull IllegalStateException failure = new IllegalStateException("grab failed");
+		mouse.grabHead = () -> {
+			switch (state) {
+				case "mode" -> mouse.mode = GLFW.GLFW_CURSOR_HIDDEN;
+				case "window" -> mouse.window++;
+				case "capture" -> mouse.owner.vanillaCaptureChanged(false);
+			}
+			throw failure;
+		};
+		assertSame(failure, assertThrows(IllegalStateException.class, mouse::idle));
+		assertFalse(mouse.owner.isTransitioning());
+		if (state.equals("owned")) assertEquals(WheelMouseCapture.CURSOR_MODE_NORMAL, mouse.mode);
+		mouse.idle();
+		assertEquals(state.equals("owned") ? List.of(WheelMouseCapture.CURSOR_MODE_NORMAL) : List.of(), mouse.modes);
 		assertFalse(mouse.grabbed); assertEquals(List.of("release", "grab"), mouse.events);
 		assertTrue(mouse.logs.isEmpty());
 	}
@@ -531,10 +566,16 @@ class WheelMouseCaptureLifecycleTest {
 		assertEquals(-1400, mouse.virtualX); assertEquals(-1600, mouse.virtualY);
 	}
 	@Test void closeClearsUnprocessedLookReclaimsExactlyOnceAndKeepsRawButtonEdges() {
-		var mouse = new Mouse(); mouse.open(); mouse.press(true); mouse.moveBy(2000, -2000); mouse.press(false);
+		@NotNull Mouse mouse = new Mouse(); mouse.open(); mouse.press(true); mouse.moveBy(2000, -2000); mouse.press(false);
 		assertEquals(List.of(true, false), mouse.edges); assertFalse(mouse.grabbed);
+		assertEquals(WheelMouseCapture.CURSOR_MODE_DISABLED, mouse.mode);
+		mouse.modes.clear();
 		mouse.idle(); mouse.handleMovement(); mouse.owner.close(mouse, false); mouse.idle();
 		assertEquals(List.of("release", "grab"), mouse.events); assertTrue(mouse.grabbed);
+		assertEquals(WheelMouseCapture.CURSOR_MODE_DISABLED, mouse.mode);
+		for (int mode : mouse.modes) {
+			assertEquals(WheelMouseCapture.CURSOR_MODE_DISABLED, mode, "handoff must never free the physical cursor");
+		}
 		assertEquals(0, mouse.cameraX); assertEquals(0, mouse.cameraY);
 		assertFalse(mouse.owner.isTransitioning()); assertFalse(mouse.owner.ownsInput(mouse));
 	}
@@ -610,14 +651,17 @@ class WheelMouseCaptureLifecycleTest {
 		mouse.open(); mouse.open(); assertEquals(WheelMouseCapture.CURSOR_MODE_NORMAL, mouse.mode);
 		assertEquals(List.of("release"), mouse.events); assertTrue(mouse.moves.isEmpty()); assertFalse(mouse.scroll(0, 1));
 	}
-	@Test void newerOwnerDuringRestorePreventsStaleRegrab() {
-		var mouse = new Mouse(); mouse.open(); mouse.modeChanged = () -> {
-			if (mouse.mode == WheelMouseCapture.CURSOR_MODE_NORMAL) {
-				mouse.modeChanged = () -> {}; mouse.owner.close(mouse, true); mouse.setCursorMode(GLFW.GLFW_CURSOR_HIDDEN);
-			}
+	@ParameterizedTest @ValueSource(booleans = {false, true})
+	void newerOwnerDuringRestorePreventsStaleRegrab(boolean screenHandoff) {
+		@NotNull Mouse mouse = new Mouse(); mouse.open();
+		int replacementMode = screenHandoff ? GLFW.GLFW_CURSOR_HIDDEN : GLFW.GLFW_CURSOR_NORMAL;
+		mouse.nextTransition = () -> {
+			if (screenHandoff) mouse.owner.close(mouse, true);
+			mouse.setCursorMode(replacementMode);
+			mouse.events.add("takeover");
 		};
 		mouse.owner.close(mouse, false);
-		assertEquals(GLFW.GLFW_CURSOR_HIDDEN, mouse.mode); assertEquals(List.of("release"), mouse.events);
+		assertEquals(replacementMode, mouse.mode); assertEquals(List.of("release", "takeover"), mouse.events);
 	}
 	@Test void screenHandoffBeforeRedirectDoesNotRunStaleNativeRelease() {
 		var mouse = new Mouse(); mouse.releaseHead = () -> { mouse.owner.close(mouse, true); mouse.screen = true; };
@@ -625,10 +669,13 @@ class WheelMouseCaptureLifecycleTest {
 		assertTrue(mouse.logs.isEmpty(), () -> "stale ownership report: " + mouse.logs);
 	}
 	@Test void repeatedDisposeDuringRestoreCannotRegrabTwice() {
-		var mouse = new Mouse(); mouse.open(); mouse.modeChanged = () -> {
-			if (mouse.mode == WheelMouseCapture.CURSOR_MODE_NORMAL) mouse.owner.close(mouse, false);
+		@NotNull Mouse mouse = new Mouse(); mouse.open();
+		mouse.nextTransition = () -> {
+			mouse.owner.close(mouse, false);
+			mouse.events.add("dispose");
 		};
-		mouse.owner.close(mouse, false); assertEquals(List.of("release", "grab"), mouse.events); assertTrue(mouse.grabbed);
+		mouse.owner.close(mouse, false);
+		assertEquals(List.of("release", "dispose", "grab"), mouse.events); assertTrue(mouse.grabbed);
 	}
 	@Test void callbackObservedNativeHandoffCannotRegainOwnershipByReturningToSameDisabledMode() {
 		var mouse = new Mouse(); mouse.open(); mouse.setCursorMode(WheelMouseCapture.CURSOR_MODE_NORMAL);
@@ -636,17 +683,18 @@ class WheelMouseCaptureLifecycleTest {
 		mouse.moveBy(20, 10); assertFalse(mouse.scroll(0, 1)); mouse.owner.close(mouse, false);
 		assertEquals(writes, mouse.modes.size()); assertTrue(mouse.moves.isEmpty()); assertEquals(List.of("release"), mouse.events);
 	}
-	@Test void reentrantVanillaGrabAndReleaseDuringRestoreFencesOldReclaimEvenWithNormalModeAgain() {
-		var mouse = new Mouse(); mouse.open(); mouse.modeChanged = () -> {
-			if (mouse.mode == WheelMouseCapture.CURSOR_MODE_NORMAL) {
-				mouse.modeChanged = () -> {}; mouse.externalGrab();
-				mouse.owner.vanillaCaptureChanged(false); mouse.grabbed = false;
-				mouse.applyCursorMode(WheelMouseCapture.CURSOR_MODE_NORMAL, 600, 400);
-			}
+	@Test void reentrantVanillaGrabAndReleaseDuringRestoreFencesOldReclaimEvenWithDisabledModeAgain() {
+		@NotNull Mouse mouse = new Mouse(); mouse.open();
+		mouse.nextTransition = () -> {
+			mouse.externalGrab();
+			mouse.owner.vanillaCaptureChanged(false); mouse.grabbed = false;
+			mouse.applyCursorMode(WheelMouseCapture.CURSOR_MODE_NORMAL, mouse.width / 2.0, mouse.height / 2.0);
+			mouse.setCursorMode(WheelMouseCapture.CURSOR_MODE_DISABLED);
+			mouse.events.add("takeover");
 		};
 		mouse.owner.close(mouse, false);
-		assertEquals(List.of("release", "grab"), mouse.events); assertFalse(mouse.grabbed);
-		assertEquals(WheelMouseCapture.CURSOR_MODE_NORMAL, mouse.mode); assertFalse(mouse.owner.ownsInput(mouse));
+		assertEquals(List.of("release", "grab", "takeover"), mouse.events); assertFalse(mouse.grabbed);
+		assertEquals(WheelMouseCapture.CURSOR_MODE_DISABLED, mouse.mode); assertFalse(mouse.owner.ownsInput(mouse));
 	}
 	@Test void vanillaRegrabReenteredDuringAcquisitionKeepsNewOwnerAndFencesOldClose() {
 		var mouse = new Mouse(); mouse.modeChanged = () -> {
