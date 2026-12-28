@@ -46,11 +46,6 @@ and the [batch cleanup rules](hud_batching.md#private-ordered-queue).
 | Default HUD diamond | Marker color | RGB-inverse marker color |
 | Direction arrow | Marker color | RGB-inverse marker color |
 
-In this example, each item keeps its own colors. The distance appears above
-the icon.
-
-![Three item markers in game, with white distance labels of 2.1m, 2.5m and 4.0m above their icons.](../../../.github/item-icon-showcase.png)
-
 RGB-inverse means each red, green, and blue channel is complemented
 (`255 - channel`) and the marker color's alpha is retained. When enabled, the
 backplate is centered behind native item models only.
@@ -64,11 +59,11 @@ uses the arrow form, including one drawn next to an item icon.
 
 All markers for a target share one local line limit. Allocate the
 [property rows](../presentation/presentation_snapshot.md#property-ping) above
-the name, starting with the default row when present. Fill remaining places
-with inventory tracking rows in source order, starting immediately above the
-last property or directly above the name. Separate tracking selections keep
-their own rows even when their labels match. A failed measurement leaves its
-allocated slot empty.
+the name line, starting with the default row when present. Fill remaining
+places with inventory tracking rows in source order, starting immediately above
+the last property or directly above the name line. Separate tracking selections
+keep their own rows even when their labels match. A failed measurement leaves
+its allocated slot empty.
 
 The HUD determines active content before applying the row limit, so hiding rows
 leaves the color decision intact. Active content is any displayable property
@@ -98,10 +93,12 @@ distance and the marker author's own label have independent colors.
 ## Dropped-item HUD line
 
 For `dropped_item`, append the count to the name as ` x n` (ASCII `x`),
-including ` x 1` for a single item, whenever a count is available. The two
-parts use independent scales, align along the bottom, and share one centered
-background. The taller part sets the line height. Both parts remain visible at
-a row limit of `0`.
+including ` x 1` for a single item, whenever a count is available. The suffix
+uses the available target count and never the item icon's stack count. The name
+and count use independent scales, align along the bottom, and share one centered
+background. The taller text part sets the text background height. The name line
+takes no property-row places, so both parts remain visible at a row limit of
+`0`.
 
 With content coloring enabled, each selected part takes the color of its own
 source marker:
@@ -113,6 +110,55 @@ source marker:
   coloring. When enabled, it replaces every character's RGB, preserving other
   styles regardless of the name coloring and preservation settings. When
   disabled, the name keeps its original styling.
+
+### On-screen dropped-item layout and fallbacks
+
+For an on-screen `dropped_item`, the projected point shows the ordinary Ping
+icon: the default diamond or a replacement texture supplied by a resource pack.
+The item model and its optional backplate sit beside the name. This layout
+applies to all Ping Types whether or not the world outline is visible.
+
+A target is on screen when it is in front of the camera and its projected
+point lies within the full GUI viewport, including its edges. Direction
+indicator settings and safe-area insets do not change that boundary. As soon
+as the point leaves the viewport, any visible part of the ordinary marker uses
+the same layout as other targets: the item icon occupies the projected point
+when available. A target behind the camera has no ordinary marker. In both
+off-screen cases the direction-indicator mode determines whether an arrow and
+companion icon appear.
+
+When measurement succeeds, the HUD centers the name and any count suffix
+together over the projected point. The optional item icon sits to the left of
+the text background and does not shift the text. Before distance attenuation,
+the gap between the icon's square placement box and the background is 3 GUI units.
+The placement box accommodates the optional backplate when drawn, and its bottom
+aligns with the bottom of the text background. When the placement box is taller
+than the text background, it extends upward only. The text is not raised and
+the text background does not extend under the item. Property and inventory
+tracking rows above the name line clear the taller of the text background and
+the placement box. Ordinary drawing and inventory tracking compute rows above
+the name line independently, each from its own projection and viewport.
+Inventory tracking does not depend on ordinary drawing succeeding. The distance
+and author labels stay tied to the ordinary Ping footprint, so the item icon
+does not move them.
+
+The in-place Ping, item icon, and optional backplate use the icon scale. The
+item icon keeps its native colors. The backplate preference affects only the
+item icon's own backplate. Distance attenuation applies to the whole group,
+including the item icon, its optional backplate, and the gap.
+
+| Name line preparation | Item icon available | Item icon unavailable |
+| --- | --- | --- |
+| Measurement succeeds for the name and any available count suffix | Text stays centered, with the item icon left of its background | Draw centered text only, reserving no icon gap or height |
+| Name or available count suffix fails measurement | Draw only the item icon and its optional backplate, horizontally centered on the line | Omit the row drawing, leaving no partial text or stray background |
+
+An item icon is available only when item icons are enabled locally and the
+primary marker supplies a nonempty authorized stack with a resolvable item ID.
+The localized unknown-name fallback is a displayable name. A missing count
+omits only the suffix. The item icon can still appear beside the name.
+If measurement fails, the item keeps its planned vertical position. The row
+retains its full height, including the allowance for any count suffix. The Ping
+and other rows stay in place.
 
 ## Independent scales and layout
 

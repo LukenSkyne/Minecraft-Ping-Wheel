@@ -70,10 +70,65 @@ measurement that retains its slot exercise the shared line limit.
 
 For dropped items, unequal text widths and fractional scales check that the name
 and count share one centered background and align at the bottom. The fixture
-swaps the taller part and checks spacing to properties and tracking. If count
-measurement fails, it checks for a stray name or background. Zero, single and
-full row limits exercise independent source colors, fallback after removal and
-the space available for other properties.
+swaps the taller part and checks spacing to properties and tracking. Zero,
+single and full row limits exercise independent source colors, fallback after
+removal and the space available for other properties. When the name or an
+available count suffix fails measurement, the row leaves no partial text or
+stray background and the other rows keep their recorded positions. With an
+available item, the fixture records one item painter call and the optional
+backplate, centered horizontally at the planned vertical position. The ordinary
+Ping remains at the projection in each failure case.
+
+A real non-empty stack supplied by the primary view exercises the on-screen
+dropped-item layout. The cases vary the backplate, near and far distance and
+the count suffix. Loot, Attention and Danger each appear with both default and
+replacement Ping textures. The projected point keeps one ordinary Ping, and the
+fixture records one item painter call beside the name line with an optional
+plate. The default Ping is a diamond body in the marker color with complemented
+rim quads. A replacement Ping is one textured quad in the marker color. The
+recorded Ping quads match the no-item control. A separate ordinary marker at
+unit scale supplies the reference size for the Ping body. The fixture checks
+its width and height after icon scaling and distance attenuation, excluding
+the diamond's rim. The item placement box sits left of the shared name and
+count background with its bottom aligned to that background. The gap and item
+scale follow the distance factor. With the row limit set to zero, the distance,
+name, optional count and author have the same text transforms as the no-item
+control at the same scales and distance. The name-line backgrounds also match.
+The fixture checks the long name with a count and the unknown name without a
+count. It verifies one measurement per text part, horizontal centering and one
+host flush.
+
+Other cases vary mixed icon, target and extra-text scales, the backplate and
+the count. The inline item keeps the icon scale attenuated with distance.
+Against a no-item control at the same scales and distance, the distance, name,
+count suffix when present and author keep their text matrices, and the
+name-line background is unchanged. When the item placement box is taller than
+the text background, property and inventory tracking rows move up together and
+keep their original gap and stride.
+
+A separate test draws inventory tracking rows without drawing the ordinary
+marker. It checks where the first tracking row starts in three cases:
+
+- For a matching drop, the row moves up when the tracking point is on the
+  viewport edge and the primary view projects just outside.
+- For the same drop, the row stays at its usual height when the tracking point
+  is just outside and the primary view projects onto the edge.
+- When the target differs but the marker ID matches, the row stays at its usual
+  height even though both points are on screen.
+
+Unavailable inline items from a missing stack, an empty stack or disabled item
+icons leave the ordinary Ping at the projection with no item painter call or
+plate. Their recorded Ping quads, text matrices and backgrounds match the
+missing-stack case, with no reserved width or row lift. In this fixture's
+400×240 viewport, the four edge midpoints keep the ordinary Ping and inline
+item. A point 0.25 units outside an edge restores the ordinary layout with an
+item painter call at the projected point and no ordinary diamond, and returning
+to the edge switches back. With an available item outside the viewport, `OFF`
+hides the arrow and records only one item painter call at the projected point.
+The other two modes add an arrow and a companion item call inside the viewport.
+The companion call shares the arrow depth. The `CROSSHAIR` case records the
+companion under a child clip, and the fixture checks the parent clip is restored
+afterward.
 
 `LabelTextStyleTest` records the visual characters and styles passed to the font.
 It checks whole-name preservation, forced color with other styles intact,
@@ -109,8 +164,19 @@ flush and shared mesh submission failures. It checks that each propagates the
 original exception with one report. In both pointer modes, a failed host flush
 carries no marker identity.
 
-Live font rendering and multiplayer display remain unverified. See the
-[marker text scenarios](manual-integration.md#marker-names-and-extra-information).
+The fixture also injects a failure in the inline item painter. It records one
+host flush and checks that the renderer submits the earlier marker and the
+backplate once each before the painter fails. The renderer restores the parent
+clip, depth state and pose without replaying pending geometry. The original
+exception propagates.
+
+These dropped-item checks record CPU geometry, text transforms and item painter
+calls. They do not verify live pixels, world-outline overlap or visibility,
+resource-pack model bounds or translucent blending, or live font rendering and
+GUI scaling. See the
+[dropped-item on-screen layout](manual-integration.md#dropped-item-on-screen-layout)
+and [marker text scenarios](manual-integration.md#marker-names-and-extra-information).
+Live multiplayer display remains unverified.
 
 ## Marker HUD batching and submission
 

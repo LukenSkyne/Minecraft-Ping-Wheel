@@ -185,9 +185,8 @@ routine questions. Ask the user when uncertainty about behavior,
 document authority or task scope prevents a correct edit.
 
 After editing, the main agent should send the documentation diff and
-revision to a style reviewer such as `doc-style-checker-standard`.
-For large changes, group related sections by reader task. Include
-the owning rule, examples and relevant verification notes together.
+revision to a style reviewer such as `doc-style-check`.
+For large changes, group related sections by reader task. 
 
 The reviewer reads each changed passage in context, quotes the unclear
 wording and describes the likely misunderstanding. The reviewer suggests

@@ -882,6 +882,73 @@ and both marker color options.
   development client, supply contrasting marker colors for the two selections
   and verify that each part uses its own color.
 
+#### Dropped-item on-screen layout
+
+These checks cover the
+[dropped-item HUD line](../../architecture/rendering/hud_marker.md#dropped-item-hud-line)
+in a live client. Record the loader, GUI Scale, client configuration and
+resource pack with each capture.
+
+- [ ] With **Item Icons** on and default resources, ping a nearby stack of
+  dropped oak planks. Compare a reference build that draws the item at the
+  projected point with the build that draws it beside the name. Keep the
+  view, distance, GUI Scale and settings the same. Check whether the outline
+  is easier to see with the item beside the name. The Ping may still overlap
+  part of the outline. If no outline appears, record that separately and skip
+  the comparison. Move behind a wall after pinging the drop and check that
+  the HUD keeps the same layout.
+- [ ] Ping an on-screen dropped item with **Loot**, **Attention** and
+  **Danger** in turn. With the default marker, check the marker-colored
+  diamond and inverse outline at the projected point. Enable a resource pack
+  that replaces `assets/pingforit/textures/ping.png` and check for that
+  texture at the projected point instead. Only the name-line item
+  should draw the model and optional plate. Compare near and far views and
+  check that the item, plate, gap and text shrink together.
+- [ ] With **Item Icons** on, compare **Item Icon Background** on and off.
+  With the plate on, its visible bottom should align with the text
+  background bottom. With it off, the item still draws left of the name
+  without a plate. Do not use the model's outermost pixels to check the
+  placement box. Set **Marker Icon Size** high and both **Target Text
+  Size** and **Extra Text Size** low, and show the full author label. Compare
+  **Item Icons** on and off at the same scales, view and distance. The taller
+  item extends upward while the text, distance and author stay in place.
+  Restore the original scales and turn **Item Icons** back on.
+- [ ] With **Item Icons** on, have an authorized editor allow the viewer to
+  receive the target name, item ID, icon and count. Give a stack a long custom
+  name, drop it and ping it. Confirm the name, item icon and count are visible.
+  The server freezes field access when it creates a marker. After each confirmed
+  policy change below, ping a fresh, unmarked drop with the same name.
+  1. Deny only the count. The item icon should stay beside the name and the
+     suffix should disappear.
+  2. Allow the count and deny only the item ID. The suffix should return and
+     the item icon should disappear.
+  3. Restore the policy that allowed all four fields. Set **Maximum Target
+     Info Lines** to **Hidden** (`0`). Check that the name, count, item icon
+     and ordinary Ping remain visible. Restore the previous line limit and the
+     original server policy.
+- [ ] Turn **Item Icons** off and ping an on-screen dropped item. Check
+  that the ordinary Ping stays at the point with centered name and count
+  text only and no item, plate or reserved icon space. Turn them back on.
+- [ ] With a resource pack, test an oversized item model on an on-screen
+  dropped item. Check the name-line placement, the ordinary Ping at the
+  point and record any geometry past the icon placement box toward other
+  rows. Separately, test a translucent item model over bright and dark
+  terrain and check its blending.
+- [ ] Start with the whole dropped-item line visible and move its projected
+  point slowly across each viewport edge and back, observing only the visible
+  part. The right edge reveals the item left of the text. On screen, check
+  the ordinary Ping with the item left of the name. Just outside, a
+  still-visible ordinary marker uses the ordinary layout with the item at
+  the projected point. CPU checks cover exact boundaries. Repeat in `Off`,
+  `Crosshair` and `Screen Edge`, distinguishing `Off` from the two
+  indicator modes. In those modes, separate the arrow and companion from
+  the partially visible ordinary marker, and check pointer placement and
+  clipping against the rules for the current icon and plate. In `Screen Edge`,
+  a point within the viewport's margin keeps the on-screen layout without an
+  arrow. Turn until the target is behind the camera. No ordinary marker should
+  appear. `Off` shows no pointer. `Crosshair` and `Screen Edge` show the arrow
+  and its companion.
+
 #### Shared container rows
 
 - [x] Start with an unmarked container. Mark a property and track an item or

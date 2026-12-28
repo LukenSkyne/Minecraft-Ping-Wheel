@@ -42,6 +42,9 @@ Changes since `0.5.1-pfi-beta2` (`128ff2ae`)
 
 - Default marker diamonds and direction arrows now have outlines in the inverse
   of their ping color.
+- When a dropped item is on screen, its icon now appears to the left of its
+  name. The usual ping icon marks the item's location to reduce overlap with
+  its outline.
 - **Item Icon Background** gives item icons a translucent, slot-shaped
   background tinted with the ping color. It's on by default.
 - Fixed flat item icons appearing in front of nearer markers where they overlap.

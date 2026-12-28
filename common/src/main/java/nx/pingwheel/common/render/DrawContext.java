@@ -14,8 +14,10 @@ import net.minecraft.util.FastColor;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec2;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.math.MathUtils;
+import nx.pingwheel.common.math.ScreenPos;
 import nx.pingwheel.common.render.RenderColorPolicy.LabelColor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -72,6 +74,11 @@ public class DrawContext {
 		return minimum > MARKER_STROKE_WIDTH && minimum < Float.MAX_VALUE ? (float)minimum : MARKER_STROKE_WIDTH;
 	}
 
+	/** Both marker passes receive forward projections. Use the full GUI, not a pointer's safe area or clip. */
+	boolean inViewport(@NotNull ScreenPos point) {
+		return point.isInBounds(Vec2.ZERO, new Vec2(guiGraphics.guiWidth(), guiGraphics.guiHeight()));
+	}
+
 	void renderLabel(Font font, Component text, float y, float scale, @Nullable PlayerInfo player, int color) {
 		renderLabel(font, text, y, scale, player, RenderColorPolicy.originalText(color), null);
 	}
@@ -79,14 +86,21 @@ public class DrawContext {
 	/** Returns whether a label was drawn; a measurement or preparation failure omits only this row. */
 	boolean renderLabel(@NotNull Font font, @NotNull Component text, float y, float scale, @Nullable PlayerInfo player,
 		@NotNull LabelColor color, @Nullable Consumer<@NotNull Throwable> onMeasureFailure) {
+		return !Float.isNaN(renderLabelLeft(font, text, y, scale, player, color, onMeasureFailure));
+	}
+
+	/** Returns the backing's left edge in parent coordinates, or NaN if preparation failed. */
+	float renderLabelLeft(@NotNull Font font, @NotNull Component text, float y, float scale, @Nullable PlayerInfo player,
+		@NotNull LabelColor color, @Nullable Consumer<@NotNull Throwable> onMeasureFailure) {
 		final @Nullable LabelPart label = prepareLabel(font, text, y, color, onMeasureFailure);
-		if (label == null) return false;
+		if (label == null) return Float.NaN;
 		int extraWidth = player != null ? 10 : 0;
 		int width = label.width() + extraWidth;
+		float x = -0.5f * width * scale;
 
 		matrices.pushPose();
 		try {
-			matrices.translate(-0.5f * width * scale, y, 0);
+			matrices.translate(x, y, 0);
 			matrices.scale(scale, scale, 1f);
 			fill(hudBatch, -LABEL_LEFT_PADDING, -LABEL_TOP_PADDING, width + LABEL_RIGHT_PADDING, font.lineHeight, SHADOW_BLACK);
 			drawText(font, label, extraWidth);
@@ -98,19 +112,19 @@ public class DrawContext {
 		} finally {
 			matrices.popPose();
 		}
-		return true;
+		return x - LABEL_LEFT_PADDING * scale;
 	}
 
-	/** Both parts must be ready before emitting the shared backing or either text run. */
-	void renderLabelWithSuffix(@NotNull Font font, float bottom,
+	/** Returns the shared backing's left edge. If either part fails, draw neither and return NaN. */
+	float renderLabelWithSuffix(@NotNull Font font, float bottom,
 		@NotNull Component name, float nameScale, @NotNull LabelColor nameColor,
 		@NotNull Component suffix, float suffixScale, @NotNull LabelColor suffixColor) {
 		float nameY = bottom - font.lineHeight * nameScale;
 		float suffixY = bottom - font.lineHeight * suffixScale;
 		final @Nullable LabelPart first = prepareLabel(font, name, nameY, nameColor, null);
-		if (first == null) return;
+		if (first == null) return Float.NaN;
 		final @Nullable LabelPart second = prepareLabel(font, suffix, suffixY, suffixColor, null);
-		if (second == null) return;
+		if (second == null) return Float.NaN;
 
 		float nameWidth = first.width() * nameScale;
 		float halfWidth = (nameWidth + second.width() * suffixScale) * 0.5f;
@@ -119,6 +133,7 @@ public class DrawContext {
 		fill(hudBatch, -halfBacking, Math.min(nameY, suffixY) - LABEL_TOP_PADDING * lineScale, halfBacking, bottom, SHADOW_BLACK);
 		drawScaledText(font, first, -halfWidth, nameY, nameScale);
 		drawScaledText(font, second, nameWidth - halfWidth, suffixY, suffixScale);
+		return -halfBacking;
 	}
 
 	@NotNullByDefault

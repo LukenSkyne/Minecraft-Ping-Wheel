@@ -13,10 +13,12 @@ import nx.pingwheel.common.config.ClientConfigBounds;
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.PingTypeCatalog;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.math.ScreenPos;
 import nx.pingwheel.common.presentation.inventory.client.ClientInventory;
 import nx.pingwheel.common.presentation.inventory.client.ClientItemDisplay;
 import nx.pingwheel.common.network.InventoryS2CPacket;
 import nx.pingwheel.common.render.MarkerHudFrame.TrackingRow;
+import nx.pingwheel.common.render.MarkerHudLayout.NameLine;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -188,10 +190,11 @@ public final class InventoryTrackingRenderer {
 			pose.translate(marker.x(), marker.y(), 0);
 			pose.scale(marker.distanceFactor(), marker.distanceFactor(), 1);
 			attempt.stage = "marker";
-			float above = layout.iconHalfHeight(layout.icon(marker.hasItemIcon()), marker.distanceFactor(),
-				context.framebufferScale, layout.distanceTextScale);
+			// Tracking preparation already excluded behind-camera samples. Use this pass's own forward point.
+			@NotNull ScreenPos point = new ScreenPos((float)marker.x(), (float)marker.y(), 1f);
+			@NotNull NameLine name = layout.nameLine(context, point, marker.distanceFactor(),
+				hud.trackingItem(marker), hud.hasItemCount(marker));
 			int firstRow = hud.firstTrackingRow(marker);
-			boolean hasItemCount = hud.hasItemCount(marker);
 			for (int index = 0; index < rows.size(); index++) {
 				int row = firstRow + index;
 				@NotNull TrackingRow tracking = rows.get(index);
@@ -208,7 +211,7 @@ public final class InventoryTrackingRenderer {
 					continue;
 				}
 				attempt.stage = "label-draw";
-				drawn |= context.renderLabel(layout.font, text, layout.extraY(row, hasItemCount) - above,
+				drawn |= context.renderLabel(layout.font, text, layout.extraY(row, name),
 					layout.extraTextScale, null, color, failure -> InventoryTrackingDiagnostics.labelFailed(row, "measure", failure));
 			}
 			attempt.stage = "cleanup";

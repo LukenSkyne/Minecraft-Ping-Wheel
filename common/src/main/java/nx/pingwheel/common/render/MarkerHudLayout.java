@@ -1,8 +1,12 @@
 package nx.pingwheel.common.render;
 
 import net.minecraft.client.gui.Font;
+import net.minecraft.world.item.ItemStack;
 import nx.pingwheel.common.config.ClientConfig;
+import nx.pingwheel.common.math.ScreenPos;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 
 import static nx.pingwheel.common.render.DrawContext.PingIcon;
 
@@ -10,6 +14,29 @@ import static nx.pingwheel.common.render.DrawContext.PingIcon;
 @NotNullByDefault
 final class MarkerHudLayout {
 	private static final float DIAMOND_PROJECTION = (float)PingIcon.DEFAULT.projectedHalfWidth(0f, 1f);
+	private static final float INLINE_GAP = 3f;
+
+	/** Snapshot only the primary's item availability. Each pass chooses the slot from its own projection. */
+	@NotNullByDefault
+	enum ItemSource {
+		NONE, IN_PLACE, DROP, EMPTY_DROP;
+
+		static @NotNull ItemSource inPlace(boolean hasItemIcon) {
+			return hasItemIcon ? IN_PLACE : NONE;
+		}
+
+		static @NotNull ItemSource dropped(@Nullable ItemStack stack) {
+			if (stack == null) return NONE;
+			return stack.isEmpty() ? EMPTY_DROP : DROP;
+		}
+	}
+
+	@NotNullByDefault
+	record NameLine(@NotNull PingIcon icon, float above, @Nullable PingIcon inlineItem, float inlineHalf, float lift) {
+		float itemX(float backingLeft) {
+			return Float.isNaN(backingLeft) ? 0f : backingLeft - INLINE_GAP - inlineHalf;
+		}
+	}
 
 	final Font font;
 	final float iconScale, distanceTextScale, targetTextScale, extraTextScale, authorLabelScale;
@@ -41,15 +68,33 @@ final class MarkerHudLayout {
 		authorY = padding * authorLabelScale;
 	}
 
-	float extraY(int row, boolean hasItemCount) {
-		return firstExtraY - (hasItemCount ? itemCountLift : 0f) - row * extraStep;
+	@NotNull NameLine nameLine(@NotNull DrawContext context, @NotNull ScreenPos point, float factor,
+		@NotNull ItemSource source, boolean hasItemCount) {
+		boolean onScreenDrop = drawItemIcon && (source == ItemSource.DROP || source == ItemSource.EMPTY_DROP)
+			&& context.inViewport(point);
+		@NotNull PingIcon icon = icon(source != ItemSource.NONE && !onScreenDrop);
+		@Nullable PingIcon inline = onScreenDrop && source == ItemSource.DROP ? icon(true) : null;
+		float above = iconHalfHeight(icon, factor, context.framebufferScale, distanceTextScale);
+		float half = inline == null ? 0f : inline.bodyHalfSide() * iconScale;
+		return new NameLine(icon, above, inline, half, extraLift(hasItemCount, 2f * half));
 	}
 
-	PingIcon icon(boolean hasItemIcon) {
+	private float extraLift(boolean hasItemCount, float itemHeight) {
+		float textScale = hasItemCount ? Math.max(targetTextScale, extraTextScale) : targetTextScale;
+		float textHeight = (font.lineHeight + DrawContext.LABEL_TOP_PADDING) * textScale;
+		// The count already reserves its height. Only the excess above the shared backing lifts later rows.
+		return (hasItemCount ? itemCountLift : 0f) + Math.max(0f, itemHeight - textHeight);
+	}
+
+	float extraY(int row, @NotNull NameLine name) {
+		return firstExtraY - name.lift() - row * extraStep - name.above();
+	}
+
+	private @NotNull PingIcon icon(boolean hasItemIcon) {
 		return DrawContext.selectPingIcon(hasItemIcon && drawItemIcon, drawItemBackplate);
 	}
 
-	float iconHalfHeight(PingIcon icon, float distanceFactor, double framebufferScale, float adjacentTextScale) {
+	float iconHalfHeight(@NotNull PingIcon icon, float distanceFactor, double framebufferScale, float adjacentTextScale) {
 		float half = icon.paintedHalfSide(iconScale * distanceFactor, framebufferScale);
 		if (icon == PingIcon.DEFAULT) half *= DIAMOND_PROJECTION;
 		// Scale the actual footprint with the icon, but keep the spare space in

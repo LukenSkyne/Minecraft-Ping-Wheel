@@ -19,6 +19,7 @@ import nx.pingwheel.common.presentation.PresentationPropertyRef;
 import nx.pingwheel.common.presentation.client.HudProperty;
 import nx.pingwheel.common.render.InventoryTrackingRenderer.Line;
 import nx.pingwheel.common.render.InventoryTrackingRenderer.MarkerLines;
+import nx.pingwheel.common.render.MarkerHudLayout.ItemSource;
 import nx.pingwheel.common.render.RenderColorPolicy.LabelColor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -40,9 +41,10 @@ public final class MarkerHudFrame {
 	@NotNullByDefault
 	private record Plan(@NotNull @Unmodifiable List<@NotNull PropertyRow> properties,
 		@Nullable PropertyRow itemName, @Nullable PropertyRow itemCount, boolean hasContent,
-		@Nullable Target matchedTarget, int firstTrackingRow, @NotNull @Unmodifiable List<@NotNull TrackingRow> trackingRows) {}
+		@Nullable Target matchedTarget, @Nullable ItemSource matchedDrop, int firstTrackingRow,
+		@NotNull @Unmodifiable List<@NotNull TrackingRow> trackingRows) {}
 
-	private static final @NotNull Plan NO_ROWS = new Plan(List.of(), null, null, false, null, 0, List.of());
+	private static final @NotNull Plan NO_ROWS = new Plan(List.of(), null, null, false, null, null, 0, List.of());
 	private static final @NotNull MarkerHudFrame EMPTY = new MarkerHudFrame();
 	final @NotNull @Unmodifiable List<@NotNull MarkerView> views;
 	final @NotNull @Unmodifiable List<@NotNull MarkerLines> tracking;
@@ -138,14 +140,19 @@ public final class MarkerHudFrame {
 			}
 		}
 		@NotNull @Unmodifiable List<@NotNull PropertyRow> properties = mergeProperties(first, sources);
-		@Nullable MarkerLines matched = view != null && marker != null
-			&& view.matchesTarget(marker.target(), marker.target().dimensionId()) ? marker : null;
 		// Hidden content still affects name color. Neutral counts, like neutral defaults, do not.
 		boolean hasContent = itemName != null || (itemCount != null && itemCount.isContent())
-			|| properties.stream().anyMatch(PropertyRow::isContent) || (matched != null && !matched.sources().isEmpty());
-		int start = matched == null ? 0 : propertyRows(properties.size());
-		return new Plan(properties, itemName, itemCount, hasContent, matched == null ? null : matched.target(),
-			start, trackingRows(marker, start));
+			|| properties.stream().anyMatch(PropertyRow::isContent);
+		@Nullable Target matchedTarget = null;
+		@Nullable ItemSource drop = null;
+		int start = 0;
+		if (view != null && marker != null && view.matchesTarget(marker.target(), marker.target().dimensionId())) {
+			matchedTarget = marker.target();
+			if (view.isDroppedItem()) drop = ItemSource.dropped(view.getItemStack());
+			hasContent |= !marker.sources().isEmpty();
+			start = propertyRows(properties.size());
+		}
+		return new Plan(properties, itemName, itemCount, hasContent, matchedTarget, drop, start, trackingRows(marker, start));
 	}
 
 	/** Sources arrive newest first. Only an explicit selection can displace a neutral fallback. */
@@ -203,6 +210,12 @@ public final class MarkerHudFrame {
 	boolean hasItemCount(@NotNull MarkerLines marker) {
 		@NotNull Plan plan = byId.getOrDefault(marker.id(), NO_ROWS);
 		return plan.itemCount() != null && marker.target().equals(plan.matchedTarget());
+	}
+
+	@NotNull ItemSource trackingItem(@NotNull MarkerLines marker) {
+		@NotNull Plan plan = byId.getOrDefault(marker.id(), NO_ROWS);
+		@Nullable ItemSource drop = plan.matchedDrop();
+		return drop != null && marker.target().equals(plan.matchedTarget()) ? drop : ItemSource.inPlace(marker.hasItemIcon());
 	}
 
 	int propertyRows(int candidates) {

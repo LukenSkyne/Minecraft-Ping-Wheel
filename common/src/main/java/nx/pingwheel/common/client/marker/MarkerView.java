@@ -168,6 +168,11 @@ public final class MarkerView {
 			&& this.marker.target().dimensionId().equals(expectedDimension);
 	}
 
+	/** Target identity is available even when the presentation projection is empty. */
+	public boolean isDroppedItem() {
+		return "dropped_item".equals(marker.targetTypeId());
+	}
+
 	/**
 	 * Replaces the backing payload when the same marker id is re-applied with
 	 * a newer snapshot, and drops the stale owner/item presentation state.
@@ -335,7 +340,7 @@ public final class MarkerView {
 				count = (int) Math.clamp(amount.value(), 1, 64);
 			}
 			var stack = new ItemStack(BuiltInRegistries.ITEM.get(id), count);
-			// An empty native stack still reserves the same slot but paints neither a model nor a plate.
+			// Keep an empty native stack for in-place slot selection, but never paint its model or plate.
 			itemStatus(itemId.value(), stack.isEmpty() ? "empty-stack" : null);
 			displayedItem = itemId.value();
 			return stack;

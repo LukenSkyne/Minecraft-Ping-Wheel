@@ -42,6 +42,7 @@ import nx.pingwheel.common.domain.Target;
 import nx.pingwheel.common.marker.MarkerAnchor;
 import nx.pingwheel.common.marker.MarkerSnapshot;
 import nx.pingwheel.common.math.ScreenPos;
+import nx.pingwheel.common.name.TargetNameComposer;
 import nx.pingwheel.common.presentation.PresentationPropertyRef;
 import nx.pingwheel.common.presentation.client.HudProperty;
 import nx.pingwheel.common.presentation.inventory.InventoryResourceKind;
@@ -57,12 +58,16 @@ import org.jetbrains.annotations.Unmodifiable;
 import org.joml.Matrix4f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.lwjgl.opengl.GL11;
 
 import java.math.BigDecimal;
 import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,6 +88,7 @@ class CrosshairIndicatorBatchTest {
 
 	private static final String DIMENSION = "minecraft:overworld";
 	private static final @NotNull Target DROPPED_ITEM = new Target.EntityTarget(DIMENSION, new UUID(0L, 2L));
+	private static final @NotNull String LONG_NAME = "A long custom name for a dropped stack of sticks";
 	private static final int CALLER_DEPTH_FUNCTION = GL11.GL_GREATER;
 	// The batch's own flat material names, used to tell the two recorded textured lanes apart.
 	private static final String ICON_MATERIAL = "pingforit_crosshair_icons";
@@ -412,7 +418,7 @@ class CrosshairIndicatorBatchTest {
 		var empty = paintHud(config, true, 1, List.of());
 		assertEquals(8, full.text.size(), "distance, target, three properties, author and two inventory rows");
 		assertEquals(5, empty.text.size());
-		var plate = full.icon.getFirst();
+		@NotNull Quad plate = full.plates.getFirst();
 		assertEquals(200f, plate.centerX());
 		assertEquals(120f, plate.centerY());
 		assertEquals(plate.top(), full.background(0).bottom(), 0.001f);
@@ -689,6 +695,193 @@ class CrosshairIndicatorBatchTest {
 		assertItemLayout(0.825, 1.625);
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+		"attention, 0, true,  1,   64", "attention, 2, false, 256, 1",
+		"loot,      0, false, 256,",    "loot,      2, true,  1,   64",
+		"danger,    0, true,  256, 1",  "danger,    2, false, 1,"
+	})
+	void droppedModelFlanksOnlyTheTextAndLeavesOneOrdinaryPingAtTheProjection(@NotNull String type, int textures,
+		boolean plate, int distance, @Nullable String count) throws Exception {
+		@NotNull ClientConfig config = coloredHud();
+		config.setMaxTargetInfoLines(0);
+		config.setPingIconScale(BigDecimal.valueOf(1.5));
+		config.setPingTargetTextScale(BigDecimal.valueOf(0.875));
+		config.setPingExtraTextScale(BigDecimal.valueOf(1.625));
+		config.setItemIconBackplateVisible(plate);
+		@NotNull Component name = count == null ? TargetNameComposer.unknown() : Component.literal(LONG_NAME).withColor(0x123456);
+		@NotNull MarkerView view = droppedItem(name, type);
+		int idTint = MarkerView.fallbackPingColor("loot"), countTint = MarkerView.fallbackPingColor("danger");
+		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> sources = count == null ? List.of() : List.of(
+			new HudSource<>(new MarkerId(3), idTint, List.of(HudProperty.itemName("minecraft:stick"))),
+			new HudSource<>(new MarkerId(2), countTint, List.of(HudProperty.itemCount(count, true))),
+			new HudSource<>(view.getId(), view.getPingColor(), List.of(HudProperty.itemCount("19", false))));
+		withCustomTextures(textures, () -> {
+			@NotNull Hud plain = assertDoesNotThrow(() -> drawSources(config, view, DROPPED_ITEM, distance, sources, List.of(), new LabelFont()));
+			@NotNull ItemStack stack = new ItemStack(Items.STICK, 19);
+			assertDoesNotThrow(() -> setViewField(view, "itemStack", stack));
+			@NotNull LabelFont font = new LabelFont();
+			@NotNull Hud hud = assertDoesNotThrow(() -> drawSources(config, view, DROPPED_ITEM, distance, sources, List.of(), font));
+			assertEquals(3, hud.backgrounds.size());
+			assertEquals(name.getString(), hud.labels.get(1));
+			assertEquals(1, Collections.frequency(font.measured, name.getString()));
+			float factor = distance == 1 ? 1f : 0.5f;
+			@NotNull Matrix4f first = hud.text.get(1);
+			assertEquals(0.875f * factor, first.m00(), 0.0001f);
+			float right = first.m30() + (count == null ? LabelFont.WIDTH : LabelFont.LONG_WIDTH) * first.m00();
+			if (count == null) {
+				assertEquals(List.of(0xFFFFFFFF, view.getPingColor(), 0xFFFFFFFF), hud.colors);
+			} else {
+				assertEquals(List.of(0xFFFFFFFF, idTint, countTint, 0xFFFFFFFF), hud.colors);
+				assertEquals(" x " + count, hud.labels.get(2));
+				assertEquals(1, Collections.frequency(font.measured, " x " + count));
+				@NotNull Matrix4f suffix = hud.text.get(2);
+				assertEquals(right, suffix.m30(), 0.001f);
+				assertEquals(1.625f * factor, suffix.m00(), 0.0001f);
+				assertSame(hud.background(1), hud.background(2));
+				right += LabelFont.COUNT_WIDTH * suffix.m00();
+			}
+			assertEquals(hud.anchorX, (first.m30() + right) / 2f, 0.001f);
+			for (@NotNull Matrix4f run : hud.text.subList(1, hud.text.size() - 1)) {
+				assertEquals(hud.background(1).bottom(), run.m31() + hud.lineHeight * run.m11(), 0.001f);
+			}
+			hud.assertPing(view, textures != 0);
+			assertEquals(plain.icon, hud.icon, "same Ping geometry and scale as without an item");
+			// Measure the ordinary unit-scale body, not the rim with its physical-pixel minimum.
+			@NotNull Hud unit = assertDoesNotThrow(() -> paintHud(scales(1, 1, 1, 1, 1), false, 1, 120, List.of(), List.of()));
+			float expectedSize = unit.icon.getLast().height() * 1.5f * factor;
+			@NotNull Quad body = hud.icon.getLast();
+			assertEquals(expectedSize, body.height(), 0.001f);
+			assertEquals(expectedSize, body.extent(1, 0) + body.extent(-1, 0), 0.001);
+			hud.assertInline(stack, plate, 1.5f, factor);
+			assertEquals(plain.text, hud.text, "moving the model cannot displace any text");
+			assertEquals(plain.background(1), hud.background(1), "no extra text backing under the item");
+			assertEquals(1, hud.graphics.flushCount());
+		});
+	}
+
+	@ParameterizedTest
+	@CsvSource({"1.5, 2, 1, true, true, 1", "20, 0.1, 1.5, false, true, 256",
+		"0.1, 1, 20, true, true, 256", "2, 1, 20, false, false, 1"})
+	void onlyTheInlineOverhangMovesPropertiesAndTrackingTogether(float icon, float target, float extra,
+		boolean plate, boolean count, int distance) throws Exception {
+		@NotNull ClientConfig config = scales(icon, target, 1, extra, 0.75);
+		config.setItemIconBackplateVisible(plate);
+		config.setMaxTargetInfoLines(3);
+		@NotNull MarkerView view = droppedItem(Component.literal("Target"));
+		@NotNull HudProperty state = new HudProperty(null, "State", false, false);
+		@NotNull @Unmodifiable List<@NotNull HudProperty> rows = count ? List.of(HudProperty.itemCount("64", false), state) : List.of(state);
+		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> sources = List.of(new HudSource<>(view.getId(), view.getPingColor(), rows));
+		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull Line>> tracking = itemTracking(view);
+		@NotNull Hud plain = drawSources(config, view, DROPPED_ITEM, distance, sources, tracking, new LabelFont());
+		@NotNull ItemStack stack = new ItemStack(Items.STICK);
+		setViewField(view, "itemStack", stack);
+		@NotNull Hud full = drawSources(config, view, DROPPED_ITEM, distance, sources, tracking, new LabelFont());
+		int property = count ? 3 : 2;
+		assertEquals(List.of("State", "Author", "Stone", "Iron"), full.labels.subList(property, full.labels.size()));
+		float itemTop = full.assertInline(stack, plate, icon, distance == 1 ? 1f : 0.5f);
+		assertEquals(plain.text.subList(0, property), full.text.subList(0, property));
+		assertEquals(plain.text.get(property + 1), full.text.get(property + 1), "author stays below the Ping");
+		assertEquals(plain.background(1), full.background(1));
+		// The gap above the union of text and item is the original text-to-property gap.
+		float gap = plain.background(1).top() - plain.background(property).bottom();
+		float top = Math.min(full.background(1).top(), itemTop);
+		assertTrue(gap >= -0.001f);
+		assertEquals(gap, top - full.background(property).bottom(), 0.001f);
+		float step = plain.text.get(property + 2).m31() - plain.text.get(property + 3).m31();
+		assertEquals(step, full.text.get(property).m31() - full.text.get(property + 2).m31(), 0.001f);
+		assertEquals(step, full.text.get(property + 2).m31() - full.text.get(property + 3).m31(), 0.001f);
+		@NotNull Hud direct = drawSources(config, view, DROPPED_ITEM, distance, count ? List.of(new HudSource<>(view.getId(),
+			view.getPingColor(), List.of(rows.getFirst()))) : List.of(), tracking, new LabelFont());
+		assertEquals(full.text.get(property), direct.text.get(property + 1), "tracking takes the first free slot above the item");
+	}
+
+	private static @NotNull @Unmodifiable List<@NotNull HudSource<@NotNull Line>> itemTracking(@NotNull MarkerView view) {
+		return List.of(new HudSource<>(view.getId(), view.getPingColor(), List.of(
+			new Line("Stone", null, null, null, null, false), new Line("Iron", null, null, null, null, false))));
+	}
+
+	@Test
+	void trackingWithoutAnOrdinaryPassUsesItsOwnProjectionAndOnlyAMatchedDrop() throws Exception {
+		@NotNull ClientConfig config = scales(1.5, 2, 1.5, 1, 1.5);
+		@NotNull MarkerView view = droppedItem(Component.literal("Target"));
+		setViewField(view, "itemStack", new ItemStack(Items.STICK));
+		float ordinary = paintHud(config, true, 1, List.of()).text.get(3).m31();
+		@NotNull Target other = new Target.LocationTarget(DIMENSION, 0, 0, 0);
+		for (@NotNull MarkerLines lines : List.of(
+			new MarkerLines(view.getId(), other, 200, 120, 1, true, itemTracking(view)),
+			new MarkerLines(view.getId(), DROPPED_ITEM, 401, 120, 1, true, itemTracking(view)),
+			new MarkerLines(view.getId(), DROPPED_ITEM, 400, 120, 1, true, itemTracking(view)))) {
+			setViewField(view, "screenPos", new ScreenPos(lines.x() == 400 ? 401 : 400, 120, 1));
+			@NotNull MarkerHudFrame hud = new MarkerHudFrame(List.of(view), List.of(lines), config);
+			@NotNull LabelFont font = new LabelFont();
+			@NotNull RecordingGraphics graphics = new RecordingGraphics();
+			InventoryTrackingRenderer.draw(graphics, hud, new MarkerHudLayout(config, font), 1, graphics::mesh, graphics);
+			assertEquals(List.of("Stone", "Iron"), font.labels);
+			// Equal projected slots. Only the matched on-screen 27-unit plate exceeds the 22-unit text by five.
+			assertEquals(lines.x() == 400 ? ordinary - 5 : ordinary, font.text.getFirst().m31(), 0.001f);
+		}
+	}
+
+	@Test
+	void unavailableInlineItemsLeaveNeitherAPlateNorSpaceAboveTheName() throws Exception {
+		@NotNull ClientConfig config = scales(3, 1, 1, 1.5, 1);
+		@NotNull MarkerView view = droppedItem(Component.literal("Target"));
+		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> sources = List.of(new HudSource<>(view.getId(),
+			view.getPingColor(), List.of(HudProperty.itemCount("1", false), new HudProperty(null, "State", false, false))));
+		@NotNull Hud missing = paintItemLine(config, view, sources, itemTracking(view), " x 1");
+		missing.assertPing(view, false);
+		assertTrue(missing.graphics.painterCalls.isEmpty());
+		for (boolean enabled : List.of(false, true)) {
+			config.setItemIconVisible(enabled);
+			setViewField(view, "itemStack", enabled ? ItemStack.EMPTY : new ItemStack(Items.STICK));
+			@NotNull Hud hud = paintItemLine(config, view, sources, itemTracking(view), " x 1");
+			assertTrue(hud.graphics.painterCalls.isEmpty());
+			assertEquals(missing.icon, hud.icon, "even an empty stack must leave the projected Ping");
+			assertEquals(missing.text, hud.text, "no reserved width or lift in either pass");
+			assertEquals(missing.backgrounds, hud.backgrounds);
+		}
+	}
+
+	@ParameterizedTest
+	@EnumSource(DirectionIndicatorPosition.class)
+	void onlyTheFullViewportSwitchesTheDroppedModelBetweenNameAndProjection(@NotNull DirectionIndicatorPosition mode) throws Exception {
+		@NotNull ClientConfig config = scales(1, 1, 1, 1, 1);
+		config.setDirectionIndicatorPosition(mode);
+		@NotNull MarkerView view = droppedItem(Component.literal("Target"));
+		@NotNull ItemStack stack = new ItemStack(Items.STICK);
+		setViewField(view, "itemStack", stack);
+		// Reuse the view across exits and returns. Even a quarter-unit excursion leaves most of the body visible.
+		for (@NotNull ScreenPos edge : List.of(new ScreenPos(0, 120, 1), new ScreenPos(400, 120, 1),
+			new ScreenPos(200, 0, 1), new ScreenPos(200, 240, 1))) {
+			@NotNull ScreenPos outside = new ScreenPos(edge.x + Math.signum(edge.x - 200) * 0.25f,
+				edge.y + Math.signum(edge.y - 120) * 0.25f, 1);
+			for (@NotNull ScreenPos point : List.of(outside, edge)) {
+				setViewField(view, "screenPos", point);
+				@NotNull Hud hud = drawSources(config, view, DROPPED_ITEM, 1, List.of(), List.of(), new LabelFont());
+				@NotNull RecordingGraphics graphics = hud.graphics;
+				boolean pointer = point == outside && mode != DirectionIndicatorPosition.OFF;
+				assertEquals(pointer ? 1 : 0, graphics.lanes("arrow").size());
+				assertEquals(pointer && mode == DirectionIndicatorPosition.CROSSHAIR, graphics.events.contains("item:child"));
+				assertEquals("parent", graphics.clips.getFirst());
+				if (point == edge) {
+					hud.assertPing(view, false);
+					hud.assertInline(stack, true, 1, 1);
+				} else {
+					assertTrue(hud.icon.isEmpty(), "no ordinary diamond outside the viewport");
+					assertEquals(pointer ? 2 : 1, graphics.painterCalls.size());
+					assertEquals(point.x, graphics.painterCalls.getLast().x(), 0.001f);
+					assertEquals(point.y, graphics.painterCalls.getLast().y(), 0.001f);
+					if (pointer) {
+						@NotNull PainterCall companion = graphics.painterCalls.getFirst();
+						assertTrue(companion.x() > 0 && companion.x() < 400 && companion.y() > 0 && companion.y() < 240);
+						assertEquals(List.of(companion.z()), graphics.onlyLane("arrow", view.getPingColor()).quadDepths());
+					}
+				}
+			}
+		}
+	}
+
 	private static void assertItemLayout(double targetScale, double extraScale) throws ReflectiveOperationException {
 		@NotNull ClientConfig config = scales(1, targetScale, 1, extraScale, 1);
 		config.setMaxTargetInfoLines(3);
@@ -697,8 +890,7 @@ class CrosshairIndicatorBatchTest {
 		int color = primary.getPingColor();
 		@NotNull HudProperty property = new HudProperty(null, "State", false, false);
 		@NotNull HudProperty amount = HudProperty.itemCount("64", false);
-		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull Line>> tracking = List.of(new HudSource<>(id, color, List.of(
-			new Line("Stone", null, null, null, null, false), new Line("Iron", null, null, null, null, false))));
+		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull Line>> tracking = itemTracking(primary);
 		@NotNull Hud plain = paintItemLine(config, primary, List.of(new HudSource<>(id, color, List.of(property))), tracking, null);
 		@NotNull Hud split = paintItemLine(config, primary, List.of(new HudSource<>(id, color, List.of(amount, property))), tracking, " x 64");
 		@NotNull Hud direct = paintItemLine(config, primary, List.of(new HudSource<>(id, color, List.of(amount))), tracking, " x 64");
@@ -815,20 +1007,35 @@ class CrosshairIndicatorBatchTest {
 			List.of(new Line("Stone", 1L, null, null, null, false)))));
 	}
 
-	@Test
-	void failedSuffixMeasurementLeavesNoPartialNameOrOrphanBackingAndKeepsOtherRowsInPlace() throws Exception {
-		@NotNull ClientConfig config = scales(1, 0.75, 1, 1.5, 1);
+	@ParameterizedTest
+	@CsvSource({"' x 64', false, true, true", "Target, false, true, true", "Target, true, false, true",
+		"' x 64', true, true, true", "Target, true, true, false"})
+	void failedItemMeasurementLeavesNoPartialNameOrOrphanBackingAndKeepsOtherRowsInPlace(@NotNull String failedPart,
+		boolean item, boolean plate, boolean count) throws Exception {
+		@NotNull ClientConfig config = scales(item && plate ? 2 : 1, 0.75, 1, 1.5, 1);
+		config.setItemIconBackplateVisible(plate);
 		@NotNull MarkerView primary = droppedItem(Component.literal("Target"));
+		if (item) setViewField(primary, "itemStack", new ItemStack(Items.STICK));
+		@NotNull HudProperty state = new HudProperty(null, "State", false, false);
 		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> sources = List.of(new HudSource<>(primary.getId(),
-			primary.getPingColor(), List.of(HudProperty.itemCount("64", false), new HudProperty(null, "State", false, false))));
-		@NotNull Hud control = paintItemLine(config, primary, sources, List.of(), " x 64");
+			primary.getPingColor(), count ? List.of(HudProperty.itemCount("64", false), state) : List.of(state)));
+		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull Line>> tracking = itemTracking(primary);
+		@NotNull Hud control = paintItemLine(config, primary, sources, tracking, count ? " x 64" : null);
 		@NotNull LabelFont font = new LabelFont();
-		font.failWidth = " x 64";
+		font.failWidth = failedPart;
 		try (@NotNull DiagnosticLogCapture ignored = new DiagnosticLogCapture()) {
-			@NotNull Hud failed = drawSources(config, primary, DROPPED_ITEM, false, 4, sources, List.of(), font);
-			assertEquals(List.of(control.labels.getFirst(), "State", "Author"), failed.labels);
-			assertEquals(3, failed.backgrounds.size(), "only distance, property and author have backings");
-			assertEquals(List.of(control.text.getFirst(), control.text.get(3), control.text.getLast()), failed.text);
+			@NotNull Hud failed = drawSources(config, primary, DROPPED_ITEM, 4, sources, tracking, font);
+			assertEquals(List.of(control.labels.getFirst(), "State", "Author", "Stone", "Iron"), failed.labels);
+			assertEquals(5, failed.backgrounds.size(), "only distance, property, author and tracking have backings");
+			assertEquals(control.text.getFirst(), failed.text.getFirst());
+			assertEquals(control.text.subList(count ? 3 : 2, control.text.size()), failed.text.subList(1, failed.text.size()));
+			assertEquals(item ? 1 : 0, failed.graphics.painterCalls.size());
+			if (item) {
+				@NotNull PainterCall call = failed.graphics.painterCalls.getFirst();
+				assertEquals(failed.anchorX, call.x(), 0.001f);
+				assertEquals(control.background(1).bottom() - (plate ? 9 : 8) * call.scale(), call.y(), 0.001f);
+			}
+			failed.assertPing(primary, false);
 		}
 	}
 
@@ -856,7 +1063,7 @@ class CrosshairIndicatorBatchTest {
 	@Test
 	void tinyBackplateKeepsTheDistanceBackingAtItsEdgeWithoutADiamondPixelRim() throws Exception {
 		var hud = paintHud(scales(0.1, 0.1, 0.1, 0.1, 0.1), true, 128, 120, List.of("Health", "Max health", "State"));
-		var plate = hud.icon.getFirst();
+		@NotNull Quad plate = hud.plates.getFirst();
 		assertEquals(120f, plate.centerY(), 0.0001f);
 		assertEquals(0.05f, hud.itemScale, 0.0001f);
 		assertEquals(plate.top(), hud.background(0).bottom(), 0.0001f, "only the painted slot separates the rows");
@@ -885,7 +1092,7 @@ class CrosshairIndicatorBatchTest {
 		var plated = paintHud(config, true, 128, properties);
 		config.setItemIconBackplateVisible(false);
 		var bare = paintHud(config, true, 128, properties);
-		assertTrue(bare.icon.isEmpty(), "no backplate mesh");
+		assertTrue(bare.plates.isEmpty(), "no backplate mesh");
 		assertEquals(plated.itemScale, bare.itemScale);
 		assertTrue(plated.background(0).bottom() < bare.background(0).bottom());
 		assertTrue(bare.background(0).bottom() <= 120f - 8f * bare.itemScale, "clear the native 16-unit item");
@@ -941,8 +1148,9 @@ class CrosshairIndicatorBatchTest {
 			scales(0.1, 20, 0.1, 20, 0.1))) {
 			for (boolean item : List.of(false, true)) {
 				var hud = paintHud(config, item, 128, List.of("Health", "Max health", "State"));
-				assertEquals(item ? 1 : 5, hud.icon.size(), "a backplate or a diamond with all four rim strips");
-				for (var quad : hud.icon) {
+				@NotNull @Unmodifiable List<@NotNull Quad> footprint = item ? hud.plates : hud.icon;
+				assertEquals(item ? 1 : 5, footprint.size(), "a backplate or a diamond with all four rim strips");
+				for (@NotNull Quad quad : footprint) {
 					assertTrue(hud.background(0).bottom() <= quad.top() + 0.001f, "distance reaches the icon");
 					assertTrue(hud.background(5).top() >= quad.bottom() - 0.001f, "author reaches the icon");
 				}
@@ -1294,6 +1502,33 @@ class CrosshairIndicatorBatchTest {
 	}
 
 	@Test
+	void inlinePainterFailureDrainsTheEarlierMarkerAndEscapesWithoutReplayingThePlate() throws Exception {
+		@NotNull ClientConfig config = scales(1, 1, 1, 1, 1);
+		@NotNull MarkerView item = droppedItem(Component.literal("Target"));
+		setViewField(item, "itemStack", new ItemStack(Items.STICK));
+		@NotNull MarkerView far = marker(2, DIMENSION, item.getScreenPos(), "danger");
+		@NotNull MarkerHudFrame hud = new MarkerHudFrame(List.of(far, item), List.of(), config);
+		@NotNull MarkerHudLayout layout = new MarkerHudLayout(config, new LabelFont());
+		@NotNull RecordingGraphics graphics = new RecordingGraphics();
+		graphics.failItemDraw = true;
+		try (@NotNull DiagnosticLogCapture ignored = new DiagnosticLogCapture()) {
+			@NotNull IllegalStateException error = assertThrows(IllegalStateException.class, () -> OverlayRenderer.draw(graphics,
+				hud.views, DIMENSION, null, (@NotNull DrawContext ctx, @NotNull MarkerView view) ->
+					PingLocationRenderer.draw(ctx, view, config, layout, hud), graphics::mesh, graphics, graphics::paintItem));
+			assertEquals("native item failure", error.getMessage());
+		}
+		assertEquals(1, graphics.painterCalls.size());
+		@NotNull PainterCall call = graphics.painterCalls.getFirst();
+		graphics.assertPlate(call, item);
+		assertEquals(call.priorMeshes(), graphics.submissions.size());
+		assertEquals(1, graphics.lanes("solid").stream().mapToInt((@NotNull Submission s) -> s.quadsWithColor(far.getPingColor()).size()).sum());
+		assertEquals(1, graphics.flushCount());
+		graphics.assertOrdinaryState(false);
+		assertTrue(graphics.pose().clear());
+		assertTrue(call.x() < Objects.requireNonNull(item.getScreenPos()).x, "the failing painter must be the inline model");
+	}
+
+	@Test
 	void exceptionalItemPainterRestoresParentClipAndUnwindsItsLeakedPoses() throws Exception {
 		var graphics = new RecordingGraphics();
 		graphics.failItemDraw = true;
@@ -1497,7 +1732,10 @@ class CrosshairIndicatorBatchTest {
 		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> properties,
 		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull Line>> sources, @NotNull LabelFont font) throws ReflectiveOperationException {
 		setViewField(view, "targetName", Component.literal("Target"));
-		@NotNull Hud hud = drawSources(config, view, new Target.LocationTarget(DIMENSION, 0, 0, 0), item, distance, properties, sources, font);
+		if (item) setViewField(view, "itemStack", new ItemStack(Items.STICK));
+		@NotNull Hud hud = drawSources(config, view, new Target.LocationTarget(DIMENSION, 0, 0, 0), distance, properties, sources, font);
+		assertEquals(item ? 1 : 0, hud.graphics.painterCalls.size());
+		if (item) assertTrue(hud.icon.isEmpty(), "a non-drop still uses the model instead of a Ping");
 		assertEquals(font.text.size(), hud.backgrounds.size());
 		return hud;
 	}
@@ -1506,7 +1744,7 @@ class CrosshairIndicatorBatchTest {
 		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> properties,
 		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull Line>> tracking, @Nullable String expectedSuffix)
 		throws ReflectiveOperationException {
-		@NotNull Hud hud = drawSources(config, view, DROPPED_ITEM, false, 4, properties, tracking, new LabelFont());
+		@NotNull Hud hud = drawSources(config, view, DROPPED_ITEM, 4, properties, tracking, new LabelFont());
 		assertEquals(hud.text.size() - (expectedSuffix == null ? 0 : 1), hud.backgrounds.size());
 		if (expectedSuffix != null) {
 			assertEquals(expectedSuffix, hud.labels.get(2));
@@ -1516,7 +1754,7 @@ class CrosshairIndicatorBatchTest {
 	}
 
 	private static @NotNull Hud drawSources(@NotNull ClientConfig config, @NotNull MarkerView view, @NotNull Target target,
-		boolean item, double distance, @NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> properties,
+		double distance, @NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> properties,
 		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull Line>> sources, @NotNull LabelFont font) throws ReflectiveOperationException {
 		@NotNull RecordingGraphics graphics = new RecordingGraphics();
 		@NotNull MarkerHudLayout layout = new MarkerHudLayout(config, font);
@@ -1525,41 +1763,84 @@ class CrosshairIndicatorBatchTest {
 		setViewField(view, "distance", distance);
 		setViewField(view, "distanceFactor", factor);
 		setViewField(view, "playerInfo", new Author());
-		if (item) setViewField(view, "itemStack", new ItemStack(Items.STICK));
-		var frame = edgeFrame();
-		var indicator = new DirectionIndicatorRenderer.Frame(frame.position(), frame.radius(), layout.iconScale, true, true,
-			frame.viewport(), frame.clip(), 1.0);
+		@NotNull DirectionIndicatorPosition mode = config.getDirectionIndicatorPosition();
+		@NotNull DirectionIndicatorRenderer.Frame frame = frame(mode, config.isItemIconVisible(), config.isItemIconBackplateVisible());
+		@Nullable DirectionIndicatorRenderer.Frame indicator = mode == DirectionIndicatorPosition.OFF ? null
+			: new DirectionIndicatorRenderer.Frame(mode, frame.radius(), layout.iconScale, frame.drawItemIcon(), frame.drawItemBackplate(),
+				DirectionIndicatorGeometry.viewport(graphics.guiWidth(), graphics.guiHeight(), 16, 16, 16, 16), frame.clip(), 1.0);
 		@NotNull MarkerLines tracking = new MarkerLines(view.getId(), target,
 			point.x, point.y, factor, view.getItemStack() != null, sources);
 		@NotNull MarkerHudFrame hud = new MarkerHudFrame(List.of(view), sources.isEmpty() ? List.of() : List.of(tracking),
-			config, Map.of(view.getId(), properties));
+			config, properties.isEmpty() ? Map.of() : Map.of(view.getId(), properties));
 		OverlayRenderer.draw(graphics, hud.views, DIMENSION, indicator,
 			(ctx, marker) -> PingLocationRenderer.draw(ctx, marker, config, layout, hud), graphics::mesh, graphics, graphics::paintItem);
 		InventoryTrackingRenderer.draw(graphics, hud, layout, 1.0, graphics::mesh, graphics);
 		assertTrue(graphics.pose().clear());
+		graphics.assertDepth(false);
 		var icon = new ArrayList<Quad>();
+		@NotNull List<@NotNull Quad> plates = new ArrayList<>();
 		var backgrounds = new ArrayList<Quad>();
 		for (var submission : graphics.lanes("solid")) {
 			for (var quad : submission.quads()) {
 				// Only the backing rectangles are axis-aligned with depth writes enabled.
 				var a = quad.corners.get(0);
 				var b = quad.corners.get(1);
-				if (submission.depthWrite() && (a.x == b.x || a.y == b.y)) backgrounds.add(quad);
+				if (!submission.depthWrite()) plates.add(quad);
+				else if (a.x == b.x || a.y == b.y) backgrounds.add(quad);
 				else icon.add(quad);
 			}
 		}
-		for (var submission : graphics.lanes("icon")) icon.addAll(submission.quads());
-		if (item && config.isItemIconBackplateVisible()) graphics.assertPlate(graphics.painterCalls.getFirst(), view);
+		for (@NotNull Submission submission : graphics.lanes("icon")) {
+			assertEquals(view.getPingColor(), submission.tint());
+			icon.addAll(submission.quads());
+		}
+		assertEquals(config.isItemIconBackplateVisible() ? graphics.painterCalls.size() : 0, plates.size());
+		for (@NotNull PainterCall call : graphics.painterCalls) {
+			assertSame(view.getItemStack(), call.stack());
+			if (config.isItemIconBackplateVisible()) graphics.assertPlate(call, view);
+		}
 		return new Hud(List.copyOf(font.text), List.copyOf(font.labels), List.copyOf(font.colors), List.copyOf(backgrounds), List.copyOf(icon),
-			graphics.only("pingforit_hud_portrait").quads(), item ? graphics.painterCalls.getFirst().scale() : 0f, font.lineHeight, point.x);
+			List.copyOf(plates), graphics.only("pingforit_hud_portrait").quads(), graphics,
+			graphics.painterCalls.isEmpty() ? 0f : graphics.painterCalls.getFirst().scale(), font.lineHeight, point.x);
 	}
 
 	@NotNullByDefault
 	private record Hud(@NotNull @Unmodifiable List<@NotNull Matrix4f> text, @NotNull @Unmodifiable List<@NotNull String> labels,
 		@NotNull @Unmodifiable List<@NotNull Integer> colors, @NotNull @Unmodifiable List<@NotNull Quad> backgrounds,
-		@NotNull @Unmodifiable List<@NotNull Quad> icon, @NotNull @Unmodifiable List<@NotNull Quad> portrait,
+		@NotNull @Unmodifiable List<@NotNull Quad> icon, @NotNull @Unmodifiable List<@NotNull Quad> plates,
+		@NotNull @Unmodifiable List<@NotNull Quad> portrait, @NotNull RecordingGraphics graphics,
 		float itemScale, int lineHeight, float anchorX) {
 		@Unmodifiable List<Float> scales() { return text.stream().map(Matrix4f::m11).toList(); }
+
+		void assertPing(@NotNull MarkerView view, boolean texture) {
+			assertEquals(texture ? 1 : 5, icon.size(), "one replacement texture or one diamond with four rim strips");
+			@NotNull ScreenPos point = Objects.requireNonNull(view.getScreenPos());
+			@NotNull Quad body = icon.getLast();
+			assertEquals(point.x, body.centerX(), 0.001f);
+			assertEquals(point.y, body.centerY(), 0.001f);
+			if (texture) {
+				assertEquals(view.getPingColor(), graphics.only("icon").tint());
+			} else {
+				assertEquals(view.getPingColor(), body.corners.getFirst().argb());
+				for (@NotNull Quad rim : icon.subList(0, 4)) {
+					assertEquals(0xFFFFFF, (Objects.requireNonNull(rim.corners.getFirst().argb()) ^ view.getPingColor()) & 0xFFFFFF);
+				}
+			}
+		}
+
+		/** Return the top of the painted slot, including the plate only when it is visible. */
+		float assertInline(@NotNull ItemStack stack, boolean plate, float scale, float factor) {
+			assertEquals(1, graphics.painterCalls.size());
+			@NotNull PainterCall item = graphics.painterCalls.getFirst();
+			assertSame(stack, item.stack());
+			assertEquals(scale * factor, item.scale(), 0.0001f);
+			@NotNull Quad backing = background(1);
+			float half = (plate ? 9f : 8f) * item.scale();
+			assertEquals(backing.bottom() - half, item.y(), 0.001f, "item bottom follows the name backing, not the projection");
+			assertEquals(3f * factor, -backing.extent(-1, 0) - (item.x() + half), 0.001f, "gap to the painted left edge");
+			assertTrue(backing.bottom() <= background(0).top() + 0.001f);
+			return item.y() - half;
+		}
 
 		double iconTop() { return icon.stream().mapToDouble(Quad::top).min().orElseThrow(); }
 		double iconBottom() { return icon.stream().mapToDouble(Quad::bottom).max().orElseThrow(); }
@@ -1600,7 +1881,9 @@ class CrosshairIndicatorBatchTest {
 	@NotNullByDefault
 	private static final class LabelFont extends Font {
 		private static final int WIDTH = 24;
+		private static final int LONG_WIDTH = 157;
 		private static final int COUNT_WIDTH = 13;
+		private final @NotNull List<@NotNull String> measured = new ArrayList<>();
 		private final @NotNull List<@NotNull Matrix4f> text = new ArrayList<>();
 		private final @NotNull List<@NotNull String> labels = new ArrayList<>();
 		private final @NotNull List<@NotNull Integer> colors = new ArrayList<>();
@@ -1609,7 +1892,9 @@ class CrosshairIndicatorBatchTest {
 		@Override public int width(@NotNull FormattedText line) { return measure(line.getString()); }
 		@Override public int width(@NotNull FormattedCharSequence line) { return measure(label(line)); }
 		private int measure(@NotNull String value) {
+			measured.add(value);
 			if (value.equals(failWidth)) throw new IllegalStateException("property-width");
+			if (value.equals(LONG_NAME)) return LONG_WIDTH;
 			return value.startsWith(" x ") ? COUNT_WIDTH : WIDTH;
 		}
 		private static String label(FormattedCharSequence line) {
@@ -1663,8 +1948,12 @@ class CrosshairIndicatorBatchTest {
 	}
 
 	private static @NotNull MarkerView droppedItem(@NotNull Component name) throws ReflectiveOperationException {
+		return droppedItem(name, "attention");
+	}
+
+	private static @NotNull MarkerView droppedItem(@NotNull Component name, @NotNull String pingType) throws ReflectiveOperationException {
 		@NotNull MarkerSnapshot snapshot = new MarkerSnapshot(new MarkerId(1), new UUID(0L, 1L), DROPPED_ITEM, "dropped_item",
-			"attention", new MarkerAnchor(0, 0, 0), 0, 100);
+			pingType, new MarkerAnchor(0, 0, 0), 0, 100);
 		@NotNull MarkerView view = marker(snapshot, new ScreenPos(173.375f, 146.625f, 1));
 		setViewField(view, "targetName", name);
 		return view;

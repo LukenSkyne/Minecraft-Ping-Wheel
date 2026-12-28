@@ -12,7 +12,10 @@ import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.config.PlayerInfoMode;
 import nx.pingwheel.common.config.TeamColorMode;
 import nx.pingwheel.common.math.ScreenPos;
+import nx.pingwheel.common.render.DrawContext.PingIcon;
 import nx.pingwheel.common.render.MarkerHudFrame.PropertyRow;
+import nx.pingwheel.common.render.MarkerHudLayout.ItemSource;
+import nx.pingwheel.common.render.MarkerHudLayout.NameLine;
 import nx.pingwheel.common.render.RenderColorPolicy.LabelColor;
 import nx.pingwheel.common.resource.LanguageUtils;
 import org.jetbrains.annotations.NotNull;
@@ -36,11 +39,13 @@ public class PingLocationRenderer {
 			return;
 		}
 
-		final var m = ctx.getMatrices();
+		final @NotNull var m = ctx.getMatrices();
 		final float factor = ping.getDistanceFactor();
 		final @Nullable ItemStack stack = ping.getItemStack();
-		final var icon = layout.icon(stack != null);
-		final float above = layout.iconHalfHeight(icon, factor, ctx.framebufferScale, layout.distanceTextScale);
+		final @Nullable PropertyRow count = hud.itemCount(ping);
+		final @NotNull ItemSource item = ping.isDroppedItem() ? ItemSource.dropped(stack) : ItemSource.inPlace(stack != null);
+		final @NotNull NameLine name = layout.nameLine(ctx, screenPos, factor, item, count != null);
+		final float above = name.above();
 		final @Nullable PlayerInfo author = ping.getPlayerInfo();
 		final @Nullable PlayerInfo compactPlayerInfo = config.getPlayerInfoMode() == PlayerInfoMode.COMPACT ? author : null;
 
@@ -56,30 +61,40 @@ public class PingLocationRenderer {
 			m.pushPose();
 			try {
 				m.scale(layout.iconScale, layout.iconScale, 1f);
-				ctx.renderPing(stack, icon, markerArgb);
+				ctx.renderPing(stack, name.icon(), markerArgb);
 			} finally { m.popPose(); }
 
-			final @Nullable PropertyRow count = hud.itemCount(ping);
 			final @NotNull LabelColor nameColor = hud.targetText(ping, markerArgb);
+			final float bottom = layout.targetBottom - above;
+			final float backingLeft;
 			if (count == null) {
-				ctx.renderLabel(layout.font, ping.getTargetName(), layout.targetY - above, layout.targetTextScale,
+				backingLeft = ctx.renderLabelLeft(layout.font, ping.getTargetName(), layout.targetY - above, layout.targetTextScale,
 					null, nameColor, null);
 			} else {
-				ctx.renderLabelWithSuffix(layout.font, layout.targetBottom - above,
+				backingLeft = ctx.renderLabelWithSuffix(layout.font, bottom,
 					ping.getTargetName(), layout.targetTextScale, nameColor,
 					Component.literal(count.property().text()), layout.extraTextScale, hud.propertyText(count));
+			}
+			final @Nullable PingIcon inline = name.inlineItem();
+			if (inline != null) {
+				m.pushPose();
+				try {
+					m.translate(name.itemX(backingLeft), bottom - name.inlineHalf(), 0);
+					m.scale(layout.iconScale, layout.iconScale, 1f);
+					ctx.renderPing(stack, inline, markerArgb);
+				} finally { m.popPose(); }
 			}
 			@NotNull @Unmodifiable List<@NotNull PropertyRow> properties = hud.properties(ping);
 			int rows = hud.propertyRows(properties.size());
 			for (int row = 0; row < rows; row++) {
 				@NotNull PropertyRow property = properties.get(row);
-				ctx.renderLabel(layout.font, Component.literal(property.property().text()), layout.extraY(row, count != null) - above,
+				ctx.renderLabel(layout.font, Component.literal(property.property().text()), layout.extraY(row, name),
 					layout.extraTextScale, null, hud.propertyText(property), null);
 			}
 
 			final @Nullable Component displayName = author == null ? null : authorLabel(ping, config, author);
 			if (displayName != null) {
-				float below = layout.iconHalfHeight(icon, factor, ctx.framebufferScale, layout.authorLabelScale);
+				float below = layout.iconHalfHeight(name.icon(), factor, ctx.framebufferScale, layout.authorLabelScale);
 				ctx.renderLabel(layout.font, displayName, layout.authorY + below, layout.authorLabelScale, author, WHITE);
 			}
 		} finally {
