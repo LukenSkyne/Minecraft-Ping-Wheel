@@ -75,6 +75,8 @@
 	"pingforit.inventory.tracking_failed": "[pingforit] Takip hedefi oluşturulamadı: %s",
 	"key.category.pingforit.name": "Ping For It",
 	"key.pingforit.ping_location": "Konumu Pingle",
+	"key.pingforit.wheel_left_click": "Çarkta Sol Tık",
+	"pingforit.wheel.key_conflict": "[Ping for It] Ping ve Çarkta Sol Tık aynı tuşa atanmış. Bu durum beklenmedik davranışlara yol açabilir.",
 	"key.pingforit.toggle_mark_transparent_blocks": "Şeffaf Blokları İşaretlemeyi Aç/Kapat",
 	"key.pingforit.toggle_mark_blacklisted_targets": "Kara Listedeki Hedefleri İşaretle",
 	"key.pingforit.toggle_mark_fluids": "Sıvıları İşaretle",
@@ -181,6 +183,9 @@
 	"value.pingforit.voxel_shape_only": "Yalnızca VoxelShape",
 	"value.pingforit.full_mapping": "Tam Eşleme",
 	"value.pingforit.free": "Serbest",
+	"value.pingforit.ping_key_only": "Yalnızca Ping Tuşu",
+	"value.pingforit.ping_key_and_left_click": "Ping Tuşu + Sol Tık",
+	"value.pingforit.left_click_only": "Yalnızca Sol Tık",
 	"value.pingforit.hidden": "Gizli",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -395,6 +400,13 @@
   ,"presentation.pingforit.yes": "Evet"
   ,"presentation.pingforit.no": "Hayır"
   ,"settings.pingforit.group.spatial_selector": "Uzamsal seçici hareketleri"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode": "Çark Kontrolleri"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.tooltip": "Çarkı açmak için Ping tuşunu basılı tutun. Menülerde nasıl gezineceğinizi ve seçiminizi nasıl onaylayacağınızı belirleyin. Çarkta Sol Tık tuşunu kontrollerden değiştirebilirsiniz.\nSol tıklama kullanan iki mod da envanteri Serbest moda geçirir. Önceki moda dönmek Tam Eşlemeyi geri getirmez."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Alt menü açmak veya geri dönmek için işaretçiyi seçeneğin üzerinde bekletin. İsterseniz hareket kısayollarını açabilirsiniz. Onaylamak için Ping tuşunu bırakın."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "Çarkta Sol Tık yalnızca alt menü açar veya geri döner. Onaylamak için Ping tuşunu bırakın."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Ping tuşu basılıyken bile sol tıklayarak gezinebilir veya seçiminizi onaylayabilirsiniz. Ping tuşunu bırakınca çark açık kalır. İptal etmek için tekrar Ping tuşuna basın veya merkeze tıklayın."
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Üzerinde Bekleyerek Alt Menü Aç"
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled.tooltip": "Kapalı: alt menü açmak veya geri dönmek için tıklayın.\nAçık: işaretçiyi dış halkada veya daha ileride ya da envanterdeki Geri ve Niyet düğmelerinin üzerinde de bekletebilirsiniz."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled": "Hareketle uzun basmayı atla"
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled.tooltip": "Ping tuşunu basılı tutup hareket ederek menüyü normal basılı tutma bitmeden açın; uyumluluk modu bunu kapatır.\nKapalı: normal basılı tutmayla açılır.\nAçık: en kısa süre basılı tuttuktan sonra hareket ederek erken açın."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_millis": "En kısa hareket basılı tutma süresi: %s"
@@ -402,9 +414,9 @@
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity": "Sanal imleç hassasiyeti: %s"
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity.tooltip": "Seçici imlecinin fare hareketinle ne kadar ilerleyeceği.\nAzalt: konumları daha ince ayarla.\nArtır: daha kısa fare hareketiyle daha uzağa git."
   ,"settings.pingforit.spatial_selector.deadzone": "Merkez ölü bölgesi: %s"
-  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "Hareket edince iptal eden merkez alanı ve envanter listesinde yana ne kadar hareket edileceği.\nAzalt: daha küçük iptal merkezi; yan hareket daha erken tetiklenir.\nArtır: daha büyük iptal merkezi; yan hareket için daha fazla mesafe gerekir."
+  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "Merkezdeki dairede hiçbir seçenek seçilmez. Yalnızca Ping Tuşu modunda aynı ölü bölge envanter listesinin yanlarında da geçerlidir.\nAzalt: seçeneklere daha kısa hareketlerle ulaşın.\nArtır: yanlışlıkla seçim yapmayı önleyin."
   ,"settings.pingforit.spatial_selector.stroke": "Giriş hareketi uzunluğu: %s"
-  ,"settings.pingforit.spatial_selector.stroke.tooltip": "Alt menüye girmek veya envanter listesinde yana hareket etmek için ne kadar ilerlemek gerektiği. Bu uzunluk aynı zamanda Geri bekleme süresinin başlama eşiğidir; altına inildiğinde bekleme süresi sıfırlanır.\nAzalt: daha erken girer veya hareket eder.\nArtır: daha fazla hareket gerekir."
+  ,"settings.pingforit.spatial_selector.stroke.tooltip": "Bekleyerek gezinmek için dış halkanın yarıçapını, Yalnızca Ping Tuşu modunda ise envanterde yana hareket mesafesini de belirler.\nYalnızca Sol Tık modunda bir seçeneğin alt menüsü de varsa eylem için halkaların arasına, alt menü için dış halkaya veya daha öteye tıklayın.\nAzalt: halkaya daha çabuk ulaşın.\nArtır: halkaların arasında daha fazla yer bırakın."
   ,"settings.pingforit.spatial_selector.dwell_millis": "Giriş bekleme süresi: %s"
   ,"settings.pingforit.spatial_selector.dwell_millis.tooltip": "Bir seçeneğin alt menüsü açılmadan önce üzerinde ne kadar durulacağı.\nAzalt: daha erken açılır.\nArtır: daha uzun duraklama gerekir."
   ,"settings.pingforit.spatial_selector.gesture_awareness_enabled": "Hareket algılama"
@@ -420,7 +432,7 @@
   ,"settings.pingforit.spatial_selector.back_gesture_awareness_disabled": "Dönüş hareket algılamayı yok sayar"
   ,"settings.pingforit.spatial_selector.back_gesture_awareness_disabled.tooltip": "Dönüş seçeneğinin hareket algılamayı kullanıp kullanmayacağı.\nKapalı: bir hareket bekleme süresi bitmeden dönüşü tetikleyebilir.\nAçık: dönüş yine ayarlanan bekleme süresini gerektirir."
   ,"settings.pingforit.spatial_selector.hover_millis": "Geri bekleme süresi: %s"
-  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "Dönmeden önce Geri üzerinde ne kadar bekleneceği. Geri bekleme süresi yalnızca giriş hareketi uzunluğuna ulaşınca başlar; altına inildiğinde sıfırlanır.\nAzalt: daha hızlı döner.\nArtır: daha uzun bekleme gerekir.\n„Giriş bekleme süresi ayarını izle” değeri geçerli giriş bekleme süresini kullanır."
+  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "Geri dönmek için Geri üzerinde ne kadar bekleneceği. Çarkta süre dış halkaya ulaşınca başlar ve içeri dönünce sıfırlanır.\nAzalt: daha hızlı döner.\nArtır: daha uzun bekleme gerekir.\n“Giriş bekleme süresi ayarını izle” geçerli giriş bekleme süresini kullanır."
   ,"settings.pingforit.spatial_selector.show_trail": "Hareket izini göster"
   ,"settings.pingforit.spatial_selector.show_trail.tooltip": "İmlecinizi ve seçili seçeneği takip eden bir iz gösterir.\nKapalı: izi gizler.\nAçık: izi gösterir."
   ,"settings.pingforit.spatial_selector.reduce_motion": "Seçici hareketini azalt"
@@ -565,8 +577,6 @@
   ,"settings.pingforit.double_click_danger_window_millis.tooltip": "Tekrarlı Tehlike pingi için tıklamalar arasındaki en uzun süre.\nAzalt: daha hızlı tıklayın.\nArtır: daha yavaş tıklamalara izin verir."
   ,"settings.pingforit.double_click_danger_angle_degrees": "Çift Tıklama Tehlike Açısı: %s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "Tekrarlı Tehlike'de tıklamalar arasında farenin ne kadar dönebileceği; 0 hareketi kapatır.\nAzalt: nişanı daha sabit tutmanız gerekir.\nArtır: daha fazla fare dönüşüne izin verir."
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "Envanter Seçimini Açık Tut"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Ping tuşunu bıraktığınızda envanter listesi veya işaretleme menüsü açık kalır. Seçiminizi işaretlemek için Ping tuşuna tekrar kısa basın. İptal etmek için tuşu basılı tutun."
   ,"settings.pingforit.ping_volume.tooltip": "Ping ses düzeyi.\nAzalt: daha sessiz; 0 sesi kapatır.\nArtır: daha yüksek ses."
   ,"settings.pingforit.ping_distance.tooltip": "Bir hedefin işaretlenebileceği en uzak mesafe.\nAzalt: daha yakın hedefleri seçer.\nArtır: daha uzak hedefleri işaretler."
   ,"settings.pingforit.item_icon_visible.tooltip": "İşaretçilerde eşya simgeleri.\nKapalı: normal ping simgesini kullanır.\nAçık: eşya simgesi varsa o eşyanın simgesini gösterir."

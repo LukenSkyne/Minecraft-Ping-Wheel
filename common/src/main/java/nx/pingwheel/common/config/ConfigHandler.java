@@ -17,6 +17,7 @@ import nx.pingwheel.common.presentation.PresentationPropertyRef;
 import nx.pingwheel.common.presentation.PresentationSettings;
 import nx.pingwheel.common.platform.IPlatformContextService;
 import org.apache.logging.log4j.Level;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -676,10 +677,37 @@ public class ConfigHandler <T extends IConfig> {
 					updates.add("doubleClickDangerAngleDegrees set to zero under longPressCompatibilityMode");
 				}
 			}
+			// Left-click wheel modes only allow Free inventory interaction. Reconcile only
+			// an explicit conflicting Full Mapping member, through the same guarded writeback.
+			@Nullable String wheelModeUpdate = normalizeWheelControlInventoryConflict(root);
+			if (wheelModeUpdate != null) updates.add(wheelModeUpdate);
 			return updates.isEmpty() ? null : "client: " + String.join("; ", updates);
 		}
 
 		return null;
+	}
+
+	/**
+	 * Clears only an explicit left-click mode paired with an explicit Full Mapping
+	 * inventory interaction. Unknown, missing and future-version shapes keep their
+	 * existing handling and protection.
+	 */
+	private @Nullable String normalizeWheelControlInventoryConflict(@NotNull JsonObject root) {
+		@Nullable JsonElement selectorElement = root.get("spatialSelector");
+		if (selectorElement == null || !selectorElement.isJsonObject()) return null;
+		@NotNull JsonObject selector = selectorElement.getAsJsonObject();
+		@Nullable JsonElement modeElement = selector.get("wheelControlMode");
+		if (!isString(modeElement)) return null;
+		// Use the same Gson enum decoder as typed loading so accepted spellings stay aligned.
+		@Nullable WheelControlMode mode = gson.fromJson(modeElement, WheelControlMode.class);
+		if (mode == null || !mode.usesWheelClick()) return null;
+		@Nullable JsonElement interactionElement = selector.get("inventoryInteractionMode");
+		if (!isString(interactionElement)) return null;
+		@Nullable InventoryInteractionMode interaction =
+			gson.fromJson(interactionElement, InventoryInteractionMode.class);
+		if (interaction != InventoryInteractionMode.FULL_MAPPING) return null;
+		selector.addProperty("inventoryInteractionMode", InventoryInteractionMode.FREE.name());
+		return "spatialSelector.inventoryInteractionMode forced to FREE under " + mode.name();
 	}
 
 	/**

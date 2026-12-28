@@ -9,10 +9,11 @@ injection and controlled inputs. Run the GPU probes separately in hidden
 windows. They inspect pixels or native draw calls without a game session.
 
 Checked items have been retested. Unchecked items still need verification.
+Throughout these scenarios, **Ping** means the **Ping Location** key binding.
 
 | Environment | Scenarios |
 | --- | --- |
-| Client input | [Selector text](#selector-readability), [inventory page interaction](#inventory-page-interaction), [Back and ice](#wheel-back-progress-and-ice), [rendering diagnostics and interruption](#rendering-diagnostics-and-wheel-interruption) |
+| Client input | [Selector text](#selector-readability), [inventory page interaction](#inventory-page-interaction), [wheel controls](#wheel-controls), [Back and ice](#wheel-back-progress-and-ice), [rendering diagnostics and interruption](#rendering-diagnostics-and-wheel-interruption) |
 | Client settings and display | [Settings](#settings), [marker scales](#marker-target-presentation), [direction indicator](#direction-indicator) |
 | Connected clients and server | [Negotiation and policy](#presentation-negotiation-and-policy), [world-backed preview](#world-backed-preview-and-property-creation), [local target loss](#local-target-loss), [receipts](#multiplayer-receipts-and-updates), [entity tracking](#entity-tracking-on-a-multiplayer-client) |
 | Multiplayer HUD | [Marker names and extra information](#marker-names-and-extra-information), [dropped items](#dropped-item-name-and-count) |
@@ -36,8 +37,14 @@ list under Details. For the automated checks, see
 [interaction](interaction.md#inventory-list-gestures-and-navigation),
 [configuration](configuration-ui.md#inventory-and-spatial-selector-configuration)
 and [rendering](rendering.md#selector-overlay-layout-and-frame-rendering).
+For the inventory checks below, set **Wheel Controls** to **Ping Key Only**
+under **Controls & Gestures** → **Spatial selector gestures**. **Inventory Page
+Interaction** is under **Controls & Gestures** → **Content & inventory
+selection**. **Ping Key + Left Click** and **Left Click Only** use **Free**
+with **Back** and **Intent** buttons and are covered under
+[wheel controls](#wheel-controls).
 
-**Settings**
+**Settings in Ping Key Only**
 
 - [ ] Remove `spatialSelector.inventoryInteractionMode` from a client file
   for this version. Launch the game. Under **Controls & Gestures** →
@@ -46,10 +53,10 @@ and [rendering](rendering.md#selector-overlay-layout-and-frame-rendering).
   the file still omits the key before editing or closing the screen. Closing
   the screen can save the settings.
 - [ ] Choose **Full Mapping**. Check that **Enable Intent Selection for
-  Content** and **Keep Inventory Selection Open** retain their values. Click
-  **Done** and check that the file contains `FULL_MAPPING`. Restart and check
-  that the dropdown shows **Full Mapping**. Reset the client settings. Check
-  for `FREE` in the file and **Free** in the dropdown after another restart.
+  Content** retains its value. Click **Done** and check that the file contains
+  `FULL_MAPPING`. Restart and check that the dropdown shows **Full Mapping**.
+  Reset the client settings. Check for `FREE` in the file and **Free** in the
+  dropdown after another restart.
 - [ ] Set the three scrolling preferences to distinct values between stops in
   the [client file](../../config/client.md#spatial-selector-interaction) and
   restart. In Free, check that each caption shows the exact value and that
@@ -62,7 +69,7 @@ and [rendering](rendering.md#selector-overlay-layout-and-frame-rendering).
   values and help. Check that they fit. In a narrow panel, check the wheel
   hint and the number of rows found while the scan is running.
 
-**Scrolling and selection**
+**Scrolling and selection in Ping Key Only**
 
 - [ ] In Free, use a touchpad or high-resolution wheel to stop between rows
   in the middle of a long list. Check both ends of the panel. Text, icons,
@@ -115,9 +122,9 @@ and [rendering](rendering.md#selector-overlay-layout-and-frame-rendering).
 
 After resetting the settings, open **Controls & Gestures**:
 
-- Under **Content & inventory selection**, choose **Full Mapping**. Turn on
-  **Enable Intent Selection for Content** and turn off **Keep Inventory
-  Selection Open**.
+- Under **Spatial selector gestures**, set **Wheel Controls** to **Ping Key
+  Only**. Under **Content & inventory selection**, choose **Full Mapping** and
+  turn on **Enable Intent Selection for Content**.
 - Under **Spatial selector gestures**, turn off **Gesture Awareness** for
   the dwell checks. Keep **Center Deadzone** smaller than **Entry Stroke
   Length** so you can stop between them.
@@ -167,7 +174,7 @@ list for each check.
   follower hiding rules. Go Back and check that the list hides the pointer
   again and restores the same window, selection and frame.
 
-**Free**
+**Free in Ping Key Only**
 
 - [ ] Check that the pointer moves with the opening panel and starts in the
   middle. Release immediately and check that the highlighted item or fluid
@@ -212,10 +219,6 @@ list for each check.
   the rows. When more rows arrive, check that scrolling resumes and that the
   scrollbar follows the list. Adding the first hidden row should leave the
   panel width alone if its contents fit.
-- [ ] Enable **Keep Inventory Selection Open** and release Ping while scrolling
-  at the edge. Check that the list keeps moving. Return to a row and tap Ping.
-  Check that it is marked once. On a separate visit, release Ping at the edge
-  and tap again outside the rows. Check that the list closes without a Ping.
 - [ ] Resize the window or change GUI scale with an entry selected. Check
   that it stays under the pointer where space permits. If the window clips
   the pointer, move it before the row comes back into view. Check that your
@@ -223,6 +226,180 @@ list for each check.
 - [ ] Open the menu for the last visible row. Shrink the window so one fewer
   row fits, then go Back. The pointer should return to the same entry. Leave
   it still and check that the list stays put.
+
+### Wheel controls
+
+Use a development client. None of these scenarios has been exercised yet.
+The control rules live under [Wheel Controls](../../architecture/picking/wheel.md#opening-and-selection),
+[radial clicks](../../architecture/picking/wheel.md#radial-clicks) and
+[inventory buttons](../../architecture/picking/wheel.md#inventory-buttons).
+
+**Settings and binding**
+
+- [ ] Under **Controls & Gestures** → **Spatial selector gestures**, check that
+  **Wheel Controls** offers **Ping Key Only**, **Ping Key + Left Click** and
+  **Left Click Only** in that order. Check its closed help and each choice's
+  tooltip. **Ping Key Only** should hide **Allow Hover to Open Submenus** and
+  show Gesture Awareness. Under **Content & inventory selection**, Inventory
+  Page Interaction should be visible.
+- [ ] Select **Ping Key + Left Click** with **Allow Hover to Open Submenus**
+  on. The hover switch, Entry Dwell and Back-Hover Dwell should be visible.
+  Gesture Awareness, **Return Ignores Gesture Awareness** and Inventory Page
+  Interaction should be hidden. Turn the switch off. Both dwell sliders should
+  disappear while Center Deadzone and Entry Stroke Length stay. Switch to
+  **Ping Key Only** and back, close with Done and reopen. The switch should
+  return off with both dwell sliders hidden. Turn it on and check that both
+  sliders return with their previous captions. In **Left Click Only**, the
+  hover switch and both dwell sliders should also be hidden. With
+  **Long-Press Compatibility Mode** off, Gesture Skips Long Press, Minimum
+  Gesture Hold and the three Free scrolling sliders should stay visible and
+  editable in both **Ping Key + Left Click** and **Left Click Only**.
+- [ ] Start in **Ping Key Only** with **Full Mapping**, Gesture Awareness on
+  and **Return Ignores Gesture Awareness** on. Switch to **Ping Key + Left
+  Click**, finish with Done, then repeat for **Left Click Only**. Inventory
+  Page Interaction should become **Free** and its control should disappear.
+  Switch back to **Ping Key Only**. Inventory Page Interaction should show
+  **Free**, not restore **Full Mapping**, while Gesture Awareness and Return
+  Ignores Gesture Awareness keep their stored values. Select **Ping Key + Left
+  Click** again and check that **Allow Hover to Open Submenus** kept its stored
+  value.
+- [ ] Open the vanilla **Controls** screen and find **Wheel Left Click**.
+  Check that its default is left mouse and that it accepts a keyboard key and
+  another mouse button. Reset the controls. **Wheel Left Click** should return
+  to left mouse and **Ping Location** should keep its default.
+- [ ] Bind **Ping Location** (Ping) and **Wheel Left Click** to the same key.
+  In **Ping Key + Left Click** and **Left Click Only**, open the wheel several
+  times. Each actual opening should add exactly one red local chat line with
+  the text in [binding conflict warning](../../UI/ping-feedback.md#wheel-binding-conflict).
+  Bindings with the same main key should conflict even if a modifier differs.
+  A different key should show no warning. Opening in **Ping Key Only** should
+  show no warning. An unbound Ping cannot open the wheel, so test the unbound
+  case with **Ping Location** bound and **Wheel Left Click** unbound: opening
+  should show no warning. The warning should change neither binding.
+- [ ] Confirm attack and same-key preservation. With the wheel closed, left
+  click and any other vanilla action on the same key should work normally in
+  **Ping Key Only**, **Ping Key + Left Click** and **Left Click Only**. While a
+  **Ping Key + Left Click** or **Left Click Only** wheel is open and owns
+  input, a click on blank space, a disabled entry or a reserved entry should
+  not attack or activate another action. After the wheel closes, a fresh
+  press should work normally again.
+- [ ] Bind **Wheel Left Click** to a keyboard key. Hold it through key repeats
+  and release it. Only the initial press should act, even if it closes the
+  wheel.
+- [ ] Bind **Wheel Left Click** to Left Shift, then separately to F3. Hold
+  each key after using it to cancel a **Left Click Only** wheel. Minecraft
+  should ignore the held modifier or debug key until release. Check that
+  fresh Shift and F3 combinations work afterward. With the default mouse
+  binding, check that unclaimed modifiers still work during wheel input.
+- [ ] On macOS, bind physical left Control to **Wheel Left Click**. Open a
+  **Left Click Only** wheel and cancel it in the center with that key. Keep
+  left Control held and left click. The click should perform a normal Attack.
+  While holding left Control, hold right Control too and click the left
+  mouse button. It should act as a right click. Release both Control keys.
+  With the wheel closed, hold only left Control again and click the left
+  mouse button. It should also act as a right click.
+- [ ] Not yet tested on Forge 52.0.2: bind **Wheel Left Click** with a
+  modifier, such as Shift with a key, restart the game, and check whether the
+  modifier binding restores. Restoration of modifier bindings across a restart
+  under native Forge 52.0.2 remains a known risk and is not verified.
+
+**Three wheel modes, two circles and hover**
+
+- [ ] In **Ping Key Only**, tap Ping for the default action. Hold Ping to
+  open the wheel, pause beyond the outer circle on a branch, then release
+  over an action to confirm. Enable **Gesture Awareness** and turn off
+  **Return Ignores Gesture Awareness**. Check [turns and retraces](../../architecture/picking/wheel.md#headless-spatial-menu-model).
+  Repeat the [inventory checks](#inventory-page-interaction) in Free and Full Mapping.
+- [ ] In **Ping Key + Left Click**, hold Ping to open the wheel and release
+  Ping over a choice. It should commit once. On a new visit, click actions,
+  branches and Back. Clicks should navigate only and never confirm.
+- [ ] In **Left Click Only**, open the wheel and release Ping. The wheel
+  should stay open with the same preview and input ownership, and releasing
+  Ping should not commit or cancel. Check that a wheel left open after release
+  continues edge scrolling in the inventory list.
+- [ ] With a new **Left Click Only** wheel, click a confirming choice. It
+  should confirm once. Only **Left Click Only** confirms from a click. Both
+  **Ping Key + Left Click** and **Left Click Only** navigate by click.
+- [ ] With a new **Left Click Only** wheel, click the deadzone. It should cancel
+  without acting.
+- [ ] With a new **Left Click Only** wheel after releasing Ping, press Ping
+  again. It should cancel instead of opening another wheel or recapturing. A
+  release after that press should not commit.
+- [ ] Enable **Long-Press Compatibility Mode** and check **Ping Key Only**,
+  **Ping Key + Left Click** and **Left Click Only**:
+  1. Assign Ping to a keyboard key. Hold it through repeats, then release. Repeats
+     from that single hold must not count as separate clicks or extend a
+     virtual hold.
+  2. Make separate press-and-release taps inside the compatibility slice. In
+     **Ping Key Only**, a virtual hold keeps the wheel open and follows Ping
+     release at expiry. In **Left Click Only**, taps at or inside the slice
+     extend the virtual hold. The first Ping press after the slice expires
+     cancels the open wheel without starting a capture, and a following fresh
+     tap works normally. In **Ping Key + Left Click**, the focused leaf can
+      confirm once when the virtual hold ends. For the exact boundary and the
+      first input after expiry, use the [runtime fixture](interaction.md#native-client-interaction-runtime)
+      with a controlled clock.
+  3. In **Left Click Only**, a confirming click ends the virtual sequence
+     before a physical release or deadline. Turning **Long-Press Compatibility
+     Mode** off at that boundary should abort without confirming.
+- [ ] With **Long-Press Compatibility Mode** off, enable **Gesture Skips Long
+  Press**. Set Minimum Gesture Hold below Wheel Hold Time. Hold Ping and move
+  beyond Center Deadzone between those thresholds. The wheel should open early in **Ping Key
+  Only**, **Ping Key + Left Click** and **Left Click Only**. See
+  [optional physical-hold gesture](../../architecture/input/long-press.md#optional-physical-hold-gesture).
+- [ ] Check the two circles in **Ping Key + Left Click** and **Left Click
+  Only**. On or inside the deadzone boundary, a click should do nothing in
+  **Ping Key + Left Click** and cancel in **Left Click Only**. Outside the
+  deadzone, clicking a pure branch should enter it even before the outer circle
+  in both **Ping Key + Left Click** and **Left Click Only**. For a branch with
+  a default action, a **Ping Key + Left Click** click should enter it. In
+  **Left Click Only**, a click between the circles should confirm its action,
+  while a click at or beyond the outer circle should enter. A pure action
+  should confirm at any distance outside the deadzone only in **Left Click
+  Only**. Blank, disabled and reserved targets should do nothing and leave the
+  wheel open. A click should not advance dwell time or act on the next layer.
+  Set **Entry Stroke Length** equal to **Center Deadzone** and check that the
+  single circle has no inner confirmation ring.
+- [ ] Compare hover in each mode. **Ping Key Only** should retain hover.
+  **Ping Key + Left Click** with **Allow Hover to Open Submenus** on should
+  enter branches at or beyond the outer circle on dwell, return one level on
+  Back-Hover Dwell, and show Back and Intent progress in the inventory. With
+  that switch off, and always in **Left Click Only**, dwell should neither
+  enter nor return. Check that no progress lines appear, including resting ends
+  and the lines on Back, breadcrumbs, departing frames or inventory buttons. Enterable
+  choices and the Intent button should keep their rear frame. Clicks should
+  still navigate in both **Ping Key + Left Click** and **Left Click Only**,
+  while only **Left Click Only** confirms from a click.
+- [ ] In **Ping Key + Left Click** and **Left Click Only**, open **Details**
+  and enter the inventory list. Inventory Page Interaction should be **Free**
+  and Back should sit outside the midpoint of the left panel edge. Check it on
+  an empty list and when Details is on the right. Clicking a row should confirm
+  only in **Left Click Only**. In **Ping Key + Left Click**, clicking a row
+  should not mark it and releasing Ping should mark it. With **Enable Intent Selection
+  for Content** on, point at a row with a menu. Intent should sit outside the
+  right edge beside that row. Move straight from the row across the scrollbar
+  to Intent and check that the same row remains its target. Click Back and
+  Intent and check that each moves one level. A button, the gap beside a row,
+  the header and the footer should not submit a row. In **Ping Key + Left
+  Click**, releasing Ping over one of those places should close without a
+  mark. In **Left Click Only**, clicking empty space should leave the list
+  open.
+- [ ] In **Ping Key + Left Click** with **Allow Hover to Open Submenus** on,
+  let Back and Intent complete their dwell on separate visits. Both should
+  show progress and trigger. On fresh visits, scroll over each button before
+  its dwell completes. In a list with more rows to show, the list should scroll, and
+  the Intent candidate and button progress should clear. Point at a row and
+  then at its Intent button to restore them. Repeat over a partly visible row,
+  including automatic edge scrolling while over its Intent button, and after
+  revoking a row's last allowed Ping Type. No stale row or hover should act.
+- [ ] Now turn **Allow Hover to Open Submenus** off in **Ping Key + Left
+  Click**, and also check **Left Click Only**. No progress line or resting
+  ends should be present. Resting on Back or Intent should not automatically
+  enter or return. Clicks should still navigate, and only **Left Click Only**
+  confirms from a click.
+- [ ] Repeat the binding reset, conflict warning and attack-preservation checks
+  on Fabric, Forge and NeoForge. Open one **Ping Key + Left Click** and one
+  **Left Click Only** wheel on each loader.
 
 ### Wheel Back progress and ice
 

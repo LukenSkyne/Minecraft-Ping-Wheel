@@ -153,6 +153,81 @@ class SpatialOverlayRendererBranchCueTest {
 		return new Scene(scene.quads().stream().filter(q -> q.overlaps(face.expand(3))).toList(), 0, 0, List.of());
 	}
 
+	@ParameterizedTest @ValueSource(booleans = {true, false})
+	void freeButtonInkUsesTheExternalBackClockOrTheRowIntentClockOnlyWhenHoverIsAllowed(boolean hover)
+		throws ReflectiveOperationException {
+		@NotNull MenuView surface = new MenuView("surface", ORIGIN, ORIGIN, null, List.of());
+		@NotNull DwellWindow backClock = new DwellWindow("surface:back", 1_000, 800);
+		@NotNull DwellWindow intentClock = new DwellWindow("pingforit.spatial.intent", 1_000, 400);
+		@NotNull Snapshot radial = new Snapshot(true, ORIGIN, List.of(), null, List.of(surface), 0, 0, false,
+			-1, 0, 0, 0, backClock, null, null, hover);
+		@NotNull SpatialInventoryView list = inventory(true, false).withInteraction(InventoryInteractionMode.FREE);
+		@NotNull Session session = new Session();
+		@NotNull SpatialInventoryView back = list.withButtons(-1, false, null).withBackAffordance(true);
+		capture(session, radial, back, 0, false, false);
+		@NotNull Scene returning = capture(session, radial, back, 1_200, false, false);
+		@NotNull Rect backFace = backFace(returning);
+		assertTrue(backFace.right() < VIEW.centerX() + VIEW.viewX(), "explicit Back stays left regardless of the legacy side");
+		assertFrameInk(returning, backFace, false, hover ? .775 : 0);
+		@NotNull SpatialInventoryView intent = list.withButtons(0, true, intentClock);
+		@NotNull Scene opening = capture(session, radial, intent, 1_200, false, false);
+		assertButtonPair(opening, hover ? .40 : 0, hover ? .90 : 0);
+		// The exit no longer has the active snapshot. It must not invent resting marks.
+		@NotNull Snapshot closed = new Snapshot(false, ORIGIN, List.of(), null, List.of(), 0, false);
+		capture(session, closed, 1_201, false, false);
+		assertButtonPair(capture(session, closed, 1_251, false, false), hover ? .40 : 0, hover ? .40 : 0);
+	}
+
+	private static void assertButtonPair(@NotNull Scene scene, double backProgress, double intentProgress) {
+		@NotNull @Unmodifiable List<@NotNull Rect> faces = titleFaces(scene);
+		assertEquals(2, faces.size());
+		double x = VIEW.centerX() + VIEW.viewX();
+		assertFrameInk(scene, faces.stream().filter(q -> q.right() < x).findFirst().orElseThrow(), false, backProgress);
+		assertFrameInk(scene, faces.stream().filter(q -> q.left() > x).findFirst().orElseThrow(), true, intentProgress);
+	}
+
+	@Test void clickOnlyRadialBranchAndBreadcrumbKeepTheirRearsButNeitherTheyNorBackPaintEvenRestingMarksOnExit()
+		throws ReflectiveOperationException {
+		@NotNull MenuView parent = new MenuView("root", ORIGIN, ORIGIN, null, List.of(choice("open", "Parent", true)));
+		@NotNull Point center = new Point(0, 130);
+		@NotNull ChoiceView branch = new ChoiceView("enter", "Explore", null, false, false, false, true, false, 0, 180, null);
+		@NotNull ChoiceView back = new ChoiceView("child:back", "Back", null, true, false, false, false, true, 180, 180, null);
+		@NotNull MenuView child = new MenuView("child", center, ORIGIN, back.id(), List.of(branch, back), "open");
+		@NotNull Snapshot radial = new Snapshot(true, new Point(-120, 130), List.of(), back.id(), List.of(parent, child),
+			0, 0, true, -1, 0, 0, 0, null, null, null, false);
+		@NotNull Session session = new Session();
+		capture(session, radial, 0, false, false);
+		@NotNull Scene active = capture(session, radial, 300, false, false);
+		@NotNull Snapshot closed = new Snapshot(false, ORIGIN, List.of(), null, List.of(), 0, false);
+		capture(session, closed, 301, false, false);
+		for (@NotNull Scene scene : List.of(active, capture(session, closed, 351, false, false))) {
+			@NotNull @Unmodifiable List<@NotNull Rect> faces = titleFaces(scene);
+			assertEquals(3, faces.size(), "the ordinary exit still submits all three title frames");
+			double x = VIEW.centerX() + VIEW.viewX();
+			assertFrameInk(scene, title(scene, ORIGIN), true, 0);
+			assertFrameInk(scene, faces.stream().filter(q -> q.left() > x).findFirst().orElseThrow(), true, 0);
+			assertFrameInk(scene, faces.stream().filter(q -> q.right() < x).findFirst().orElseThrow(), false, 0);
+		}
+	}
+
+	private static @NotNull @Unmodifiable List<@NotNull Rect> titleFaces(@NotNull Scene frame) {
+		return frame.quads().stream().filter(q -> q.width() > 12 && q.height() > 7
+			&& ((q.argb() & 0xFFFFFF) == (SpatialOverlayRenderer.NODE_BACKGROUND & 0xFFFFFF)
+				|| (q.argb() & 0xFFFFFF) == (SpatialOverlayRenderer.NODE_SELECTED_BACKGROUND & 0xFFFFFF))).toList();
+	}
+
+	private static void assertFrameInk(@NotNull Scene scene, @NotNull Rect face, boolean rear, double coverage) {
+		@NotNull Scene title = around(scene.withoutGuideInk(), face);
+		double unit = frontPixel(title, face);
+		@NotNull Scene plain = new Scene(title.quads().stream().filter(q -> q.equals(face)
+			|| q.within(face.expand(EPS)) && !q.overlaps(face.expand(-unit - EPS))).toList(), 0, 0, List.of());
+		assertEquals(5, plain.quads().size());
+		if (rear) assertRear(title, plain, face, unit, 1, -1);
+		else assertTrue(title.quads().stream().allMatch(q -> q.within(face.expand(EPS))), "Back has no rear frame");
+		if (coverage == 0) assertTrue(marks(title, plain, face).isEmpty(), "no short ends or filled line");
+		else assertCoverage(marks(title, plain, face), face, unit, coverage);
+	}
+
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
 	void backUsesTheOrdinaryTitleLineWithoutRearOrPerimeterInk(boolean list) throws ReflectiveOperationException {

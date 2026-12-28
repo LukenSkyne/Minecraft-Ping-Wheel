@@ -55,7 +55,7 @@ These are headless model and runtime fixtures, not a live client.
 | Candidate acquisition, native scanning and provenance | `FrozenCandidateAcquisitionTest`, `CandidateCaptureLifecycleTest`, `NativeBlockCandidateScanTest`, `NativeBlockCandidateRegressionTest` and `NativeBoundaryFaceProvenanceTest` | Priority and nearest-candidate allocation, incomplete and missing evidence, one-time evidence attachment, superseded and aborted tokens, native segment scanning, boundary faces and origin containment. |
 | Raw enumeration and supplemental candidates | `NativeEntityEnumerationTest` and `RaycastSupplementalCandidateTest` | Off-ray visible lookup without walking native entity sections, finite supplemental scan bounds, failure handling, blacklist and spectator filters, and canonical dragon and XP identities. |
 | Production traversal and refresh | `PreciseCandidateTraversalTest` and `PreciseCaptureRefreshTest` | Real `Minecraft` view-vector cones, branch-entry and period refreshes, native-first publication, in-flight coalescing, leave and world-change fences, scheduling fallback and reentrancy. |
-| Selector and runtime presentation | `SpatialSelectorSessionTest`, `PingSelectorReleaseTest`, `ClientPingRuntimeInteractionTest`, `SpatialOverlayRendererPresentationTest`, `SpatialOverlayRendererFollowerTest` and `SelectorPreciseTargetLabelsTest` | Candidate labels, frozen faces and release rules, painted-publication acknowledgement, painted-only release and follower handoff. |
+| Selector and runtime presentation | `SpatialSelectorSessionTest`, `PingSelectorReleaseTest`, `ClientPingRuntimeInteractionTest`, `SpatialOverlayRendererPresentationTest`, `SpatialOverlayRendererFollowerTest` and `SelectorPreciseTargetLabelsTest` | Candidate labels, frozen faces and release rules, painted-publication acknowledgement, painted-only release, painted-only click confirmation and follower handoff. |
 
 The fixtures are headless and include a constructed client level and real
 `Minecraft` view vectors, with recording ports for the overlay checks. The
@@ -64,6 +64,13 @@ persistence coverage is under
 [configuration verification](configuration-ui.md#inventory-and-spatial-selector-configuration).
 The transformed Sable scanner is under
 [integration evidence](integrations.md#sable-integration-coverage).
+
+In **Left Click Only**, `SpatialSelectorSessionTest` varies the availability
+of the focused Precise leaf between updates and recorded draws. A click
+requires the last version recorded as drawn to be selectable.
+`ClientPingRuntimeInteractionTest` releases Ping before or after entering
+Precise. Live refresh continues in both cases. The click confirms the drawn
+candidate once without another live cast.
 
 These checks cover the capture and selection model. Live network refresh timing
 and the painted overlay remain outside them.
@@ -175,11 +182,32 @@ starts a fresh window. Completion returns once without cascading. A Back retrace
 can build before the stroke, while disabled shortcuts do not preempt the
 stroke-started dwell.
 
+`SpatialControllerTest` also covers [radial clicks](../../architecture/picking/wheel.md#radial-clicks)
+and the hover gate. The inclusive deadzone returns `IGNORED` in **Ping Key +
+Left Click** and `SpatialController.PrimaryPress.ABANDON` in **Left Click
+Only**. Neither return closes the controller session. A pure branch enters
+between the two circles in **Ping Key + Left Click** and **Left Click Only**.
+A branch with a default action enters on a **Ping Key + Left Click** click,
+while **Left Click Only** confirms the action between the circles and enters
+at or beyond the outer circle. When the two circles coincide, their shared
+boundary remains in the deadzone and no inner confirmation ring exists. A pure
+action confirms at both ranges only in **Left Click Only**. Back returns one
+level immediately between circles, and an explicit Back press ticks no due
+dwell and does not cascade. Blank, disabled and reserved targets do nothing.
+With hover disabled, radial dwell windows and automatic entry or return stay
+inactive, while explicit Back still works. The same gate controls the external
+inventory Back hover. A click stops at the opened layer without spending hover
+time.
+
 `SpatialSelectorSessionTest`, `NativeSelectorInputTest`,
 `NativeSelectorContentTest` and `SelectorToggleLabelsTest` cover the production
 facade, input normalization, content bridge and labels. A sensitivity case in
 `SpatialSelectorSessionTest` clamps a finite sample whose scaled product
-overflows and moves inward immediately on reversal.
+overflows and moves inward immediately on reversal. Its click cases cover a
+property click: **Ping Key + Left Click** navigates, while **Left Click Only**
+confirms the property action between the circles or navigates at or beyond the
+outer circle. A deadzone press reports `ABANDON` while the session stays
+active. An abort prevents a later press or release from reviving it.
 
 These are headless model and session fixtures. They do not open a game screen or
 draw an overlay.
@@ -202,6 +230,12 @@ the pointer. Its post-press edit case keeps the held wheel's gesture awareness
 frozen until the next press. After that press, the edited value admits the
 qualified turn without dwell.
 
+`SpatialSelectorSessionTest` checks that the held mode and effective hover
+permission stay frozen when settings change mid-hold. **Ping Key + Left
+Click** and **Left Click Only** admit no post-open turns. **Ping Key + Left
+Click** with hover off admits no dwell entry while a click still navigates.
+The stored Gesture Awareness choice remains intact.
+
 These are headless controller and runtime fixtures. They do not exercise the live
 screen or native input.
 
@@ -219,14 +253,81 @@ ownership contract is
 frozen into the native paint style at press, with an edited preference observed
 on the next hold.
 
+`ClientPingRuntimeInteractionTest` also covers wheel clicks at the runtime
+boundary. Only an actually open **Ping Key + Left Click** or **Left Click
+Only** wheel claims a click for its own window and calls the conflict hook
+once per opening. **Ping Key + Left Click** keeps the opening shortcut,
+navigates on clicks and confirms on Ping release. **Left Click Only** confirms
+with a click without another capture, and a later Ping release adds nothing.
+Navigating and ignored clicks do not confirm. A session returning `ABANDON`
+from a deadzone click makes the runtime close the wheel without acting. A
+fresh Ping press cancels only a **Left Click Only** wheel still open after
+releasing Ping, without recapturing. After a click has already confirmed and
+closed the wheel, a later Ping press starts a new interaction instead. A held
+Danger candidate uses its own capture. Focus, screen, world and player loss
+prevent a later click from committing. Reentrant measurement and validation
+let only the outer click act, with one validation and create.
+
+The runtime fixture also checks [virtual holds](../../architecture/input/long-press-compatibility.md#rapid-click-virtual-hold):
+
+- In **Ping Key + Left Click**, a click exactly at the slice boundary can
+  navigate without extending the hold. When the click is the first event
+  strictly past the deadline, the pending release resolves on the original
+  menu. It can confirm a focused leaf once or close on a pure branch without
+  entering it.
+- In **Left Click Only**, expiry keeps the wheel open. A render frame at the
+  exact slice boundary still qualifies for the hold and advances edge
+  scrolling. If a click first observes expiry, it can still navigate the same
+  wheel without advancing edge scrolling. If a render frame first observes
+  expiry, scrolling continues on that frame. A new Ping press after the deadline
+  cancels without recapturing, even when no frame has observed expiry yet.
+- A confirming click during a virtual hold in **Left Click Only** ends the
+  sequence before physical release. The next tap starts a fresh capture.
+  Disabling compatibility at the click boundary aborts the interaction.
+
+The input bridge contract also covers **Wheel Left Click**.
+`WheelClickInputTest` checks that attack and a mouse-bound Ping release remain
+native until a claim exists. A claimed press swallows its repeats and release.
+While held, it masks the matching native key poll for its own window and key,
+including consumed Shift and F3 keys, until physical release. A rejected
+provisional claim rolls back, and reset cannot strand a consumed press. It also
+checks distinct scan-code and key-symbol input, macOS Control-click matching a
+right-button binding while tracking the physical left button, and conflict
+detection that follows rebinding, rejects unbound mappings and requires the
+same primary-key type. For a macOS Control-left press, a claimed Control key
+masks the Control modifier even after the wheel closes, while a held unclaimed
+opposite Control key still makes it a right click. A test-supplied held-key
+probe checks that the filter polls the opposite Control only when exactly one
+Control key is claimed for a same-window macOS Control-left press.
+When the filter clears the Control modifier, the left click does not match a
+right-button binding.
+`NativeSelectorMixinContractTest` checks the client
+hook targets, the non-cancellable `KeyMapping` click and state notifications,
+the cancellable `InputConstants.isKeyDown` mask shared by re-grab, modifier and
+debug checks, and inclusion of `InputConstantsMixin` and `KeyMappingMixin` in
+every loader configuration. Its mouse-press bytecode checks show that the
+rewrite targets only the modifiers argument. The wheel hook anchors at the
+first window lookup before the macOS flag read. Both the wheel hook and the
+vanilla press callback read the modifier slot targeted by the rewrite. These
+checks inspect compiled annotations and instructions. Applying the Mixin and
+running on macOS require separate checks.
+`PassiveWheelClickMixinTest` invokes the Fabric
+registration and reset handlers with a test map. The Attack and movement
+entries survive a matching wheel binding. Both `WheelClickMappingTest`
+fixtures check that the wheel mapping declines ordinary native lookup.
+The Forge fixture exercises the inherited matcher only with the patched
+Forge classpath. The NeoForge fixture checks that different modifiers do not
+hide a primary-key conflict. Live modifier input, debug shortcuts and binding
+restoration on restart remain [manual checks](manual-integration.md#wheel-controls).
+
 The runtime fixture injects wheel measurement and presentation failures. It
 checks release after interruption, replacement of an interaction during a
-callback, scroll ownership during a failed frame read, inventory stay-open,
-virtual holds and recovery on a later press. It checks independent recovery
-reports after successive inventory layout and opening failures and verifies that
-a world change clears pending reports. `ClaimedInputStateTest` checks that
-repeats of an interrupted key cannot rearm the hold and that a new key can still
-take ownership after a rebind.
+callback, scroll ownership during a failed frame read, click-path layout and
+window failures, virtual holds and recovery on a later press. It checks
+independent recovery reports after successive inventory layout and opening
+failures and verifies that a world change clears pending reports.
+`ClaimedInputStateTest` checks that repeats of an interrupted key cannot rearm
+the hold and that a new key can still take ownership after a rebind.
 
 Exit animation failure and a local row display fallback exercise the distinction
 between discarding optional work and aborting an active interaction.
@@ -296,7 +397,10 @@ native-input streams on both sides and at 1×/1.2× sensitivity.
 
 The following tests cover the two [inventory interaction modes](../../architecture/picking/wheel.md#interaction-modes).
 See [client configuration](../../config/client.md#spatial-selector-interaction)
-for the saved choice and default.
+for the saved choice and default. In **Ping Key + Left Click** and
+**Left Click Only**, the list uses **Free** with
+[Back and Intent buttons](../../architecture/picking/wheel.md#inventory-buttons).
+**Ping Key Only** keeps both list modes and their side gestures.
 
 ### Full Mapping
 
@@ -485,7 +589,8 @@ pointer, enters row menus and checks what the session sends on release:
   adds no distance to the Forward gesture.
 - **Partial rows.** Releasing Ping before the first animation frame lets the
   session submit the partly visible row. With the pointer still, the row
-  comes fully into view in 200 ms. Moving off it stops the motion. Turning
+  comes fully into view in 200 ms. A release after the reveal selects the same
+  row. Moving off it stops the motion. Turning
   the wheel makes the session check the new position. Opening a menu finishes
   the movement so the menu can use the row's final center. The tests also
   complete Forward at the screen edge, where the pointer cannot move farther.
@@ -513,6 +618,47 @@ Another case starts with automatic scrolling for the same length of time at
 three frame rates. One wheel step then lands on the same boundary in all
 three runs, and releasing Ping selects the same row.
 
+### Free with inventory buttons
+
+`FreeInventorySessionIntegrationTest` covers **Ping Key + Left Click** and
+**Left Click Only**, which both use **Free** with **Back** and **Intent**
+buttons. Both modes put Back on the left and support click navigation. The
+[runtime tests](#preview-updates-and-input-ownership) cover changes to the
+panel during a click or release.
+
+- **Rows and confirmation.** Row boundaries keep the Free half-open rule
+  through fractional wheel steps. A row click requests confirmation only in
+  **Left Click Only** and never confirms in **Ping Key + Left Click**.
+  Confirmation remains a session signal, and the release intent carries the
+  row's latest authorized reference and annotation. A clicked Ping Type choice
+  keeps that click's choice through a refresh and relayout. The later result
+  uses the clicked choice when it is still allowed or submits nothing when
+  revoked, regardless of a different leaf now under the pointer.
+- **Back and Intent.** Back sits outside the left panel edge and returns one
+  level, including from an empty list whose parent is on the right. With
+  content intent enabled, Intent sits right of the exposed part of a pointed
+  or departed row. A direct move or a move across the gutter reaches it without
+  hitting the row or gutter. Clicking either button navigates once, and a row
+  menu return keeps the same row.
+- **Hover and freshness.** In **Ping Key + Left Click** with **Allow Hover to
+  Open Submenus** on, Back and Intent use their own dwell windows. Wheel input
+  restarts the Back dwell. Automatic edge scrolling over Back clears its dwell
+  progress while keeping Back focused, so the old deadline does not complete
+  during scrolling. When the pointer leaves the edge-scroll band but stays on
+  Back, a fresh dwell returns one level after its full interval. In **Left
+  Click Only**, or in **Ping Key + Left Click** with the switch off, dwell
+  does not enter or return. Intent needs fresh row contact. Scrolling,
+  including automatic edge scrolling under a clipped Intent button, clears
+  the Intent candidate and its dwell. Revocation clears it too, hover does
+  not transfer to a replacement row, and restoring permission does not revive
+  the cleared hover. Without content intent, Intent is absent and row
+  confirmation uses only the authorized Attention annotation.
+- **Partial rows and side movement.** A clipped row's button opens at its
+  exposed anchor without selecting an adjacent row, and the row menu keeps its
+  window and parent anchor. Crossing either panel edge starts no side gesture,
+  turn or wheel lock. Wheel input remains active over buttons and clears the
+  prior Intent candidate.
+
 ### Preview updates and input ownership
 
 `NativeSelectorContentTest` inserts an item while the pointer rests on a
@@ -528,6 +674,14 @@ check that a settings snapshot keeps the chosen interaction mode after an edit.
 
 `ClientPingRuntimeInteractionTest` checks several event sequences:
 
+- **First rows and widening.** The pointer reaches Back on an empty list.
+  The next input applies the first batch of rows. Clicking in **Left Click
+  Only** still returns one level. Releasing Ping in **Ping Key + Left Click**
+  closes without selecting a row. Other cases widen the panel over the
+  scrollbar gutter, the gap beside the panel or the Intent button during that
+  input. None submits a row. In **Left Click Only**, a valid Intent click
+  opens the original row's menu. If the refresh removes that row, the list
+  stays open.
 - **Press and release.** In Free, the current hold keeps its pointer
   sensitivity, wheel settings and edge scroll rate after an edit. The next
   hold uses the new scrolling settings. A release can select a replacement
@@ -544,25 +698,23 @@ check that a settings snapshot keeps the chosen interaction mode after an edit.
   its timer finishes. If Preview removes the row on release, the client
   closes the list without sending `SELECT` for the row under the pointer.
 - **Frames.** In Free, the tests check when completed Preview updates take
-  effect: on mouse movement, on wheel input and while the list stays open
-  after release. Input outside inventory defers the update until the next
+  effect: on mouse movement, on wheel input and on the next interaction frame.
+  Input outside inventory defers the update until the next
   interaction frame. Only that frame advances edge scrolling. Applying an
   update, taking a snapshot or drawing the list adds no movement. When a batch
   arrives during a resize, the tests check that the panel is measured once
   and retains its fractional scroll position.
-- **Keep Inventory Selection Open.** The list keeps mouse and wheel input.
-  Scrolling continues through the first release, a wheel step and a new
-  press, even if a frame still reports the key up. Back from a row menu
-  returns to the list. Back from the list closes the selector. A tap over a
-  row refreshes Preview and sends `SELECT` before `CLOSE`. A tap elsewhere
-  closes without a Ping. A long press cancels without selecting a row or
-  using Cancel Marker. The tests distinguish a reset or revocation from a
-  policy purge that preserves the existing grant.
+- **Free with inventory buttons and Preview.** In **Ping Key + Left Click**, a
+  list click leaves selection and validation to Ping release. A released
+  **Left Click Only** wheel keeps the same Preview, content fence, input
+  ownership and preview channel. Scrolling changes the selected row, and a
+  click submits its latest refreshed reference before closing once. Clicking a
+  row menu whose row disappeared during refresh cannot select the underlying
+  list row.
 - **Long-press compatibility.** Automatic scrolling continues when a virtual
-  hold absorbs a physical press or release. When the hold expires, the list
-  can stay open and resume scrolling as new rows arrive. A press that arrives
-  after the deadline can finish the selection once without starting another
-  capture or taking another Unping snapshot.
+  hold absorbs a physical press or release. With Inventory focused in
+  **Ping Key + Left Click**, a click that first detects expiry cannot enter
+  the list and submit its center row on the next frame.
 
 `NativeSelectorInputTest` passes successive window coordinates to the input
 adapter. It checks that only the owner receives motion and wheel input, and
@@ -603,17 +755,15 @@ These tests inspect session state, outgoing actions and recorded drawing
 commands. See [manual checks](manual-integration.md#inventory-page-interaction)
 for a running client.
 
-## Double-click Danger and inventory stay-open
+## Double-click Danger
 
 `LookInputTrackerTest` covers the signed look-sample model, generation fences,
 pixel conversion and 3D angles. `RapidDangerControllerTest` covers the Danger
 controller's first-create, pending-tap, adjacent-window, angle-tolerance,
-look-generation and live-compatibility cases. `InventorySelectionStayControllerTest`
-covers stay-open decisions, frame cancellation, path exit and reset.
-`ClientPingRuntimeInteractionTest` and `SpatialSelectorSessionTest` add the
-runtime paths and inventory predicate, and `NativeSelectorMixinContractTest`
-covers the look-input hooks at contract level.
+look-generation and live-compatibility cases. `ClientPingRuntimeInteractionTest`
+adds the runtime paths, and `NativeSelectorMixinContractTest` covers the
+look-input hooks at contract level.
 
 Configuration, catalog, option-codec and locale coverage is under
-[configuration verification](configuration-ui.md#double-click-danger-and-inventory-stay-open-configuration).
+[configuration verification](configuration-ui.md#double-click-danger-configuration).
 These are headless fixtures.

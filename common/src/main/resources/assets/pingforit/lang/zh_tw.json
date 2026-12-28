@@ -75,6 +75,8 @@
 	"pingforit.inventory.tracking_failed": "[pingforit] 追蹤目標建立失敗: %s",
 	"key.category.pingforit.name": "Ping For It",
 	"key.pingforit.ping_location": "標記位置",
+	"key.pingforit.wheel_left_click": "輪盤左鍵",
+	"pingforit.wheel.key_conflict": "[Ping for It] Ping 鍵和輪盤左鍵綁定了相同的按鍵。這可能導致非預期的行為。",
 	"key.pingforit.toggle_mark_transparent_blocks": "切換標記透明方塊",
 	"key.pingforit.toggle_mark_blacklisted_targets": "切換標記黑名單目標",
 	"key.pingforit.toggle_mark_fluids": "切換標記流體",
@@ -181,6 +183,9 @@
 	"value.pingforit.voxel_shape_only": "僅 VoxelShape",
 	"value.pingforit.full_mapping": "全映射",
 	"value.pingforit.free": "自由",
+	"value.pingforit.ping_key_only": "僅 Ping 鍵",
+	"value.pingforit.ping_key_and_left_click": "Ping 鍵 + 左鍵",
+	"value.pingforit.left_click_only": "僅左鍵",
 	"value.pingforit.hidden": "隱藏",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%s 公尺",
@@ -397,6 +402,13 @@
   ,"presentation.pingforit.yes": "是"
   ,"presentation.pingforit.no": "否"
   ,"settings.pingforit.group.spatial_selector": "空間選擇手勢"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode": "輪盤操控模式"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.tooltip": "長按 Ping 開啟輪盤後，如何切換選單和確認選擇。可在按鍵設定中重新綁定「輪盤左鍵」。\n兩種左鍵模式都會將庫存頁切換為「自由」，切回後不會自動恢復「全映射」。"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "停留在選項上以進入子選單或返回，也可啟用手勢快捷操作。放開 Ping 鍵確認選擇。"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "按下輪盤左鍵只會進入子選單或返回，不會確認選擇。放開 Ping 鍵確認。"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "按下輪盤左鍵切換選單或確認選擇，不必先放開 Ping 鍵。放開 Ping 鍵後輪盤仍會保持開啟。再次按下 Ping 鍵或點選中心死區即可取消。"
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "允許透過游標停留進入子選單"
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled.tooltip": "關閉：必須按下輪盤左鍵才能進入子選單或返回。\n開啟：也可以將游標停留在輪盤外圈或更遠處，或停留在庫存頁的「返回」和「意圖」按鈕上。"
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled": "手勢跳過長按"
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled.tooltip": "按住 Ping 並移動，可在一般長按完成前開啟選單；相容模式會關閉此功能。\n關閉：使用一般長按開啟。\n開啟：按住達到最短時間後，移動即可提前開啟。"
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_millis": "手勢最短按住時間：%s"
@@ -404,9 +416,9 @@
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity": "虛擬指標靈敏度：%s"
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity.tooltip": "選擇介面中指標隨滑鼠移動的距離。\n減少值：更精細地調整位置。\n增加值：較短的滑鼠移動即可移動更遠。"
   ,"settings.pingforit.spatial_selector.deadzone": "中心死區：%s"
-  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "移動即可取消的中心範圍，以及物品欄列表中向側面移動的距離。\n減少值：取消中心較小，側向操作更快觸發。\n增加值：取消中心較大，側向操作需要更多移動。"
+  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "輪盤中心不選取任何選項的範圍。僅使用 Ping 鍵時，庫存清單兩側也有相同寬度的死區。\n減少值：移動較短距離即可選取選項。\n增加值：較不容易誤選。"
   ,"settings.pingforit.spatial_selector.stroke": "進入手勢長度：%s"
-  ,"settings.pingforit.spatial_selector.stroke.tooltip": "進入子選單或在物品欄列表中向側面移動所需的距離。此距離也是開始返回停留計時的門檻；縮回此距離以內會清零計時。\n減少值：更快進入或移動。\n增加值：需要更多移動。"
+  ,"settings.pingforit.spatial_selector.stroke.tooltip": "設定輪盤停留操作的外圈半徑。僅使用 Ping 鍵時，也決定庫存清單的側向操作距離。\n在「僅左鍵」模式下，若選項兼具動作和子選單，點選兩圈之間可執行動作，點選外圈或更遠處則進入子選單。\n減少值：移動較短距離即可到達外圈。\n增加值：兩圈之間的選取空間更大。"
   ,"settings.pingforit.spatial_selector.dwell_millis": "進入停頓時間：%s"
   ,"settings.pingforit.spatial_selector.dwell_millis.tooltip": "停留在選項上多久才開啟子選單。\n減少值：更快開啟。\n增加值：需要停留更久。"
   ,"settings.pingforit.spatial_selector.gesture_awareness_enabled": "手勢感知"
@@ -422,7 +434,7 @@
   ,"settings.pingforit.spatial_selector.inventory_max_height_fraction": "物品欄最大高度：%s"
   ,"settings.pingforit.spatial_selector.inventory_max_height_fraction.tooltip": "物品欄面板最多占螢幕高度的多少。\n減少值：占用較少畫面空間。\n增加值：可顯示更多列。"
   ,"settings.pingforit.spatial_selector.hover_millis": "返回停留時間：%s"
-  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "停留在返回項多久後返回。返回停留計時僅在達到進入手勢長度後開始；縮回此距離以內會清零計時。\n減少值：返回更快。\n增加值：需要停留更久。\n選擇「跟隨進入子選單時長設定」時，使用進入停頓時間的目前值。"
+  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "停留在「返回」上多久後返回上一層。輪盤上需達到外圈才開始計時，縮回圈內會重設計時。\n減少值：返回更快。\n增加值：需要停留更久。\n選擇「跟隨進入子選單時長設定」時，使用進入停頓時間的目前值。"
   ,"settings.pingforit.spatial_selector.show_trail": "顯示手勢軌跡"
   ,"settings.pingforit.spatial_selector.show_trail.tooltip": "顯示跟隨指標與目前選項的軌跡。\n關閉：隱藏軌跡。\n開啟：顯示軌跡。"
   ,"settings.pingforit.spatial_selector.reduce_motion": "減少選擇器動畫"
@@ -567,8 +579,6 @@
   ,"settings.pingforit.double_click_danger_window_millis.tooltip": "連續點擊形成危險標記時，兩次點擊之間允許的最長間隔。\n減少值：需要點得更快。\n增加值：允許點得更慢。"
   ,"settings.pingforit.double_click_danger_angle_degrees": "雙擊危險角度：%s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "連續點擊危險標記時，滑鼠可以轉動多大角度；0 關閉此手勢。\n減少值：需要更穩定的瞄準。\n增加值：允許更大的轉動。"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "放開 Ping 鍵後繼續瀏覽庫存"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "放開 Ping 鍵後，庫存清單或標記選單會留在畫面上。\n再次輕按 Ping 鍵即可標記，長按則取消。"
   ,"settings.pingforit.ping_volume.tooltip": "標記提示音音量。\n減少值：音量較低；0 為靜音。\n增加值：音量較高。"
   ,"settings.pingforit.ping_distance.tooltip": "能標記的目標最遠距離。\n減少值：選擇較近的目標。\n增加值：能標記更遠的目標。"
   ,"settings.pingforit.item_icon_visible.tooltip": "標記上的物品圖示。\n關閉：使用一般標記圖示。\n開啟：有物品圖示時顯示該物品的圖示。"

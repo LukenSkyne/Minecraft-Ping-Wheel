@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "nx.pingwheel.fabric.mixin.input",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"PassiveWheelClickMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"refmap": "Ping-For-It-refmap.json"
+}

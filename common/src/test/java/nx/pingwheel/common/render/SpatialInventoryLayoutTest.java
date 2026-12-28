@@ -143,6 +143,56 @@ class SpatialInventoryLayoutTest {
 	}
 
 	@Test
+	void exteriorButtonsFollowTheVisibleGlobalRowWithoutClaimingTheGutterOrRequiringDirectSelection() {
+		SpatialController.@NotNull DwellWindow dwell = new SpatialController.DwellWindow("pingforit.spatial.intent", 200, 300);
+		@NotNull SpatialInventoryView original = new SpatialInventoryView("list", true, rows(20), -1, 0, 8,
+			false, Status.READY, 30, -10);
+		@NotNull SpatialInventoryView view = original.withButtons(7, true, dwell).withInteraction(InventoryInteractionMode.FREE)
+			.withMapping(new Mapping(0, 0, 0, false, null)).withWindow(7.75, 3).withSelectedRowCenterY(80)
+			.withNavigation(null, true, false).withBackAffordance(false).withStatusMessage(null).withResourceGroups(List.of());
+		assertNull(original.buttons());
+		assertEquals(new SpatialInventoryView.Buttons(7, true, dwell), view.buttons());
+		SpatialInventoryLayout.@NotNull Metrics metrics = new SpatialInventoryLayout.Metrics(3, 120, 12, 20, 8);
+		@NotNull SpatialInventoryLayout layout = metrics.layout(view, 100, 100);
+		// The panel spans x=[70,190]. The row strip is [62,122), with a five-pixel first fragment.
+		SpatialInventoryLayout.@NotNull Button back = layout.backButton(metrics.buttons());
+		assertTrue(back.right() <= 70);
+		assertEquals(90, back.centerY());
+		for (int index : List.of(7, 8, 10)) {
+			SpatialInventoryLayout.@NotNull Button intent = layout.intentButton(metrics.buttons(), index);
+			assertTrue(intent.left() >= 190);
+			assertEquals(index, layout.hitRow(130, intent.centerY()), "even a clipped row's button lines up with a visible hit");
+			assertEquals(-1, layout.hitRow(intent.centerX(), intent.centerY()));
+			assertFalse(intent.contains(layout.rowRight(), intent.centerY()), "the scrollbar is not the button");
+			assertTrue(intent.contains(intent.left(), intent.top()));
+			assertFalse(intent.contains(intent.right(), intent.centerY()));
+			assertFalse(intent.contains(intent.centerX(), intent.bottom()));
+		}
+		assertFalse(layout.intentButton(metrics.buttons(), 6).contains(200, 62), "a clipped-away row has no button");
+	}
+
+	@Test
+	void localizedButtonsStayReachableBesideAWidePanelAndDoNotResizeWhenTheCandidateDisappears() {
+		@NotNull SpatialInventoryView list = content("long").withInteraction(InventoryInteractionMode.FREE).withButtons(0, false, null);
+		@NotNull ToIntFunction<@NotNull FormattedText> widths = (@NotNull FormattedText text) -> {
+			if (Component.translatable("pingforit.spatial.inventory.back").equals(text)) return 27;
+			if (Component.translatable("pingforit.spatial.intent").equals(text)) return 55;
+			return "long".equals(text.getString()) ? 800 : 10;
+		};
+		for (double scale : List.of(1.0, 1.25, 4.0)) {
+			SpatialInventoryLayout.@NotNull Metrics metrics = SpatialInventoryLayout.measureForInput(list, 320, 240, 9, scale, 0.95, 0.8, widths);
+			assertEquals(metrics, SpatialInventoryLayout.measure(list.withButtons(-1, false, null), 320, 240, 9, scale, 0.95, 0.8, widths));
+			@NotNull SpatialInventoryLayout layout = metrics.layout(list, 160, 120);
+			SpatialInventoryLayout.@NotNull Button back = layout.backButton(metrics.buttons());
+			SpatialInventoryLayout.@NotNull Button intent = layout.intentButton(metrics.buttons(), 0);
+			assertTrue(back.left() >= 0 && intent.right() <= 320, "confinement must not strand an exterior control");
+			assertTrue(intent.width() > back.width(), "each frame must fit its own translated label");
+			if (scale < 2) assertTrue(intent.width() >= 55 * scale && back.width() >= 27 * scale);
+			assertTrue(intent.width() >= 55 * metrics.buttons().textScale(), "even the largest label fits its measured frame");
+		}
+	}
+
+	@Test
 	void fullMappingAndStandaloneGeometryKeepTheOuterRightEdgeSelectable() {
 		@NotNull SpatialInventoryView view = new SpatialInventoryView("list", true, rows(8), 1, 0, 3,
 			true, Status.READY, 0, 0).withInteraction(InventoryInteractionMode.FULL_MAPPING);

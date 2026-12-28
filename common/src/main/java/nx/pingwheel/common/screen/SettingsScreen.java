@@ -50,6 +50,7 @@ import nx.pingwheel.common.config.ServerConfigUpdate;
 import nx.pingwheel.common.config.SpatialSelectorSettings;
 import nx.pingwheel.common.config.TeamColorMode;
 import nx.pingwheel.common.config.VirtualPointerSensitivityScale;
+import nx.pingwheel.common.config.WheelControlMode;
 import nx.pingwheel.common.diagnostics.DiagnosticSide;
 import nx.pingwheel.common.diagnostics.Diagnostics;
 import nx.pingwheel.common.diagnostics.LoggingProfile;
@@ -1033,27 +1034,31 @@ public class SettingsScreen extends OptionsSubScreen {
 			: this.serverSettings.loggingProfile() == LoggingProfile.DEBUG;
 	}
 
-	/** A client control gated by another live preference is omitted, not disabled. */
+	private @NotNull SpatialSelectorSettings spatialSelector() {
+		return Objects.requireNonNull(this.config.getSpatialSelector());
+	}
+
+	/** Omit inapplicable controls without writing to their stored preferences. */
 	private boolean settingVisible(@NotNull Setting setting) {
-		if (setting == Setting.ITEM_ICON_BACKPLATE_VISIBLE) {
-			// Hiding the backplate switch keeps its stored choice for a later re-enable.
-			return this.config.isItemIconVisible();
-		}
-		if (setting == Setting.PRESERVE_COLORED_TARGET_NAMES) {
-			// Hiding the preservation switch keeps its stored choice for a later re-enable.
-			return this.config.isMarkerNameColorEnabled();
-		}
-		if (setting == Setting.SPATIAL_BACK_GESTURE_AWARENESS_DISABLED) {
-			// Hiding the return switch keeps its stored choice for a later re-enable.
-			return this.config.getSpatialSelector().isGestureAwarenessEnabled();
-		}
-		if (setting == Setting.SPATIAL_INVENTORY_EDGE_SCROLL_RATE
-			|| setting == Setting.SPATIAL_INVENTORY_WHEEL_SENSITIVITY
-			|| setting == Setting.SPATIAL_INVENTORY_WHEEL_ACCELERATION) {
-			// Hiding the free-mode inventory sliders keeps their stored choices for a later return to Free.
-			return this.config.getSpatialSelector().getInventoryInteractionMode() == InventoryInteractionMode.FREE;
-		}
-		return true;
+		return switch (setting) {
+			case ITEM_ICON_BACKPLATE_VISIBLE -> this.config.isItemIconVisible();
+			case PRESERVE_COLORED_TARGET_NAMES -> this.config.isMarkerNameColorEnabled();
+			case SPATIAL_SUBMENU_HOVER_ENABLED ->
+				this.spatialSelector().getWheelControlMode() == WheelControlMode.PING_KEY_AND_LEFT_CLICK;
+			case SPATIAL_GESTURE_AWARENESS_ENABLED, SPATIAL_INVENTORY_INTERACTION_MODE ->
+				!this.spatialSelector().getWheelControlMode().usesWheelClick();
+			case SPATIAL_BACK_GESTURE_AWARENESS_DISABLED -> {
+				final @NotNull SpatialSelectorSettings selector = this.spatialSelector();
+				yield !selector.getWheelControlMode().usesWheelClick() && selector.isGestureAwarenessEnabled();
+			}
+			case SPATIAL_DWELL_MILLIS, SPATIAL_HOVER_MILLIS -> {
+				final @NotNull SpatialSelectorSettings selector = this.spatialSelector();
+				yield selector.getWheelControlMode().hoverAllowed(selector.isSubmenuHoverEnabled());
+			}
+			case SPATIAL_INVENTORY_EDGE_SCROLL_RATE, SPATIAL_INVENTORY_WHEEL_SENSITIVITY, SPATIAL_INVENTORY_WHEEL_ACCELERATION ->
+				this.spatialSelector().getInventoryInteractionMode() == InventoryInteractionMode.FREE;
+			default -> true;
+		};
 	}
 
 	private void refreshMonitorSection() {
@@ -1159,6 +1164,7 @@ public class SettingsScreen extends OptionsSubScreen {
 			case TEAM_COLOR_MODE -> this.dropdown(this.getTeamColorModeOption());
 			case COOLDOWN_FEEDBACK -> this.dropdown(this.getCooldownFeedbackOption());
 			case ENTITY_BLOCK_RENDER_MODE -> this.dropdown(this.getEntityBlockRenderModeOption());
+			case SPATIAL_WHEEL_CONTROL_MODE -> this.dropdown(this.getWheelControlModeOption());
 			case SPATIAL_INVENTORY_INTERACTION_MODE -> this.dropdown(this.getInventoryInteractionModeOption());
 			case DIRECTION_INDICATOR_RADIUS -> SettingsStepSlider.crosshairRadius(LanguageUtils.settings(setting.id()),
 				config::getDirectionIndicatorRadius, config::setDirectionIndicatorRadius);
@@ -1218,6 +1224,7 @@ public class SettingsScreen extends OptionsSubScreen {
 			case CANCEL_HALF_CONE_ANGLE_DEGREES -> this.getCancelHalfConeAngleDegreesOption();
 			case DOUBLE_CLICK_DANGER_WINDOW -> this.getDoubleClickDangerWindowMsOption();
 			case DOUBLE_CLICK_DANGER_ANGLE -> this.getDoubleClickDangerAngleDegreesOption();
+			case SPATIAL_SUBMENU_HOVER_ENABLED -> this.getSubmenuHoverEnabledOption();
 			case SPATIAL_VIRTUAL_POINTER_SENSITIVITY -> this.getSpatialVirtualPointerSensitivityOption();
 			case SPATIAL_DWELL_MILLIS -> this.getSpatialDwellOption();
 			case SPATIAL_GESTURE_AWARENESS_ENABLED -> this.getSpatialGestureAwarenessEnabledOption();
@@ -1227,7 +1234,6 @@ public class SettingsScreen extends OptionsSubScreen {
 			case SPATIAL_INVENTORY_EDGE_SCROLL_RATE -> this.getSpatialInventoryEdgeScrollRateOption();
 			case SPATIAL_INVENTORY_WHEEL_SENSITIVITY -> this.getSpatialInventoryWheelSensitivityOption();
 			case SPATIAL_INVENTORY_WHEEL_ACCELERATION -> this.getSpatialInventoryWheelAccelerationOption();
-			case SPATIAL_INVENTORY_SELECTION_STAY_OPEN_ENABLED -> this.getSpatialInventorySelectionStayOpenEnabledOption();
 			case PRECISE_CAPTURE_PERIOD_TICKS -> this.getPreciseCapturePeriodTicksOption();
 			case PING_VOLUME -> this.getPingVolumeOption();
 			case CONFIGURATION_NOTICE_SIZE -> this.getConfigurationNoticeSizeOption();
@@ -3609,15 +3615,6 @@ public class SettingsScreen extends OptionsSubScreen {
 			value -> pageConfig.setDoubleClickDangerAngleDegrees(value.doubleValue()));
 	}
 
-	private OptionInstance<Boolean> getSpatialInventorySelectionStayOpenEnabledOption() {
-		SpatialSelectorSettings selector = config.getSpatialSelector();
-		final var text = LanguageUtils.settings("spatial_selector").path("inventory_selection_stay_open_enabled");
-		return OptionUtils.ofBool(text.getKey(),
-			selector::isInventorySelectionStayOpenEnabled,
-			selector::setInventorySelectionStayOpenEnabled,
-			() -> text.path("tooltip").get());
-	}
-
 	SettingsChoice<EntityBlockRenderMode> getEntityBlockRenderModeOption() {
 		final var text = LanguageUtils.settings("entity_block_render_mode");
 		return OptionUtils.ofEnum(text.getKey(),
@@ -3628,9 +3625,33 @@ public class SettingsScreen extends OptionsSubScreen {
 			config::setEntityBlockRenderMode);
 	}
 
+	private @NotNull SettingsChoice<@NotNull WheelControlMode> getWheelControlModeOption() {
+		final @NotNull LanguageUtils text = LanguageUtils.settings(Setting.SPATIAL_WHEEL_CONTROL_MODE.id());
+		final @NotNull SpatialSelectorSettings selector = this.spatialSelector();
+		return OptionUtils.ofEnum(text.getKey(), WheelControlMode.class,
+			(@NotNull WheelControlMode mode) -> LanguageUtils.of("value", mode.toString()).get(),
+			(@NotNull WheelControlMode mode) -> text.path(mode.toString(), "tooltip").get(),
+			selector::getWheelControlMode,
+			(@NotNull WheelControlMode mode) -> {
+				selector.setWheelControlMode(mode);
+				this.inputActions.runAfterDispatch(() -> this.rebuildPage(true));
+			});
+	}
+
+	private @NotNull OptionInstance<@NotNull Boolean> getSubmenuHoverEnabledOption() {
+		final @NotNull LanguageUtils text = LanguageUtils.settings(Setting.SPATIAL_SUBMENU_HOVER_ENABLED.id());
+		final @NotNull SpatialSelectorSettings selector = this.spatialSelector();
+		return OptionUtils.ofBool(text.getKey(), selector::isSubmenuHoverEnabled,
+			(@NotNull Boolean enabled) -> {
+				selector.setSubmenuHoverEnabled(enabled);
+				this.inputActions.runAfterDispatch(() -> this.rebuildPage(true));
+			},
+			() -> text.path("tooltip").get());
+	}
+
 	@NotNull SettingsChoice<@NotNull InventoryInteractionMode> getInventoryInteractionModeOption() {
 		final var text = LanguageUtils.settings("spatial_selector").path("inventory_interaction_mode");
-		final @NotNull SpatialSelectorSettings selector = Objects.requireNonNull(config.getSpatialSelector());
+		final @NotNull SpatialSelectorSettings selector = this.spatialSelector();
 		return OptionUtils.ofEnum(text.getKey(),
 			InventoryInteractionMode.class,
 			mode -> LanguageUtils.of("value", mode.toString()).get(),

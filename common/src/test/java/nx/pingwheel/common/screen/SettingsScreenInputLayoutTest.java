@@ -47,6 +47,7 @@ import nx.pingwheel.common.config.ServerConfigUpdate;
 import nx.pingwheel.common.config.SpatialSelectorSettings;
 import nx.pingwheel.common.config.TeamColorMode;
 import nx.pingwheel.common.config.VirtualPointerSensitivityScale;
+import nx.pingwheel.common.config.WheelControlMode;
 import nx.pingwheel.common.network.ServerConfigUpdateC2SPacket;
 import nx.pingwheel.common.presentation.PresentationSettings;
 import nx.pingwheel.common.presentation.ServerPresentationPolicyService.RulesView;
@@ -125,6 +126,7 @@ class SettingsScreenInputLayoutTest {
 	private static final @Unmodifiable List<String> MARKER_SCALE_IDS = List.of(
 		TARGET_TEXT_SCALE_ID, ICON_SCALE_ID, DISTANCE_TEXT_SCALE_ID, EXTRA_TEXT_SCALE_ID, AUTHOR_LABEL_SCALE_ID);
 	private static final String HIGH_CONTRAST_ID = "spatial_selector.high_contrast_enabled";
+	private static final @NotNull String SUBMENU_HOVER_ID = "spatial_selector.submenu_hover_enabled";
 	private static final String GESTURE_AWARENESS_ID = "spatial_selector.gesture_awareness_enabled";
 	private static final String BACK_GESTURE_EXCEPTION_ID = "spatial_selector.back_gesture_awareness_disabled";
 	private static final String SENSITIVITY_ID = "spatial_selector.virtual_pointer_sensitivity";
@@ -139,8 +141,6 @@ class SettingsScreenInputLayoutTest {
 	private static final @NotNull BigDecimal PROJECTED_EDGE_SCROLL_RATE_STOP = new BigDecimal("1.1");
 	private static final @NotNull String INVENTORY_WHEEL_SENSITIVITY_ID = "spatial_selector.inventory_wheel_sensitivity";
 	private static final @NotNull String INVENTORY_WHEEL_ACCELERATION_ID = "spatial_selector.inventory_wheel_acceleration";
-	private static final @NotNull String INVENTORY_SELECTION_STAY_OPEN_ID =
-		"spatial_selector.inventory_selection_stay_open_enabled";
 	private static final @NotNull BigDecimal OFF_STOP_WHEEL_SENSITIVITY = new BigDecimal("0.72");
 	private static final @NotNull BigDecimal PROJECTED_WHEEL_SENSITIVITY_STOP = new BigDecimal("0.7");
 	private static final @NotNull BigDecimal OFF_STOP_WHEEL_ACCELERATION = new BigDecimal("215");
@@ -1830,6 +1830,101 @@ class SettingsScreenInputLayoutTest {
 	}
 
 	@Test
+	void mixedModeHoverEditsOnlyHideDwellSlidersAndSurviveChangingModes() throws Exception {
+		withScreen((@NotNull Fixture fixture) -> {
+			final @NotNull var screen = fixture.screen();
+			final @NotNull var selector = Objects.requireNonNull(fixture.config().getSpatialSelector());
+			selector.setWheelControlMode(WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+			selector.setSubmenuHoverEnabled(true);
+			selector.setDwellMillis(950);
+			selector.setHoverMillis(650);
+			keyboardOpenCategory(screen, Category.INPUT_INTERACTION);
+			final @NotNull var hover = keyedWidget(screen, SUBMENU_HOVER_ID, CycleButton.class);
+			assertEquals(Component.translatable(SETTINGS_KEY_PREFIX + SUBMENU_HOVER_ID + ".tooltip"), buttonHint(hover));
+			keyboardFocus(screen, hover);
+			pressKey(screen, GLFW_KEY_SPACE);
+			assertFalse(selector.isSubmenuHoverEnabled());
+			assertFocused(screen, keyedWidget(screen, SUBMENU_HOVER_ID, CycleButton.class));
+			assertFalse(hasKeyedWidget(screen, ENTRY_DWELL_ID));
+			assertFalse(hasKeyedWidget(screen, BACK_DWELL_ID));
+			assertTrue(hasKeyedWidget(screen, STROKE_ID));
+			assertTrue(hasKeyedWidget(screen, DEADZONE_ID));
+			assertEquals(1, fixture.options().saves);
+
+			keyboardFocus(screen, dropdown(screen, WheelControlMode.PING_KEY_AND_LEFT_CLICK));
+			selectByKey(screen, WheelControlMode.PING_KEY_ONLY);
+			assertFalse(hasKeyedWidget(screen, SUBMENU_HOVER_ID));
+			assertTrue(hasKeyedWidget(screen, ENTRY_DWELL_ID), "Ping alone always allows hover");
+			assertTrue(hasKeyedWidget(screen, BACK_DWELL_ID));
+			selectByKey(screen, WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+			final @NotNull var restored = keyedWidget(screen, SUBMENU_HOVER_ID, CycleButton.class);
+			assertEquals(Boolean.FALSE, restored.getValue());
+			assertFalse(hasKeyedWidget(screen, ENTRY_DWELL_ID));
+			assertFalse(hasKeyedWidget(screen, BACK_DWELL_ID));
+			keyboardFocus(screen, restored);
+			click(screen, restored);
+			assertTrue(selector.isSubmenuHoverEnabled());
+			assertDwellCaption(pageWidget(screen, ENTRY_DWELL_ID, AbstractSliderButton.class), "950ms");
+			assertDwellCaption(pageWidget(screen, BACK_DWELL_ID, AbstractSliderButton.class), BACK_DWELL_ID, "650ms");
+			assertEquals(4, fixture.options().saves, "remounting the sliders must not rewrite off-stop values");
+		});
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = WheelControlMode.class, names = {"PING_KEY_AND_LEFT_CLICK", "LEFT_CLICK_ONLY"})
+	void switchingToClickControlsKeepsOpeningAndScrollingButDropsFullMapping(@NotNull WheelControlMode mode) throws Exception {
+		withScreen((@NotNull Fixture fixture) -> {
+			final @NotNull var screen = fixture.screen();
+			final @NotNull var selector = Objects.requireNonNull(fixture.config().getSpatialSelector());
+			fixture.config().setLongPressCompatibilityMode(false);
+			fixture.config().setGestureSkipHoldEnabled(true);
+			selector.setWheelControlMode(WheelControlMode.PING_KEY_ONLY);
+			selector.setInventoryInteractionMode(InventoryInteractionMode.FULL_MAPPING);
+			selector.setGestureAwarenessEnabled(true);
+			selector.setBackGestureAwarenessDisabled(true);
+			selector.setSubmenuHoverEnabled(true);
+			keyboardOpenCategory(screen, Category.INPUT_INTERACTION);
+			final @NotNull var button = dropdown(screen, WheelControlMode.PING_KEY_ONLY);
+			keyboardFocus(screen, button);
+			final @NotNull var list = optionsList(screen);
+			double scroll = scrollToVisibleListWidget(list, button, 25);
+			pressKey(screen, GLFW_KEY_ENTER);
+			highlight(screen, openMenu(screen, button), mode);
+			assertEquals(InventoryInteractionMode.FULL_MAPPING, selector.getInventoryInteractionMode());
+			assertFalse(hasKeyedWidget(screen, SUBMENU_HOVER_ID));
+			assertTrue(hasKeyedWidget(screen, BACK_GESTURE_EXCEPTION_ID));
+			assertEquals(0, fixture.options().saves);
+			pressKey(screen, GLFW_KEY_ENTER);
+
+			assertFocused(screen, dropdown(screen, mode));
+			assertEquals(Math.min(scroll, list.getMaxScroll()), list.getScrollAmount());
+			assertEquals(InventoryInteractionMode.FREE, selector.getInventoryInteractionMode());
+			assertFalse(hasKeyedWidget(screen, "spatial_selector.inventory_interaction_mode"));
+			assertFalse(hasKeyedWidget(screen, GESTURE_AWARENESS_ID));
+			assertFalse(hasKeyedWidget(screen, BACK_GESTURE_EXCEPTION_ID));
+			boolean mixed = mode == WheelControlMode.PING_KEY_AND_LEFT_CLICK;
+			assertEquals(mixed, hasKeyedWidget(screen, SUBMENU_HOVER_ID));
+			assertEquals(mixed, hasKeyedWidget(screen, ENTRY_DWELL_ID));
+			assertEquals(mixed, hasKeyedWidget(screen, BACK_DWELL_ID));
+			final @NotNull var shortcut = keyedWidget(screen, "spatial_selector.gesture_skip_hold_enabled", CycleButton.class);
+			assertTrue(shortcut.active);
+			assertEquals(Boolean.TRUE, shortcut.getValue());
+			for (@NotNull String id : List.of("spatial_selector.gesture_skip_hold_millis", SENSITIVITY_ID,
+				INVENTORY_EDGE_SCROLL_RATE_ID, INVENTORY_WHEEL_SENSITIVITY_ID, INVENTORY_WHEEL_ACCELERATION_ID)) {
+				assertTrue(keyedWidget(screen, id, AbstractSliderButton.class).active, id);
+			}
+			assertEquals(1, fixture.options().saves);
+
+			selectByKey(screen, WheelControlMode.PING_KEY_ONLY);
+			assertTrue(dropdown(screen, InventoryInteractionMode.FREE).active, "Full Mapping is not restored");
+			assertEquals(Boolean.TRUE, keyedWidget(screen, GESTURE_AWARENESS_ID, CycleButton.class).getValue());
+			assertEquals(Boolean.TRUE, keyedWidget(screen, BACK_GESTURE_EXCEPTION_ID, CycleButton.class).getValue());
+			assertTrue(selector.isSubmenuHoverEnabled());
+			assertEquals(2, fixture.options().saves);
+		});
+	}
+
+	@Test
 	void mountedGestureAwarenessShowsTheEditableBackExceptionAndHidesItWithoutClearingIt() throws Exception {
 		withScreen(fixture -> {
 			var screen = fixture.screen();
@@ -2000,7 +2095,6 @@ class SettingsScreenInputLayoutTest {
 				keyedWidget(screen, INVENTORY_WHEEL_SENSITIVITY_ID, AbstractSliderButton.class);
 			@NotNull var wheelAcceleration =
 				keyedWidget(screen, INVENTORY_WHEEL_ACCELERATION_ID, AbstractSliderButton.class);
-			@NotNull var stayOpen = keyedWidget(screen, INVENTORY_SELECTION_STAY_OPEN_ID, AbstractWidget.class);
 			@NotNull @Unmodifiable List<@NotNull ContainerEventHandler> rows = entries(screen);
 			int modeRow = rows.indexOf(entryFor(screen, mode));
 			assertEquals(List.of(rate), entryFor(screen, rate).children(),
@@ -2009,16 +2103,12 @@ class SettingsScreenInputLayoutTest {
 				"Inventory Wheel Sensitivity occupies its own full-width row");
 			assertEquals(List.of(wheelAcceleration), entryFor(screen, wheelAcceleration).children(),
 				"Inventory Wheel Acceleration occupies its own full-width row");
-			assertEquals(List.of(stayOpen), entryFor(screen, stayOpen).children(),
-				"Keep Inventory Selection Open occupies its own full-width row");
 			assertEquals(modeRow + 1, rows.indexOf(entryFor(screen, rate)),
 				"Inventory Edge Scroll Rate follows the interaction mode dropdown");
 			assertEquals(modeRow + 2, rows.indexOf(entryFor(screen, wheelSensitivity)),
 				"Inventory Wheel Sensitivity follows Inventory Edge Scroll Rate");
 			assertEquals(modeRow + 3, rows.indexOf(entryFor(screen, wheelAcceleration)),
 				"Inventory Wheel Acceleration follows Inventory Wheel Sensitivity");
-			assertEquals(modeRow + 4, rows.indexOf(entryFor(screen, stayOpen)),
-				"Keep Inventory Selection Open follows Inventory Wheel Acceleration");
 			assertMultiplierSliderProjection(rate, INVENTORY_EDGE_SCROLL_RATE_ID,
 				OFF_STOP_EDGE_SCROLL_RATE, PROJECTED_EDGE_SCROLL_RATE_STOP);
 			assertMultiplierSliderProjection(wheelSensitivity, INVENTORY_WHEEL_SENSITIVITY_ID,

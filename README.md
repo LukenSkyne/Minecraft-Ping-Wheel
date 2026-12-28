@@ -38,13 +38,15 @@ The seven predefined [ping types](docs/architecture/identity/catalogs.md) are
   [Double-click Danger](docs/architecture/input/double-click-danger.md) is
   enabled and the first tap's target allows it, the second tap requests a
   separate **Danger** ping on that target.
-- **Hold Ping** to open the [wheel](docs/architecture/picking/wheel.md) and
-  choose a ping type. Release at the center to exit without pinging. Only the
-  **Precise** branch keeps looking for targets along your current line of sight.
+- **Hold Ping** to open the wheel. By default, release Ping over a choice to
+  confirm or at the center to exit without pinging. You can also set
+  [Wheel Controls](docs/architecture/picking/wheel.md#opening-and-selection)
+  to use clicks for navigation or confirmation. Only **Precise** keeps
+  looking for targets along your current line of sight.
 - **Remove a marker.** Aim at it as you press Ping. The client locks onto the
   nearest eligible marker you own at that moment, even if you or the marker
-  move afterward. To confirm, release Ping on **Unping** at the bottom of the
-  root wheel (180°). The server decides whether to remove an active marker.
+  move afterward. Choose **Unping** at the bottom of the root wheel (180°).
+  The server decides whether to remove an active marker.
 
 Markers belong to the player who created them. The server validates each ping
 and chooses a winner for each recipient when several players ping the same
@@ -77,9 +79,11 @@ settings, and wheel text use Minecraft localization.
 
 | Action | Default |
 | --- | --- |
-| Ping | Mouse5 (rebindable) |
-| Open settings | Unbound (rebindable) |
+| Ping | Mouse5 |
+| Wheel Left Click | Left mouse button |
+| Open settings | Unbound |
 
+Rebind these actions to a key or mouse button in Minecraft's **Controls**.
 See [Pinging](#pinging) for gestures and wheel controls.
 
 - `/pingforit` or `/pingforit help` shows command help.

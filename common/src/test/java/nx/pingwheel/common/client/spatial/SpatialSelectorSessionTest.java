@@ -24,8 +24,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import nx.pingwheel.common.client.spatial.SpatialController.PrimaryPress;
 import nx.pingwheel.common.config.InventoryInteractionMode;
 import nx.pingwheel.common.config.SpatialSelectorSettings;
+import nx.pingwheel.common.config.WheelControlMode;
 import nx.pingwheel.common.diagnostics.LoggingProfile;
 import nx.pingwheel.common.domain.BlockFace;
 import nx.pingwheel.common.domain.PingType;
@@ -1627,6 +1629,92 @@ class SpatialSelectorSessionTest {
 		assertInstanceOf(SelectorIntent.None.class, session.releaseIntent(901));
 	}
 
+	private static @NotNull SpatialSelectorSettings controls(@NotNull WheelControlMode mode, boolean hover) {
+		@NotNull SpatialSelectorSettings settings = fullMappingPreferences();
+		settings.setWheelControlMode(mode);
+		settings.setSubmenuHoverEnabled(hover);
+		settings.setStroke(60);
+		settings.setDeadzone(20);
+		settings.setDwellMillis(120);
+		settings.setGestureAwarenessEnabled(true);
+		settings.setBackGestureAwarenessDisabled(false);
+		settings.setContentIntentEnabled(true);
+		return settings;
+	}
+
+	@ParameterizedTest @CsvSource({"PING_KEY_ONLY, false, true, true", "PING_KEY_AND_LEFT_CLICK, true, false, true",
+		"PING_KEY_AND_LEFT_CLICK, false, false, false", "LEFT_CLICK_ONLY, true, false, false"})
+	void holdFreezesTurnAndDwellAdmissionIndependentlyOfTheStoredGesturePreference(
+		@NotNull WheelControlMode mode, boolean hover, boolean turns, boolean enters) {
+		@NotNull var ordinary = target("ordinary", "entity_block", true);
+		@NotNull SpatialSelectorSettings settings = controls(mode, hover);
+		@NotNull SpatialSelectorSession<@NotNull String> session = new SpatialSelectorSession<>(ordinary, Map.of(),
+			settings.snapshot(), fence(ordinary), new Content(), GEOMETRY);
+		assertTrue(session.open(0));
+		settings.setWheelControlMode(turns ? WheelControlMode.LEFT_CLICK_ONLY : WheelControlMode.PING_KEY_ONLY);
+		settings.setSubmenuHoverEnabled(!hover);
+		session.moveGui(-100, 0, 10);
+		session.moveGui(0, 25, 100); // Qualifying corner on Intent, still in its sector at the endpoint.
+		assertEquals(turns ? 2 : 1, session.radialSnapshot().menus().size());
+		session.tick(220);
+		assertEquals(enters ? 2 : 1, session.radialSnapshot().menus().size());
+		if (turns) {
+			assertEquals(new SpatialController.Point(-100, 0), current(session).origin());
+			assertEquals(PrimaryPress.IGNORED, session.pressPrimary(221));
+		} else if (!enters) {
+			assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(221));
+			assertEquals(2, session.radialSnapshot().menus().size());
+			assertNull(current(session).focusId());
+		}
+	}
+
+	@ParameterizedTest @CsvSource({"PING_KEY_AND_LEFT_CLICK, 30, true", "PING_KEY_AND_LEFT_CLICK, 100, true",
+		"LEFT_CLICK_ONLY, 30, false", "LEFT_CLICK_ONLY, 100, true"})
+	void propertyPressNavigatesOnceOrDefersTheExactAnnotationToRelease(
+		@NotNull WheelControlMode mode, int distance, boolean navigate) {
+		@NotNull var ordinary = target("ordinary", "entity", false);
+		@NotNull var ref = PresentationPropertyRef.root("pingforit:basic", "pingforit:health");
+		@NotNull var property = new SpatialSelectorSession.Property("health", "health", ref, new PresentationValue.NumberValue(7),
+			List.of(ping("attention"), ping("danger")), ping("attention"));
+		@NotNull Content port = new Content();
+		port.next = new SpatialSelectorSession.ContentProjection<>(fence(ordinary), 1, false, Status.READY, List.of(property), null);
+		@NotNull SpatialSelectorSession<@NotNull String> session = new SpatialSelectorSession<>(ordinary, Map.of(),
+			controls(mode, true).snapshot(), fence(ordinary), port, GEOMETRY);
+		assertTrue(session.open(0));
+		session.moveGui(20, -20, 1);
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(2));
+		moveTo(session, current(session).origin(), 45, distance, 3);
+		@NotNull String id = java.util.Objects.requireNonNull(current(session).focusId());
+		assertEquals(navigate ? PrimaryPress.NAVIGATED : PrimaryPress.CONFIRM, session.pressPrimary(500));
+		assertEquals(navigate ? 3 : 2, session.radialSnapshot().menus().size());
+		if (navigate) {
+			assertNull(current(session).focusId());
+			focus(session, id + ":danger", 501);
+			assertEquals(mode == WheelControlMode.LEFT_CLICK_ONLY ? PrimaryPress.CONFIRM : PrimaryPress.IGNORED, session.pressPrimary(502));
+		}
+		@NotNull var intent = assertInstanceOf(SelectorIntent.CreateProperty.class, session.releaseIntent(503));
+		assertEquals(ref, intent.property().ref());
+		assertEquals(navigate ? "danger" : "attention", intent.property().pingTypeId());
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(504));
+		assertInstanceOf(SelectorIntent.None.class, session.releaseIntent(505));
+	}
+
+	@Test void abandonIsOnlyASignalAndAnAbortCannotReviveARelease() {
+		@NotNull var ordinary = target("ordinary", "entity_block", true);
+		@NotNull SpatialSelectorSession<@NotNull String> session = new SpatialSelectorSession<>(ordinary, Map.of(),
+			controls(WheelControlMode.LEFT_CLICK_ONLY, true).snapshot(), fence(ordinary), new Content(), GEOMETRY);
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(0));
+		assertTrue(session.open(1));
+		session.moveGui(50, 0, 2);
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(3)); // Reserved, outside the deadzone.
+		session.moveGui(-30, 0, 4);
+		assertEquals(PrimaryPress.ABANDON, session.pressPrimary(5));
+		assertTrue(session.snapshot().active());
+		session.abort();
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(6));
+		assertInstanceOf(SelectorIntent.None.class, session.releaseIntent(7));
+	}
+
 	@Test
 	void rootMapFreezesAllowedIntentAndCenterIsNotCancellation() {
 		var target = target("ordinary", "entity_block", true);
@@ -2726,6 +2814,34 @@ class SpatialSelectorSessionTest {
 		return new PreciseCaptureRefresh.Published(revision, revision, inputs, slots);
 	}
 
+	@Test void livePrecisePressRequiresTheLastPaintedLeafEvenWhenItsInstalledStateIsTheOpposite() {
+		@NotNull var token = new nx.pingwheel.common.interaction.ActiveInteraction().begin();
+		@NotNull Object level = new Object();
+		@NotNull var ordinary = target("ordinary", "entity", false);
+		@NotNull SpatialSelectorSession<@NotNull String> session = new SpatialSelectorSession<>(ordinary, Map.of(),
+			controls(WheelControlMode.LEFT_CLICK_ONLY, true).snapshot(), new SpatialSelectorSession.ContentFence(token.sequence(), 42, 53,
+				"ordinary"), new Content(), GEOMETRY);
+		session.beginLivePrecise(token, level);
+		assertTrue(session.open(0));
+		session.moveGui(-20, 20, 1);
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(2));
+		assertTrue(session.updatePrecise(publication(token, level, 1, 10, true), 3));
+		focus(session, "precise:block", 4);
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(5));
+		assertTrue(session.updatePrecise(publication(token, level, 2, 20, false), 6));
+		session.markPresented(session.snapshot(), java.util.Set.of("precise:block")).orElseThrow();
+		assertTrue(session.updatePrecise(publication(token, level, 3, 30, true), 7));
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(8));
+		@NotNull var painted = session.markPresented(session.snapshot(), java.util.Set.of("precise:block")).orElseThrow();
+		assertTrue(session.updatePrecise(publication(token, level, 4, 40, false), 9));
+		assertEquals(PrimaryPress.CONFIRM, session.pressPrimary(10));
+		assertTrue(session.isPreciseBranchActive());
+		@NotNull var intent = assertInstanceOf(SelectorIntent.CreateTarget.class, session.releaseIntent(10));
+		assertSame(painted.choices().get("precise:block"), intent.candidate());
+		assertEquals(3, intent.presentationRevision());
+		assertInstanceOf(SelectorIntent.None.class, session.releaseIntent(11));
+	}
+
 	@Test void liveReplacementPreservesSlotFocusOriginTypedColorAndPaintedPayloadRatherThanInstalledTarget() {
 		var token = new nx.pingwheel.common.interaction.ActiveInteraction().begin(); Object level = new Object();
 		var session = liveSession(token, level);
@@ -3163,7 +3279,7 @@ class SpatialSelectorSessionTest {
 		focus(session, back.id(), 420);
 		session.tick(420 + session.snapshot().settings().dwellMillis() + 1);
 		assertTrue(current(session).menuId().endsWith(":inventory"));
-		assertTrue(session.inventoryPathActive(), "item Back returns to the staying list");
+		assertTrue(session.inventoryPathActive(), "item Back returns to the list");
 
 		double backSign = session.snapshot().inventory().direction().back() == InventoryListModel.Side.LEFT ? -1 : 1;
 		session.moveGui(-backSign, 0, 690); // physically leave held item Back before focusing list Back

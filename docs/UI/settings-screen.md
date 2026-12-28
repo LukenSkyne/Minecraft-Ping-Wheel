@@ -91,20 +91,21 @@ The client scope has eight categories:
   - Gesture trail: Show Gesture Trail, then paired Trail Length and Trail
     Opacity.
   - Motion: Reduce Selector Motion.
-- **Controls & Gestures**:
+- **Controls & Gestures** (see [Wheel Controls and hover](#input-interaction-controls)
+  for which rows appear):
   - Opening: Wheel Hold Time, then paired Gesture Skips Long Press and Minimum
     Gesture Hold.
   - Compatibility: Long-Press Compatibility Mode, then Compatibility Time Slice.
   - Double-click Danger: Double-Click Danger Window, then Double-Click Danger
     Angle.
   - Marker cancellation: Cancel Cone Half-Angle.
-  - Spatial selector gestures: Virtual Pointer Sensitivity, then paired Center
-    Deadzone and Entry Stroke Length, then Entry Dwell, then Gesture Awareness,
-    then Return Ignores Gesture Awareness (present only while Gesture Awareness
-    is on), then Back-Hover Dwell.
+  - Spatial selector gestures: Wheel Controls, Allow Hover to Open Submenus,
+    Virtual Pointer Sensitivity, then paired Center Deadzone and Entry Stroke
+    Length, followed by Entry Dwell, Gesture Awareness, Return Ignores Gesture
+    Awareness and Back-Hover Dwell.
   - Content & inventory selection: Enable Intent Selection for Content,
-    Inventory Page Interaction, Inventory Edge Scroll Rate, Wheel Sensitivity,
-    Wheel Acceleration and Keep Inventory Selection Open.
+    Inventory Page Interaction, Inventory Edge Scroll Rate, Wheel Sensitivity
+    and Wheel Acceleration.
 - **Channel, Sound & Notices**: Ping Channel as a full-width text input under
   Channel, followed by Ping Volume, Configuration Notice Size, and Cooldown
   Feedback under Sound and notices.
@@ -169,8 +170,8 @@ user-facing reload control.
 The following controls use vanilla-style dropdowns:
 
 - **Client:** Off-Screen Target Pointer Position, Player Info, Team Color,
-  Entity Block Geometry, Inventory Page Interaction, Cooldown Feedback and
-  Logging Detail.
+  Entity Block Geometry, Wheel Controls, Inventory Page Interaction, Cooldown
+  Feedback and Logging Detail.
 - **Server:** Default Channel Mode, Server Logging Detail and the Server Policy
   target type.
 
@@ -291,10 +292,26 @@ stop keep their separate rule under
 
 ## Input interaction controls
 
-Virtual Pointer Sensitivity, Center Deadzone, and Entry Stroke Length are
-shared controls for radial and inventory-side gestures. There is no separate
-inventory-only pointer or vertical mouse-sensitivity control. The sensitivity
-row uses the shared
+Use **Wheel Controls** to choose how to navigate and confirm in an
+[open wheel](../architecture/picking/wheel.md#opening-and-selection).
+The page hides controls that do not apply:
+
+| Control | When it appears |
+| --- | --- |
+| Allow Hover to Open Submenus | Ping Key + Left Click only. |
+| Entry Dwell and Back-Hover Dwell | Ping Key Only, or Ping Key + Left Click with hover on. |
+| Gesture Awareness and Inventory Page Interaction | Ping Key Only. |
+| Return Ignores Gesture Awareness | Ping Key Only with Gesture Awareness on. |
+
+Both click modes show the Free scrolling controls. See
+[client configuration](../config/client.md#spatial-selector-interaction)
+for which values are retained when switching modes. Gesture Skips Long Press
+and Minimum Gesture Hold are independent of Wheel Controls.
+
+Virtual Pointer Sensitivity applies to the wheel and list. In Ping Key Only,
+inventory side gestures also use Center Deadzone and Entry Stroke Length.
+There is no separate inventory-only pointer or vertical mouse-sensitivity
+control. The sensitivity row uses the shared
 [client slider display and editing](#client-slider-display-and-editing) rule.
 These shared controls' value semantics and persisted form are owned by
 [client configuration](../config/client.md#spatial-selector-interaction).
@@ -317,11 +334,8 @@ covers the handle and edit behavior, and
 [client configuration](../config/client.md#spatial-selector-interaction) owns
 the accepted range and clamping.
 
-Gesture Awareness and Return Ignores Gesture Awareness are the two switches in
-this group. The exception row is present only while Gesture Awareness is on.
-Turning Gesture Awareness off hides it without changing its stored choice.
-Back-Hover Dwell is always exposed. Its leftmost stop is the Follow Entry Dwell
-choice, and later stops reuse the Entry Dwell editing stops. A hand-written
+The leftmost Back-Hover Dwell stop is the Follow Entry Dwell choice. Later
+stops reuse the Entry Dwell editing stops. A hand-written
 duration between stops stays the displayed and effective value with the handle
 at the nearest stop and is neither quantized nor re-saved. The keys, defaults,
 accepted values and gesture semantics are owned by
@@ -347,7 +361,7 @@ complete localized `<setting name>: <off value>` label rather than a bare zero.
 A non-zero value is presented as that setting's degree value. While compatibility
 mode is enabled the control is disabled and shows the same disabled label.
 
-Choose **Free** or **Full Mapping** under
+When available, choose **Free** or **Full Mapping** under
 [Inventory Page Interaction](../architecture/picking/wheel.md#interaction-modes).
 Free shows three sliders, each on its own row:
 
@@ -364,8 +378,7 @@ use the same slider stops. You can adjust each one independently.
 
 Switching to Full Mapping hides the three inventory sliders. Switching back
 restores their values, including values between stops.
-Switching modes does not change **Enable Intent Selection for Content** or
-[**Keep Inventory Selection Open**](../architecture/picking/wheel.md#inventory-selection-stay-open).
+Switching modes does not change **Enable Intent Selection for Content**.
 
 ## Logging profile controls
 

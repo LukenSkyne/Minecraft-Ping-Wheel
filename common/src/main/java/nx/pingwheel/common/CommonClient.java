@@ -75,6 +75,7 @@ import nx.pingwheel.common.render.SpatialOverlayRenderer;
 import nx.pingwheel.common.render.WorldRenderContext;
 import nx.pingwheel.common.screen.SettingsScreen;
 import nx.pingwheel.common.util.InputUtils;
+import nx.pingwheel.common.util.WheelClickInput;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -88,6 +89,9 @@ public class CommonClient {
 	public static @Nullable Minecraft Game = null;
 
 	private static @Nullable ClientPingRuntime pingRuntime;
+	public final @NotNull WheelClickInput wheelClicks = new WheelClickInput(WheelClickInput.Claims.CLIENT,
+		key -> pingRuntime != null && InputUtils.KEY_BINDING_WHEEL_LEFT_CLICK.matchesWheelClick(key),
+		window -> pingRuntime != null && pingRuntime.onWheelClick(window));
 	private static ClientRateLimitPolicy storedRateLimitPolicy = ClientRateLimitPolicy.DEFAULT;
 	private static final InteractionTimeSource INTERACTION_TIME_SOURCE = InteractionTimeSource.system();
 	private static final ServerPresentationPolicyState SERVER_PRESENTATION_POLICY_STATE =
@@ -122,6 +126,7 @@ public class CommonClient {
 		IPlatformClientEventService.INSTANCE.registerLeaveServerEvent(this::onLeaveServer);
 
 		IPlatformContextService.INSTANCE.registerKeyMapping(KEY_BINDING_PING);
+		IPlatformContextService.INSTANCE.registerKeyMapping(InputUtils.KEY_BINDING_WHEEL_LEFT_CLICK);
 		IPlatformContextService.INSTANCE.registerKeyMapping(InputUtils.KEY_BINDING_TOGGLE_MARK_TRANSPARENT_BLOCKS);
 		IPlatformContextService.INSTANCE.registerKeyMapping(InputUtils.KEY_BINDING_TOGGLE_MARK_BLACKLISTED_TARGETS);
 		IPlatformContextService.INSTANCE.registerKeyMapping(InputUtils.KEY_BINDING_TOGGLE_MARK_FLUIDS);
@@ -163,6 +168,7 @@ public class CommonClient {
 	}
 
 	public void onLeaveServer() {
+		wheelClicks.reset();
 		monitorConnectionGeneration = -1;
 		if (pingRuntime != null) {
 			pingRuntime.close();
@@ -273,6 +279,7 @@ public class CommonClient {
 	 * such as on focus loss. No default ping is produced.
 	 */
 	public void onInputReset() {
+		wheelClicks.reset();
 		abortInteractionIfActive();
 	}
 

@@ -37,7 +37,8 @@ an older callback cannot publish into a newer interaction.
 
 Moving the camera, moving the target or bringing another entity under the
 crosshair cannot redirect a short press, Danger, Intent, Details or Cancel.
-Neither choosing an entry nor releasing the key casts a new selection ray.
+Neither releasing Ping nor confirming a choice samples the camera again
+or casts a new selection ray.
 
 ### Block hit faces
 
@@ -90,7 +91,7 @@ Certification concerns picking, not eligibility for block display or outlines.
 | Incomplete category scan | Disable that category's leaves even if the ordinary trace hit a matching target. |
 
 Publishing a candidate and drawing it are separate steps. See
-[Precise on the wheel](wheel.md#precise) for which version release can use.
+[Precise on the wheel](wheel.md#precise) for which version a player can confirm.
 
 ### Location and asynchronous results
 
@@ -158,10 +159,10 @@ captured Target Type's default Ping Type. A qualifying
 [double-click Danger](../input/double-click-danger.md) tap requests `danger`
 instead. A late capture cannot open the wheel after release or abort.
 
-Once the wheel opens, the [wheel release rules](wheel.md#radial-release-result)
-apply. Both opening paths preserve the ordinary ray, target and Target Type.
-Releasing never samples the camera again. See [Wheel](wheel.md) for the input
-handoff, selection and cancellation.
+Whether a hold or a gesture opens the wheel, it keeps the ordinary ray,
+target and Target Type. The [wheel control mode](wheel.md#opening-and-selection)
+determines whether releasing Ping ends the interaction or leaves the wheel
+open.
 
 ## Interaction lifecycle aborts
 

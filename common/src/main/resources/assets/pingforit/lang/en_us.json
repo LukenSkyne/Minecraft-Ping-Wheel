@@ -75,6 +75,8 @@
 	"pingforit.inventory.tracking_failed": "[pingforit] Failed to create tracking target: %s",
 	"key.category.pingforit.name": "Ping For It",
 	"key.pingforit.ping_location": "Ping Location",
+	"key.pingforit.wheel_left_click": "Wheel Left Click",
+	"pingforit.wheel.key_conflict": "[Ping for It] Ping and Wheel Left Click are bound to the same key. This may cause unexpected behavior.",
 	"key.pingforit.toggle_mark_transparent_blocks": "Toggle Mark Transparent Blocks",
 	"key.pingforit.toggle_mark_blacklisted_targets": "Toggle Marking Blacklisted Targets",
 	"key.pingforit.toggle_mark_fluids": "Toggle Marking Fluids",
@@ -226,6 +228,9 @@
 	"value.pingforit.voxel_shape_only": "VoxelShape Only",
 	"value.pingforit.full_mapping": "Full Mapping",
 	"value.pingforit.free": "Free",
+	"value.pingforit.ping_key_only": "Ping Key Only",
+	"value.pingforit.ping_key_and_left_click": "Ping Key + Left Click",
+	"value.pingforit.left_click_only": "Left Click Only",
 	"value.pingforit.hidden": "Hidden",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -445,6 +450,13 @@
   ,"presentation.pingforit.yes": "Yes"
   ,"presentation.pingforit.no": "No"
   ,"settings.pingforit.group.spatial_selector": "Spatial selector gestures"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode": "Wheel Controls"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.tooltip": "Choose how to navigate and confirm after holding Ping to open the wheel. You can rebind Wheel Left Click in Controls.\nBoth click modes switch the inventory to Free. Switching back won't restore Full Mapping."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Hover to enter submenus or go back. Gesture shortcuts are optional. Release Ping to confirm."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "Press Wheel Left Click to enter a submenu or go back, not to confirm. Release Ping to confirm."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Press Wheel Left Click to navigate or confirm, even while holding Ping. Releasing Ping keeps the wheel open. Press Ping again or click the center to cancel."
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Allow Hover to Open Submenus"
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled.tooltip": "Off: click to enter a submenu or go back.\nOn: you can also hover at or beyond the outer ring or over the Back and Intent buttons in the inventory."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled": "Gesture Skips Long Press"
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled.tooltip": "Hold Ping and move to open the menu before the usual hold ends; compatibility mode turns this off.\nOff: open with the normal hold.\nOn: after the minimum hold, move to open early."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_millis": "Minimum Gesture Hold: %s"
@@ -452,9 +464,9 @@
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity": "Virtual Pointer Sensitivity: %s"
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity.tooltip": "How far the selector pointer travels for the mouse movement you make.\nDecrease: adjust positions with finer control.\nIncrease: move farther with a shorter mouse movement."
   ,"settings.pingforit.spatial_selector.deadzone": "Center Deadzone: %s"
-  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "Center area where moving cancels, and how far to move sideways in the inventory list.\nDecrease: smaller cancel center; side movement triggers sooner.\nIncrease: larger cancel center; side movement needs more distance."
+  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "No option is selected inside the center circle. In Ping Key Only, the same deadzone applies at the sides of the inventory list.\nDecrease: reach options with less movement.\nIncrease: avoid accidental selections."
   ,"settings.pingforit.spatial_selector.stroke": "Entry Stroke Length: %s"
-  ,"settings.pingforit.spatial_selector.stroke.tooltip": "How far to move to enter a submenu or move sideways through the inventory list. This is also the threshold for Back-hover dwell to start; shrinking below it clears the dwell.\nDecrease: enter or navigate sooner.\nIncrease: need more movement."
+  ,"settings.pingforit.spatial_selector.stroke.tooltip": "Sets the outer ring for hover navigation and the sideways travel for inventory gestures in Ping Key Only.\nIn Left Click Only, if an option also has a submenu, click between the rings for the action or at or beyond the outer ring for the submenu.\nDecrease: reach the ring sooner.\nIncrease: leave more room between the rings."
   ,"settings.pingforit.spatial_selector.dwell_millis": "Entry Dwell: %s"
   ,"settings.pingforit.spatial_selector.dwell_millis.tooltip": "How long to rest on an option before its submenu opens.\nDecrease: open sooner.\nIncrease: require a longer pause."
   ,"settings.pingforit.spatial_selector.gesture_awareness_enabled": "Gesture Awareness"
@@ -470,7 +482,7 @@
   ,"settings.pingforit.spatial_selector.inventory_max_height_fraction": "Inventory Max Height: %s"
   ,"settings.pingforit.spatial_selector.inventory_max_height_fraction.tooltip": "Maximum height of the inventory panel as a share of the screen.\nDecrease: use less screen space.\nIncrease: show more rows."
   ,"settings.pingforit.spatial_selector.hover_millis": "Back-Hover Dwell: %s"
-  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "How long to hover Back once you reach the Entry Stroke Length before returning; shrinking below it clears the dwell.\nDecrease: return sooner.\nIncrease: require longer hovering.\nThe Follow Entry Dwell setting value uses the current Entry Dwell."
+  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "How long to hover over Back before returning. On the wheel, timing starts at the outer ring and resets if you move back inside it.\nDecrease: return sooner.\nIncrease: require longer hovering.\nFollow Entry Dwell uses the current Entry Dwell time."
   ,"settings.pingforit.spatial_selector.show_trail": "Show Gesture Trail"
   ,"settings.pingforit.spatial_selector.show_trail.tooltip": "Show a trail that follows your pointer and the selected option.\nOff: hide the trail.\nOn: show the trail."
   ,"settings.pingforit.spatial_selector.reduce_motion": "Reduce Selector Motion"
@@ -615,8 +627,6 @@
   ,"settings.pingforit.double_click_danger_window_millis.tooltip": "Longest gap between clicks for a repeated Danger ping.\nDecrease: click faster.\nIncrease: allow slower clicks."
   ,"settings.pingforit.double_click_danger_angle_degrees": "Double-Click Danger Angle: %s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "How far the mouse can turn between clicks in repeated Danger; 0 turns the gesture off.\nDecrease: keep aim steadier.\nIncrease: allow more mouse turn."
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "Keep Inventory Selection Open"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Keep the inventory list or its Ping menu open when you release Ping. Tap Ping again to mark your choice, or hold it to cancel."
   ,"settings.pingforit.scope.client.tooltip": "Edit this client's settings."
   ,"settings.pingforit.scope.server.tooltip": "View server settings; editing requires permission level 3."
   ,"settings.pingforit.navigation.back.tooltip": "Return to this scope's overview."

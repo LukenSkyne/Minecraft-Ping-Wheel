@@ -39,6 +39,7 @@
 		"ClientLevelPreviewAccessor",
 		"ClientLevelEntityAccessor",
 		"BlockStatePredictionPreviewAccessor",
+		"InputConstantsMixin",
 		"KeyMappingMixin",
 		"KeyboardHandlerMixin",
 		"MouseHandlerMixin",

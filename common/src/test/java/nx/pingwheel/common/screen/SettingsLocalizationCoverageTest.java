@@ -12,6 +12,7 @@ import nx.pingwheel.common.config.EntityBlockRenderMode;
 import nx.pingwheel.common.config.InventoryInteractionMode;
 import nx.pingwheel.common.config.PlayerInfoMode;
 import nx.pingwheel.common.config.TeamColorMode;
+import nx.pingwheel.common.config.WheelControlMode;
 import nx.pingwheel.common.diagnostics.LoggingProfile;
 import nx.pingwheel.common.integration.TeamContext;
 import nx.pingwheel.common.presentation.PresentationSettings;
@@ -272,6 +273,8 @@ class SettingsLocalizationCoverageTest {
 				List.of(TeamColorMode.values()));
 			assertDropdownHelp(root, locale, LanguageUtils.settings(Setting.ENTITY_BLOCK_RENDER_MODE.id()),
 				List.of(EntityBlockRenderMode.values()));
+			assertDropdownHelp(root, locale, LanguageUtils.settings(Setting.SPATIAL_WHEEL_CONTROL_MODE.id()),
+				List.of(WheelControlMode.values()));
 			assertDropdownHelp(root, locale, LanguageUtils.settings(Setting.SPATIAL_INVENTORY_INTERACTION_MODE.id()),
 				List.of(InventoryInteractionMode.values()));
 		}
@@ -368,6 +371,7 @@ class SettingsLocalizationCoverageTest {
 		for (ChannelMode mode : ChannelMode.values()) ids.add(mode.toString());
 		for (EntityBlockRenderMode mode : EntityBlockRenderMode.values()) ids.add(mode.toString());
 		for (CooldownFeedbackMode mode : CooldownFeedbackMode.values()) ids.add(mode.toString());
+		for (@NotNull WheelControlMode mode : WheelControlMode.values()) ids.add(mode.toString());
 		for (InventoryInteractionMode mode : InventoryInteractionMode.values()) ids.add(mode.toString());
 		for (DirectionIndicatorPosition position : DirectionIndicatorPosition.values()) {
 			ids.add(Setting.DIRECTION_INDICATOR_POSITION.id() + "." + position);

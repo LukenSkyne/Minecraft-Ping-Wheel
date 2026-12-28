@@ -5,7 +5,9 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.world.phys.HitResult;
 import nx.pingwheel.common.client.SelectionToggleNoticeState;
 import nx.pingwheel.common.config.ClientConfig;
+import nx.pingwheel.common.platform.IPlatformClientEventService;
 import nx.pingwheel.common.resource.LanguageUtils;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -16,6 +18,8 @@ public class InputUtils {
 
 	private static final String SETTINGS_CATEGORY = LanguageUtils.keyOf("key.category", "name");
 	public static final KeyMapping KEY_BINDING_PING = new KeyMapping(LanguageUtils.keyOf("key", "ping_location"), InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_5, SETTINGS_CATEGORY);
+	public static final @NotNull WheelClickKeyMapping KEY_BINDING_WHEEL_LEFT_CLICK = IPlatformClientEventService.INSTANCE
+		.createWheelClickMapping(LanguageUtils.keyOf("key", "wheel_left_click"), SETTINGS_CATEGORY);
 	public static final KeyMapping KEY_BINDING_TOGGLE_MARK_TRANSPARENT_BLOCKS = new KeyMapping(
 		LanguageUtils.keyOf("key", "toggle_mark_transparent_blocks"),
 		InputConstants.Type.KEYSYM,
@@ -92,7 +96,13 @@ public class InputUtils {
 		}
 	}
 
-	private static boolean matches(KeyMapping mapping, InputConstants.Key rawKey) {
+	/** All three loaders save the primary key name separately from any modifier or context. */
+	public static boolean wheelClickConflictsWithPing() {
+		return !KEY_BINDING_PING.isUnbound() && !KEY_BINDING_WHEEL_LEFT_CLICK.isUnbound()
+			&& KEY_BINDING_PING.saveString().equals(KEY_BINDING_WHEEL_LEFT_CLICK.saveString());
+	}
+
+	static boolean matches(@NotNull KeyMapping mapping, InputConstants.@NotNull Key rawKey) {
 		return switch (rawKey.getType()) {
 			case MOUSE -> mapping.matchesMouse(rawKey.getValue());
 			case KEYSYM -> mapping.matches(rawKey.getValue(), InputConstants.UNKNOWN.getValue());

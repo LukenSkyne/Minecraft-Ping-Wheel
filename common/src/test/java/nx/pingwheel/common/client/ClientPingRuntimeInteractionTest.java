@@ -44,6 +44,7 @@ import nx.pingwheel.common.client.spatial.PreciseCaptureRefresh;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.config.InventoryInteractionMode;
 import nx.pingwheel.common.config.SpatialSelectorSettings;
+import nx.pingwheel.common.config.WheelControlMode;
 import nx.pingwheel.common.diagnostics.LoggingProfile;
 import nx.pingwheel.common.domain.BlockFace;
 import nx.pingwheel.common.domain.MarkerId;
@@ -117,7 +118,8 @@ class ClientPingRuntimeInteractionTest {
 	private int oldStroke, oldRootDistance;
 	private int oldDangerWindow;
 	private double oldDangerAngle;
-	private boolean oldInventoryStay;
+	private @NotNull WheelControlMode oldControlMode = WheelControlMode.PING_KEY_ONLY;
+	private boolean oldSubmenuHover;
 	private boolean oldContentIntent;
 	private @NotNull InventoryInteractionMode oldInventoryMode = InventoryInteractionMode.FREE;
 	private @NotNull BigDecimal oldPointerSensitivity = BigDecimal.ONE;
@@ -140,7 +142,8 @@ class ClientPingRuntimeInteractionTest {
 		oldRootDistance = config.getSpatialSelector().getRootDistance();
 		oldDangerWindow = config.getDoubleClickDangerWindowMs();
 		oldDangerAngle = config.getDoubleClickDangerAngleDegrees();
-		oldInventoryStay = config.getSpatialSelector().isInventorySelectionStayOpenEnabled();
+		oldControlMode = config.getSpatialSelector().getWheelControlMode();
+		oldSubmenuHover = config.getSpatialSelector().isSubmenuHoverEnabled();
 		oldContentIntent = config.getSpatialSelector().isContentIntentEnabled();
 		oldInventoryMode = config.getSpatialSelector().getInventoryInteractionMode();
 		oldPointerSensitivity = config.getSpatialSelector().getVirtualPointerSensitivity();
@@ -155,7 +158,7 @@ class ClientPingRuntimeInteractionTest {
 		config.setGestureSkipHoldEnabled(false); config.getSpatialSelector().setGestureSkipHoldMillis(75);
 		config.getSpatialSelector().setGestureAwarenessEnabled(false);
 		config.setDoubleClickDangerWindowMs(100); config.setDoubleClickDangerAngleDegrees(3.5);
-		config.getSpatialSelector().setInventorySelectionStayOpenEnabled(false);
+		config.getSpatialSelector().setWheelControlMode(WheelControlMode.PING_KEY_ONLY);
 		config.getSpatialSelector().setInventoryInteractionMode(InventoryInteractionMode.FREE);
 		config.getSpatialSelector().setVirtualPointerSensitivity(BigDecimal.ONE);
 		config.getSpatialSelector().setInventoryWheelSensitivity(BigDecimal.ONE);
@@ -178,7 +181,8 @@ class ClientPingRuntimeInteractionTest {
 		config.getSpatialSelector().setDeadzone(oldDeadzone);
 		config.setDoubleClickDangerWindowMs(oldDangerWindow);
 		config.setDoubleClickDangerAngleDegrees(oldDangerAngle);
-		config.getSpatialSelector().setInventorySelectionStayOpenEnabled(oldInventoryStay);
+		config.getSpatialSelector().setWheelControlMode(oldControlMode);
+		config.getSpatialSelector().setSubmenuHoverEnabled(oldSubmenuHover);
 		config.getSpatialSelector().setContentIntentEnabled(oldContentIntent);
 		config.getSpatialSelector().setInventoryInteractionMode(oldInventoryMode);
 		config.getSpatialSelector().setVirtualPointerSensitivity(oldPointerSensitivity);
@@ -194,6 +198,7 @@ class ClientPingRuntimeInteractionTest {
 		boolean attachAcquisition = true;
 		String dimension = DIMENSION;
 		int captures, cancellationSamples, resets, disposals;
+		int conflictChecks;
 		boolean screenDisposal;
 		CapturedRay ray = CapturedRay.defaultRay();
 		TargetSnapshot snapshot = CHEST;
@@ -262,6 +267,7 @@ class ClientPingRuntimeInteractionTest {
 		}
 		public void syncMouse(PingInteractionPhase phase) { grabbed = phase != PingInteractionPhase.WHEEL_OPEN; }
 		public void disposeMouse(boolean screenTransition) { disposals++; screenDisposal = screenTransition; grabbed = !screenTransition; }
+		@Override public void warnWheelClickConflict() { conflictChecks++; }
 		public Optional<NativeSelectorInput.Frame> inputFrame() {
 			readingFrame.run();
 			return validFrame ? Optional.of(new NativeSelectorInput.Frame(frame.window(), frame.windowWidth(), frame.windowHeight(),
@@ -382,6 +388,15 @@ class ClientPingRuntimeInteractionTest {
 		}
 		void press(long time) { now = time; clock.value = time; runtime.onPress(time); }
 		void release(long time) { now = time; clock.value = time; runtime.onRelease(); }
+		void click(long time) { clock(time); assertTrue(runtime.onWheelClick(access.frame.window())); }
+		void clickChoice(@NotNull String choice, long time) { focus(choice, time); click(time); }
+		void clickIntoList(long time) {
+			clickChoice("content", time);
+			@NotNull String list = menu().choices().stream().filter(choice -> choice.id().endsWith(":inventory"))
+				.findFirst().orElseThrow().id();
+			clickChoice(list, time + 10);
+			assertTrue(snapshot().inventory().open());
+		}
 		void frame(long time, boolean held) { now = time; clock.value = time; runtime.onRenderFrame(held); }
 		void frames(long first, long through, boolean held) {
 			for (long time = first; time <= through; time += 50) frame(time, held);
@@ -558,6 +573,162 @@ class ClientPingRuntimeInteractionTest {
 		f.move(item.parentOrigin().x() - pointer.x(), item.parentOrigin().y() - pointer.y(), time);
 		assertEquals(back, f.menu().focusId(), "the pointer holds the item menu Back before the dwell completes");
 		assertEquals("ITEM:k2", f.snapshot().inventoryView().retainedRowKey());
+	}
+
+	@Test void onlyAnActuallyOpenClickEnabledWheelClaimsItsOwnWindowAndChecksConflictsOnce() {
+		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
+		@NotNull Fixture f = new Fixture();
+		f.press(0);
+		settings.setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		f.frame(250, true);
+		assertFalse(f.runtime.onWheelClick(1), "the Ping-only setting was frozen at capture");
+		f.release(260);
+		f.access.pending = true;
+		f.press(500); f.frame(750, true);
+		assertFalse(f.runtime.onWheelClick(1), "the threshold is not an actual opening");
+		f.release(760); f.access.completions.getLast().run(); f.frame(800, false);
+		assertEquals(0, f.access.conflictChecks);
+		assertEquals(1, f.creates().size());
+		assertEquals("attention", f.creates().getFirst().pingType());
+
+		f.access.pending = false;
+		f.press(1100);
+		settings.setWheelControlMode(WheelControlMode.PING_KEY_ONLY);
+		f.frame(1350, true); f.frame(1360, true);
+		assertEquals(1, f.access.conflictChecks);
+		assertFalse(f.runtime.onWheelClick(2));
+		f.access.nativeOwned = false;
+		assertFalse(f.runtime.onWheelClick(1));
+		f.access.nativeOwned = true; f.access.grabbed = true;
+		assertFalse(f.runtime.onWheelClick(1));
+		f.access.grabbed = false; f.access.validFrame = false;
+		assertFalse(f.runtime.onWheelClick(1));
+		f.access.validFrame = true;
+		f.prime(); f.clickChoice("reserved-ne", 1370);
+		assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
+		f.clickChoice("danger", 1380);
+		assertEquals(2, f.creates().size(), "the click confirms before Ping comes up");
+		assertEquals("danger", f.creates().getLast().pingType());
+		assertFalse(f.runtime.onWheelClick(1));
+		f.release(1390); f.frame(1400, false);
+		assertEquals(2, f.creates().size());
+		assertEquals(1, f.access.conflictChecks);
+	}
+
+	@Test void mixedModeKeepsTheOpeningShortcutAndClicksNavigateButOnlyPingReleaseConfirms() {
+		@NotNull ClientConfig config = ClientConfig.HANDLER.getConfig();
+		@NotNull SpatialSelectorSettings settings = config.getSpatialSelector();
+		settings.setWheelControlMode(WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		settings.setSubmenuHoverEnabled(false);
+		settings.setStroke(64); settings.setDeadzone(20);
+		config.setGestureSkipHoldEnabled(true);
+		@NotNull Fixture f = new Fixture();
+		f.press(0); f.move(-30, 0, 50); f.frame(75, true);
+		assertEquals(1, f.access.conflictChecks);
+		assertEquals("intent", f.menu().focusId());
+		f.prime(); f.click(80);
+		assertEquals(2, f.snapshot().radial().menus().size());
+		f.click(81); // At the child origin: mixed mode consumes but does not abandon.
+		f.clickChoice("intent:attention", 90);
+		assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
+		f.release(100);
+		assertEquals(1, f.creates().size());
+		assertEquals(CHEST.target(), f.creates().getFirst().target());
+		assertEquals(1, f.access.conflictChecks);
+	}
+
+	@ParameterizedTest @ValueSource(booleans = {false, true})
+	void freshPhysicalPingDownCancelsTheReleasedClickOnlyWheelWithoutRecapture(boolean compatibility) {
+		@NotNull ClientConfig config = ClientConfig.HANDLER.getConfig();
+		config.setLongPressCompatibilityMode(compatibility);
+		config.getSpatialSelector().setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		@NotNull Fixture f = new Fixture();
+		f.press(0); f.frame(250, true); f.prime(); f.focus("cancel-marker", 260);
+		long request = f.request();
+		f.release(270); f.frame(280, false);
+		assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
+		assertFalse(f.access.grabbed);
+		f.press(290);
+		f.assertInventoryExit(request, null);
+		assertFalse(f.runtime.hasCompatibilityState());
+		f.release(300); f.release(310); f.frame(320, false);
+		assertTrue(f.creates().isEmpty()); assertTrue(removals(f).isEmpty());
+		assertEquals(1, f.access.captures); assertEquals(1, f.access.cancellationSamples);
+		f.press(330); f.release(340);
+		assertEquals(1, f.creates().size());
+		assertEquals("attention", f.creates().getFirst().pingType());
+	}
+
+	@Test void deadzoneClickAbandonsEvenWithAnUnpingLockAndAClaimedPhysicalPing() {
+		ClientConfig.HANDLER.getConfig().getSpatialSelector().setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		@NotNull Fixture f = new Fixture();
+		assertTrue(f.access.rawClaim.tryArm("ping"));
+		f.press(0); f.frame(250, true); f.click(260);
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
+		assertFalse(f.access.rawClaim.tryArm("ping"), "a repeat of the original Ping cannot start another capture");
+		if (f.access.rawClaim.observe("ping", false)) f.release(270);
+		assertTrue(f.creates().isEmpty()); assertTrue(removals(f).isEmpty()); assertTrue(f.validations.isEmpty());
+		assertTrue(f.access.rawClaim.tryArm("ping"));
+		f.press(280); f.frame(530, true); f.prime(); f.release(540);
+		f.clickChoice("cancel-marker", 550);
+		assertEquals(List.of(MARKER_A), removals(f));
+		assertEquals(2, f.access.conflictChecks);
+	}
+
+	@Test void clickConfirmsAHeldDangerCandidateOnItsOwnCaptureAndDiscardsRepeatRecognition() {
+		ClientConfig.HANDLER.getConfig().getSpatialSelector().setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		@NotNull Fixture f = new Fixture();
+		f.press(0); f.release(10); f.access.snapshot = STONE;
+		f.press(60); f.frame(310, true); f.prime();
+		f.clickChoice("intent", 320); f.clickChoice("intent:attention", 330);
+		f.release(340); f.release(350);
+		assertEquals(2, f.creates().size());
+		assertEquals(CHEST.target(), f.creates().getFirst().target());
+		assertEquals(STONE.target(), f.creates().getLast().target());
+		assertEquals("attention", f.creates().getLast().pingType());
+		f.press(360); f.release(370);
+		assertEquals(3, f.access.captures);
+		assertEquals("attention", f.creates().getLast().pingType());
+	}
+
+	@ParameterizedTest @ValueSource(strings = {"focus", "screen", "world", "player"})
+	void clickAfterLifecycleLossCannotCommitAReleasedWheel(@NotNull String boundary) {
+		ClientConfig.HANDLER.getConfig().getSpatialSelector().setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		@NotNull Fixture f = new Fixture();
+		f.press(0); f.frame(250, true); f.prime(); f.release(260); f.focus("danger", 270);
+		switch (boundary) {
+			case "focus" -> f.access.focus = false;
+			case "screen" -> f.access.screen = new Object();
+			case "world" -> f.access.world = new Object();
+			case "player" -> f.access.player = false;
+			default -> fail(boundary);
+		}
+		assertFalse(f.runtime.onWheelClick(1));
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
+		assertEquals(boundary.equals("screen"), f.access.screenDisposal);
+		assertEquals(0, f.inventory.stats().previewChannels());
+		assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
+	}
+
+	@Test void onlyTheOuterClickCanNavigateOrCommitAcrossReentrantMeasurementAndValidation() {
+		ClientConfig.HANDLER.getConfig().getSpatialSelector().setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		@NotNull Fixture f = new Fixture();
+		f.press(0); f.frame(250, true); f.prime(); f.focus("intent", 260);
+		f.access.measuring = () -> {
+			f.access.measuring = () -> {};
+			f.runtime.onRelease(); // A click-only wheel has no Ping-release action, even in a nested callback.
+			assertTrue(f.runtime.onWheelClick(1));
+		};
+		f.click(270);
+		assertEquals(2, f.snapshot().radial().menus().size());
+		f.validationHook = () -> {
+			f.runtime.onRelease(); f.runtime.onPress(); f.runtime.onRenderFrame(false);
+			f.runtime.onWheelClick(1);
+		};
+		f.clickChoice("intent:attention", 280);
+		f.release(290);
+		assertEquals(1, f.access.captures); assertEquals(1, f.validations.size());
+		assertEquals(1, f.creates().size()); assertEquals(0, f.inventory.stats().previewChannels());
 	}
 
 	@Test void shortPressKeepsPressTargetAndRayDespiteCameraMoveAndOpensHeldPreviewOnlyOnce() {
@@ -1346,14 +1517,12 @@ class ClientPingRuntimeInteractionTest {
 
 	@ParameterizedTest
 	@ValueSource(strings = {"open", "frame", "viewport", "cursor", "move", "scroll", "snapshot", "draw", "release",
-		"unping", "toggle", "list", "stay", "stay-packet", "precise"})
-	void requiredLayoutFailureAbortsTheOwnedWheelAndNeverCommitsOnRelease(String path) {
-		boolean stay = path.startsWith("stay");
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(stay);
-		Fixture f = new Fixture();
-		if (stay || path.equals("list")) {
+		"unping", "toggle", "list", "click", "click-window", "precise"})
+	void requiredLayoutFailureAbortsTheOwnedWheelAndNeverCommitsOnRelease(@NotNull String path) {
+		if (path.startsWith("click")) ClientConfig.HANDLER.getConfig().getSpatialSelector().setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		@NotNull Fixture f = new Fixture();
+		if (path.equals("list")) {
 			f.openList();
-			if (stay) { f.release(700); f.press(710); }
 		} else {
 			f.press(0);
 			if (!path.equals("open")) {
@@ -1368,7 +1537,7 @@ class ClientPingRuntimeInteractionTest {
 		}
 		long request = f.request();
 		Runnable failure = () -> { throw new IllegalStateException("private-layout-sentinel"); };
-		if (path.equals("viewport")) f.access.readingFrame = failure;
+		if (path.equals("viewport") || path.equals("click-window")) f.access.readingFrame = failure;
 		else f.access.measuring = failure;
 		switch (path) {
 			case "open" -> f.frame(250, true);
@@ -1378,7 +1547,7 @@ class ClientPingRuntimeInteractionTest {
 			case "scroll" -> assertTrue(f.runtime.onMouseScroll(1, 0, -1));
 			case "snapshot" -> assertTrue(f.runtime.selectorSnapshot().isEmpty());
 			case "draw" -> f.runtime.drawSelector(null);
-			case "stay-packet" -> f.runtime.onInventoryPacket(null);
+			case "click", "click-window" -> f.click(720);
 			default -> f.release(720);
 		}
 		f.access.measuring = f.access.readingFrame = () -> {};
@@ -1397,7 +1566,9 @@ class ClientPingRuntimeInteractionTest {
 		assertEquals(preciseReads, f.access.liveRequests.size());
 		assertTrue(f.creates().isEmpty() && f.selects().isEmpty() && removals(f).isEmpty());
 		assertTrue(f.access.toggles.isEmpty() && f.validations.isEmpty());
-		f.press(900); f.frame(1150, true); f.prime(); f.focus("danger", 1160); f.release(1170);
+		f.press(900); f.frame(1150, true); f.prime(); f.focus("danger", 1160);
+		if (path.startsWith("click")) f.click(1160);
+		f.release(1170);
 		assertEquals(1, f.creates().size());
 		assertEquals("danger", f.creates().getFirst().pingType());
 	}
@@ -1714,23 +1885,120 @@ class ClientPingRuntimeInteractionTest {
 		f.assertInventoryExit(request, "opaque");
 		assertTrue(f.creates().isEmpty()); assertEquals(1, f.validations.size());
 	}
-	@Test void enabledInventoryStayKeepsFirstReleaseThenOneTapSelectsBeforeClosingOnce() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		@NotNull Fixture f = new Fixture(); f.openList(); long request = f.request();
-		f.release(700);
 
-		assertTrue(f.selects().isEmpty());
-		assertTrue(f.runtime.selectorSnapshot().isPresent());
-		assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
-		assertFalse(f.access.grabbed, "staying keeps native selector mouse ownership");
-		assertEquals(1, f.inventory.stats().previewChannels());
-		assertTrue(f.runtime.onMouseScroll(1, 0, 1), "scroll ownership remains while staying");
-		int captures = f.access.captures;
+	@ParameterizedTest @ValueSource(booleans = {false, true})
+	void firstRowsArrivingOverBackCannotTurnTheInputIntoARowSelection(boolean clickOnly) {
+		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
+		settings.setWheelControlMode(clickOnly ? WheelControlMode.LEFT_CLICK_ONLY : WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		settings.setSubmenuHoverEnabled(false);
+		@NotNull Fixture f = freeEdgeFixture();
+		f.press(0); f.frame(250, true); f.prime(); f.clickIntoList(260);
+		if (clickOnly) f.release(280);
+		f.frame(300, !clickOnly);
+		assertTrue(f.snapshot().inventory().entries().isEmpty());
+		SpatialInventoryLayout.@NotNull Button back = f.listPanel().backButton(SpatialInventoryLayout.ButtonSizes.DEFAULT);
+		f.moveToPanel(back.centerX(), back.centerY(), 310);
+		assertTrue(f.snapshot().inventoryView().backAffordance().focused());
+		f.inventoryRows(5);
+		if (clickOnly) f.click(330);
+		else f.release(330);
+		assertTrue(f.selects().isEmpty(), () -> "Back submitted " + f.selects().getFirst().entryKey());
+		assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
+		if (clickOnly) {
+			assertFalse(f.snapshot().inventory().open());
+			assertEquals(2, f.snapshot().radial().menus().size(), "Back returns to Details");
+		} else f.assertInventoryExit(f.request(), null);
+	}
 
-		f.press(800); f.release(810);
-		assertEquals(captures, f.access.captures, "a staying tap never recaptures or reopens");
+	@ParameterizedTest @CsvSource({"gutter, true", "gap, true", "intent, true", "revoked, true",
+		"gutter, false", "gap, false", "intent, false", "revoked, false"})
+	void wideningTheListCannotGrantARowActionToAnExteriorInput(@NotNull String region, boolean clickOnly) {
+		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
+		settings.setWheelControlMode(clickOnly ? WheelControlMode.LEFT_CLICK_ONLY : WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		settings.setSubmenuHoverEnabled(false);
+		settings.setContentIntentEnabled(true);
+		@NotNull Fixture f = freeEdgeFixture();
+		f.press(0); f.inventoryRows(itemMenuRowsWithK2()); f.frame(250, true); f.prime(); f.clickIntoList(260);
+		if (clickOnly) f.release(280);
+		f.frame(300, !clickOnly);
+		@NotNull SpatialInventoryLayout panel = f.listPanel();
+		SpatialInventoryLayout.@NotNull Button intent = panel.intentButton(SpatialInventoryLayout.ButtonSizes.DEFAULT, 2);
+		double x = switch (region) {
+			case "gutter" -> panel.rowRight() + 1;
+			case "gap" -> panel.centerX() + panel.width() / 2 + 1;
+			default -> intent.centerX();
+		};
+		f.moveToPanel(x, intent.centerY(), 310);
+		assertFalse(f.snapshot().inventoryView().selectedRowCommittable());
+		assertEquals(region.equals("intent") || region.equals("revoked"), f.snapshot().inventoryView().buttons().intentFocused());
+		f.access.panelWidth = 420; // The former exterior point now lies inside a row.
+		if (region.equals("revoked")) f.inventoryUpdate(320, 10, 2, 2, itemMenuRowsWithoutK2());
+		if (clickOnly) f.click(330);
+		else f.release(330);
+		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
+		if (!clickOnly) f.assertInventoryExit(f.request(), null);
+		else if (region.equals("intent")) assertEquals("ITEM:k2", f.snapshot().inventoryView().retainedRowKey());
+		else {
+			assertTrue(f.menu().menuId().endsWith(":inventory"));
+			assertTrue(f.snapshot().inventoryView().selectedRowCommittable(), "only a subsequent press can use the new row");
+		}
+	}
+
+	@Test void mixedListClickDoesNotSelectUntilPingRelease() {
+		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
+		settings.setWheelControlMode(WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		settings.setSubmenuHoverEnabled(false);
+		@NotNull Fixture f = new Fixture();
+		f.press(0); f.inventoryRows(); f.frame(250, true); f.prime(); f.clickIntoList(260);
+		long request = f.request();
+		assertEquals("ITEM:opaque", f.snapshot().inventory().selectedKey());
+		f.click(280);
+		assertTrue(f.selects().isEmpty()); assertTrue(f.validations.isEmpty());
+		f.release(290);
 		f.assertInventoryExit(request, "opaque");
 		assertTrue(f.creates().isEmpty());
+	}
+
+	@Test void releasedClickOnlyWheelKeepsTheSamePreviewAndSelectsTheLatestScrolledRowBeforeClose() {
+		ClientConfig.HANDLER.getConfig().getSpatialSelector().setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		@NotNull Fixture f = freeEdgeFixture();
+		f.press(0); f.inventoryRows(30); f.frame(250, true); f.prime();
+		SpatialSelectorSession.@NotNull ContentFence fence = f.snapshot().contentFence();
+		long request = f.request();
+		f.release(260); f.clickIntoList(270); f.frame(300, false);
+		assertEquals("ITEM:row2", f.snapshot().inventory().selectedKey());
+		f.scroll(-1, 320);
+		assertEquals("ITEM:row3", f.snapshot().inventory().selectedKey());
+		assertEquals(fence, f.snapshot().contentFence());
+		assertFalse(f.access.grabbed); assertEquals(1, f.inventory.stats().previewChannels());
+		f.inventoryUpdate(330, 10, 2, 2, stoneRows(30));
+		f.click(340);
+		f.assertInventoryExit(request, "row3");
+		assertEquals(10, f.selects().getFirst().baselineId());
+		assertEquals(2, f.selects().getFirst().stateRevision());
+		assertTrue(f.creates().isEmpty()); assertEquals(1, f.access.captures);
+	}
+
+	@Test void clickThatLosesItsItemMenuDuringRefreshCannotSelectTheUnderlyingList() {
+		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
+		settings.setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		settings.setContentIntentEnabled(true);
+		@NotNull Fixture f = freeEdgeFixture();
+		f.press(0); f.inventoryRows(itemMenuRowsWithK2()); f.frame(250, true); f.prime(); f.clickIntoList(260);
+		f.release(280); f.frame(300, false);
+		assertEquals("ITEM:k2", f.snapshot().inventory().selectedKey());
+		SpatialInventoryLayout.@NotNull Button intent = f.listPanel().intentButton(SpatialInventoryLayout.ButtonSizes.DEFAULT, 2);
+		f.moveToPanel(intent.centerX(), intent.centerY(), 310); f.click(320);
+		assertEquals("ITEM:k2", f.snapshot().inventoryView().retainedRowKey());
+		@NotNull String leaf = f.menu().choices().stream().filter(choice -> !choice.back() && !choice.disabled())
+			.findFirst().orElseThrow().id();
+		f.focus(leaf, 330);
+		f.inventoryUpdate(340, 10, 2, 2, itemMenuRowsWithoutK2());
+		f.click(350);
+		assertTrue(f.menu().menuId().endsWith(":inventory"));
+		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
+		f.press(360); f.release(370);
+		f.assertInventoryExit(f.request(), null);
 	}
 
 	/** Opens the list with Ping physically up and returns the last press that extended the virtual hold. */
@@ -1752,36 +2020,6 @@ class ClientPingRuntimeInteractionTest {
 		f.focus(list, extension + 10); f.frame(f.now + dwell, false);
 		assertTrue(f.snapshot().inventory().open());
 		return extension;
-	}
-
-	@ParameterizedTest @ValueSource(booleans = {false, true})
-	void overdueVirtualInventoryWheelGivesThePhysicalPressToTheStayingSession(boolean expiryFrameFirst) {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		@NotNull Fixture f = new Fixture();
-		long extension = openVirtualInventoryList(f, f::inventoryRows);
-		assertEquals("ITEM:opaque", f.snapshot().inventory().selectedKey());
-		long request = f.request();
-		var fence = f.snapshot().contentFence();
-		int captures = f.access.captures;
-		int cancellationSamples = f.access.cancellationSamples;
-
-		long overdue = extension + VIRTUAL_SLICE_MILLIS + 1;
-		if (expiryFrameFirst) f.frame(overdue, false);
-		f.press(overdue);
-		assertEquals(captures, f.access.captures, "the staying tap must not start a new ordinary capture");
-		assertEquals(cancellationSamples, f.access.cancellationSamples, "the staying tap never owns a new Unping snapshot");
-		assertEquals(fence, f.snapshot().contentFence(), "both event orders keep the old selector token and preview");
-		assertEquals(1, f.inventory.stats().previewChannels());
-		assertTrue(f.selects().isEmpty());
-
-		f.release(overdue + 10); f.release(overdue + 11);
-		assertEquals(1, f.selects().size(), "the same tap must commit the old inventory selection, not be dropped");
-		assertEquals(request, f.selects().getFirst().requestId());
-		assertEquals("opaque", f.selects().getFirst().entryKey());
-		assertTrue(f.runtime.selectorSnapshot().isEmpty());
-		assertEquals(0, f.inventory.stats().previewChannels());
-		assertEquals(1, f.creates().size(), "only the first compatibility tap creates a plain ping");
-		assertTrue(removals(f).isEmpty());
 	}
 
 	@ParameterizedTest @ValueSource(strings = {"press", "release"})
@@ -1817,155 +2055,27 @@ class ClientPingRuntimeInteractionTest {
 		assertEquals(1, f.creates().size(), "only the initial tap creates a plain ping");
 	}
 
-	@Test void virtualExpiryHandsScrollingToStayOpenAndAnAppendResumesAtTheEndpoint() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
+	@Test void freeEdgeResumesAtTheEndpointAfterAnAppend() {
 		@NotNull Fixture f = freeEdgeFixture();
-		long deadline = openVirtualInventoryList(f, () -> f.inventoryRows(30)) + VIRTUAL_SLICE_MILLIS;
+		f.openList(30);
 		long request = f.request();
-		f.pushToBottom(deadline - 50);
-		f.frame(deadline, false);
-		f.assertWindow(2);
-		f.frame(deadline + 1, false); // The compatibility slice ends without another onRelease callback.
-		f.frame(deadline + 50, false);
-		f.assertWindow(4);
-		assertTrue(f.selects().isEmpty());
-
-		f.frames(deadline + 100, deadline + 650, false);
+		f.pushToBottom(700);
+		f.frames(750, 1400, true);
 		f.assertWindow(25);
-		f.inventoryUpdate(deadline + 655, 9, 1, 2, List.of(row("appended", 2000)));
+		f.inventoryUpdate(1405, 9, 1, 2, List.of(row("appended", 2000)));
+		f.frame(1425, true);
 		assertEquals(31, f.snapshot().inventory().entries().size());
-		f.assertWindow(25);
-		f.frame(deadline + 675, false);
 		f.assertWindow(26);
 		assertFalse(f.snapshot().inventoryView().selectedRowCommittable());
-		f.press(deadline + 680);
-		f.moveToListY(f.listPanel().rowsBottom() - 2, deadline + 685);
-		f.release(deadline + 690);
+		f.moveToListY(f.listPanel().rowsBottom() - 2, 1430);
+		f.release(1440);
 		f.assertInventoryExit(request, "appended");
-		assertEquals(1, f.creates().size(), "only the initial compatibility tap creates a plain ping");
+		assertTrue(f.creates().isEmpty());
 	}
 
-	@Test void stayingHoldReachingTheFrozenThresholdCancelsWithoutSelectOrCancelMarker() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		Fixture f = new Fixture(); f.openList(); long request = f.request();
-		f.release(700);
-
-		f.press(1000); f.release(1250);
-		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty());
-		assertTrue(removals(f).isEmpty());
-		assertTrue(f.runtime.selectorSnapshot().isEmpty());
-		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
-		assertEquals(0, f.inventory.stats().previewChannels());
-		assertEquals(1, f.sent.stream().filter(p -> p instanceof InventoryC2SPacket c
-			&& c.kind() == InventoryC2SPacket.Kind.CLOSE && c.requestId() == request).count());
-	}
-
-	@Test void frameCancelSwallowsTheRemainingPhysicalReleaseWithoutASecondSubmit() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		Fixture f = new Fixture(); f.openList();
-		f.release(700);
-
-		f.press(1000); f.frame(1250, true);
-		assertTrue(f.selects().isEmpty()); assertTrue(f.runtime.selectorSnapshot().isEmpty());
-		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
-		f.release(1260);
-		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty());
-		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
-	}
-
-	@Test void stayingItemBackReturnsToListAndStaysUntilThatListTapCommits() {
-		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
-		boolean oldContentIntent = settings.isContentIntentEnabled();
-		settings.setContentIntentEnabled(true);
-		settings.setInventorySelectionStayOpenEnabled(true);
-		try {
-			@NotNull Fixture f = freeEdgeFixture(); f.openList(30);
-			long request = f.request();
-			f.scroll(-1, 650);
-			@NotNull SpatialInventoryLayout panel = f.listPanel();
-			double forward = f.snapshot().inventoryView().backLeft() ? 1 : -1;
-			f.move(forward * (panel.width() / 2 + 1), 0, 690);
-			assertFalse(f.snapshot().inventoryView().selectedRowCommittable());
-			f.move(forward * f.snapshot().settings().stroke(), 0, 700);
-			assertTrue(f.snapshot().radial().menus().getLast().menuId().contains(":item:"));
-			assertEquals("ITEM:row3", f.snapshot().inventoryView().retainedRowKey());
-			f.release(710);
-			assertTrue(f.selects().isEmpty()); assertTrue(f.runtime.selectorSnapshot().isPresent());
-
-			@NotNull String back = f.menu().choices().stream().filter(SpatialController.ChoiceView::back).findFirst().orElseThrow().id();
-			f.enterBack(back, 800);
-			assertTrue(f.snapshot().radial().menus().getLast().menuId().endsWith(":inventory"));
-			assertTrue(f.runtime.selectorSnapshot().isPresent(), "item Back to list remains on the staying path");
-			assertTrue(f.selects().isEmpty());
-
-			f.press(1000); f.release(1010);
-			f.assertInventoryExit(request, "row3");
-			assertTrue(f.creates().isEmpty());
-		} finally {
-			settings.setContentIntentEnabled(oldContentIntent);
-			settings.setInventorySelectionStayOpenEnabled(false);
-		}
-	}
-
-	@Test void stayingListBackLeavesInventoryAncestryAndClosesWithoutContentReturn() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		Fixture f = new Fixture(); f.openList();
-		f.release(700);
-
-		var list = f.snapshot();
-		var view = list.inventoryView();
-		var panel = f.access.listGeometry(f.access.selectorStyle).layout(view);
-		double sensitivity = list.settings().virtualPointerSensitivity().doubleValue();
-		f.move(0, (panel.centerY() - list.radial().pointer().y()) / sensitivity, 790);
-		double sign = view.backLeft() ? -1.0 : 1.0;
-		double backX = panel.centerX() + sign * (panel.width() / 2.0 + list.settings().stroke());
-		f.move((backX - f.snapshot().radial().pointer().x()) / sensitivity, 0, 800);
-		f.frame(800 + FIXTURE_BACK_DWELL_MILLIS - 1, false);
-		assertTrue(f.snapshot().inventory().open(), "the staying list waits for Back dwell with gesture awareness off");
-		f.frame(800 + FIXTURE_BACK_DWELL_MILLIS, false);
-		assertTrue(f.runtime.selectorSnapshot().isEmpty());
-		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty());
-		assertTrue(removals(f).isEmpty());
-		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
-	}
-
-	@Test void lifecycleAbortClosesAStayingSelectorAndKeepsItsMouseOwnershipDisposal() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		Fixture f = new Fixture(); f.openList();
-		f.release(700);
-		f.runtime.abortForScreenTransition();
-
-		assertTrue(f.access.screenDisposal);
-		assertTrue(f.runtime.selectorSnapshot().isEmpty());
-		assertEquals(0, f.inventory.stats().previewChannels());
-		f.release(800);
-		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty());
-	}
-
-	@Test void resetRevocationKeepsTheFrozenStayButAnyStaleRowCannotSubmit() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		Fixture f = new Fixture(); f.openList();
-		f.release(700);
-		f.reset(2, Set.of());
-
-		assertTrue(f.runtime.selectorSnapshot().isPresent(),
-			"a same-epoch reset re-fences the view but keeps the frozen Preview request");
-		assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
-		assertFalse(f.access.grabbed, "the staying selector keeps its mouse ownership");
-		f.press(800);
-		f.release(810);
-		assertTrue(f.runtime.selectorSnapshot().isEmpty(), "a stale old-view row cannot submit");
-		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
-		assertTrue(f.access.grabbed);
-		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty());
-		assertTrue(removals(f).isEmpty());
-	}
-
-	@Test void policyPurgeKeepsTheFrozenStayAndReleaseUsesItsGrant() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		Fixture f = new Fixture(); f.openList();
+	@Test void policyPurgeKeepsTheFrozenPreviewAndReleaseUsesItsGrant() {
+		@NotNull Fixture f = new Fixture(); f.openList();
 		long request = f.request();
-		f.release(700);
 		f.runtime.onInventoryPacket(InventoryS2CPacket.policy(7, 100, 1, Set.of("block", "entity")).stamp(100, 1));
 		f.runtime.onInventoryPacket(InventoryS2CPacket.policy(nx.pingwheel.common.presentation.inventory.InventoryResourceKind.FLUID,
 			7, 100, 1, Set.of("block", "entity")).stamp(100, 1));
@@ -1973,7 +2083,6 @@ class ClientPingRuntimeInteractionTest {
 		assertTrue(f.runtime.selectorSnapshot().isPresent(),
 			"POLICY is only a hint and cannot close an accepted Preview grant");
 		assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
-		f.press(800);
 		f.release(810);
 		assertEquals(1, f.selects().size(), "the held release still uses the frozen Preview grant");
 		assertEquals("opaque", f.selects().getFirst().entryKey());
@@ -1981,48 +2090,32 @@ class ClientPingRuntimeInteractionTest {
 		assertTrue(f.creates().isEmpty());
 	}
 	@Test void allInvalidPreviewLanesKeepRetryStatusWhileOneInvalidLaneKeepsTheOtherNavigable() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		Fixture f = new Fixture(); f.openList();
+		@NotNull Fixture f = new Fixture(); f.openList();
 		var fluid = nx.pingwheel.common.presentation.inventory.InventoryResourceKind.FLUID;
 		f.runtime.onInventoryPacket(InventoryS2CPacket.policy(fluid, 7, 100, 1, Set.of("entity_block")));
-		f.release(700);
+		f.clock(700);
 		f.runtime.onInventoryPacket(InventoryS2CPacket.data(fluid, InventoryS2CPacket.Kind.PREVIEW, 7, f.request(), null, 9, 1, 1, 0, 1,
 			false, InventoryS2CPacket.Status.INVALID, 0, List.of()).stamp(100, 1));
+		f.frame(700, true);
 		assertTrue(f.runtime.selectorSnapshot().isPresent()); assertTrue(f.snapshot().inventory().open());
 		assertEquals("ITEM:opaque", f.snapshot().inventory().selectedKey());
 		f.runtime.onInventoryPacket(InventoryS2CPacket.data(InventoryS2CPacket.Kind.PREVIEW, 7, f.request(), null, 10, 2, 2, 0, 1,
 			false, InventoryS2CPacket.Status.INVALID, 0, List.of(), nx.pingwheel.common.presentation.inventory.InventoryFailureReason.SOURCE_CHANGED).stamp(100, 1));
+		f.frame(700, true);
 		assertTrue(f.runtime.selectorSnapshot().isPresent()); assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
 		assertTrue(f.snapshot().inventoryView().open()); assertTrue(f.snapshot().inventoryView().rows().isEmpty());
 		assertEquals(net.minecraft.network.chat.Component.translatable("pingforit.inventory.retry",
 			net.minecraft.network.chat.Component.translatable(nx.pingwheel.common.presentation.inventory.InventoryFailureReason.SOURCE_CHANGED.translationKey()), 1),
 			f.snapshot().inventoryView().statusMessage());
-		long retired = f.request(); f.clock.value = 5_700; f.inventory.tick(true); f.frame(5_700, false);
+		long retired = f.request(); f.clock.value = 5_700; f.inventory.tick(true); f.frame(5_700, true);
 		assertNotEquals(retired, f.request()); assertTrue(f.snapshot().inventoryView().open());
 		assertTrue(f.snapshot().inventoryView().rows().isEmpty()); assertFalse(f.snapshot().inventoryView().selectedRowCommittable());
-		f.press(5_800); f.release(5_810);
+		f.release(5_810);
 		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty());
 	}
 
-	@Test void revokingWhileAStayingTapIsHeldSwallowsItsRemainingRelease() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		Fixture f = new Fixture(); f.openList();
-		f.release(700);
-		f.press(800);
-		f.reset(2, Set.of());
-
-		assertTrue(f.runtime.selectorSnapshot().isPresent(),
-			"a same-epoch reset cannot revoke the frozen request under a held stay tap");
-		f.release(810);
-		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty());
-		assertTrue(f.runtime.selectorSnapshot().isEmpty(), "the swallowed release closes without submitting");
-		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
-		assertTrue(removals(f).isEmpty());
-	}
-
-	@Test void legitimateUpdatingPreviewWithoutRowsKeepsTheStayingListOpen() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		Fixture f = new Fixture();
+	@Test void legitimateUpdatingPreviewWithoutRowsAllowsListEntry() {
+		@NotNull Fixture f = new Fixture();
 		f.press(0); f.frame(250, true); f.prime();
 		f.enter("content", 260);
 		String list = f.menu().choices().stream().filter(choice -> choice.id().endsWith(":inventory")).findFirst().orElseThrow().id();
@@ -2031,8 +2124,8 @@ class ClientPingRuntimeInteractionTest {
 		assertTrue(f.snapshot().inventory().entries().isEmpty(), "the preview is still legitimately loading");
 
 		f.release(700);
-		assertTrue(f.runtime.selectorSnapshot().isPresent());
-		assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
+		assertTrue(f.selects().isEmpty());
+		assertTrue(f.creates().isEmpty());
 	}
 
 	@Test void captureFreezesIndependentPointerWheelAndEdgeSettingsBeforeListEntry() {
@@ -2071,9 +2164,8 @@ class ClientPingRuntimeInteractionTest {
 	}
 
 	@ParameterizedTest @ValueSource(booleans = {false, true})
-	void freeFractionalWheelReleasesTheNewlyExposedRowImmediatelyOrAfterStayOpenReveal(boolean stay) {
+	void freeFractionalWheelReleasesTheNewlyExposedRowImmediatelyOrAfterReveal(boolean afterReveal) {
 		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
-		settings.setInventorySelectionStayOpenEnabled(stay);
 		settings.setReduceMotion(false);
 		@NotNull Fixture f = new Fixture();
 		f.openList(30);
@@ -2088,24 +2180,21 @@ class ClientPingRuntimeInteractionTest {
 		assertEquals(pointer, f.snapshot().radial().pointer());
 		assertEquals("ITEM:row5", f.snapshot().inventory().selectedKey());
 		assertTrue(f.snapshot().inventoryView().selectedRowCommittable());
-		f.release(1020);
-		if (stay) {
-			assertTrue(f.selects().isEmpty());
-			f.frame(1120, false);
+		if (afterReveal) {
+			f.frame(1120, true);
 			double revealing = f.snapshot().inventory().windowStart();
 			assertTrue(revealing > 0.5 && revealing < 1, "the partly visible row is still sliding into view");
-			f.frame(1220, false);
+			f.frame(1220, true);
 			f.assertWindow(1);
 			assertEquals(pointer, f.snapshot().radial().pointer());
-			f.press(1230); f.release(1240);
 		}
+		f.release(f.now);
 		f.assertInventoryExit(request, "row5");
 		assertTrue(f.creates().isEmpty());
 	}
 
-	@ParameterizedTest @CsvSource({"left, false", "right, false", "header, false", "footer, false", "left, true", "right, true"})
-	void freeReleaseOffTheRowsClosesWithoutUsingTheLastHit(@NotNull String region, boolean stay) {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(stay);
+	@ParameterizedTest @ValueSource(strings = {"left", "right", "header", "footer"})
+	void freeReleaseOffTheRowsClosesWithoutUsingTheLastHit(@NotNull String region) {
 		@NotNull Fixture f = freeEdgeFixture();
 		f.openList(30);
 		long request = f.request();
@@ -2121,11 +2210,6 @@ class ClientPingRuntimeInteractionTest {
 		}
 		assertFalse(f.snapshot().inventoryView().selectedRowCommittable());
 		f.release(750);
-		if (stay) {
-			assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
-			assertTrue(f.selects().isEmpty());
-			f.press(800); f.release(810);
-		}
 		f.assertInventoryExit(request, null);
 		assertTrue(f.creates().isEmpty());
 	}
@@ -2336,15 +2420,12 @@ class ClientPingRuntimeInteractionTest {
 		assertTrue(f.creates().isEmpty());
 	}
 
-	@Test void losingFocusBeforeAStayingTapReleaseAbortsEvenOverAValidRow() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
+	@Test void losingFocusBeforeReleaseAbortsEvenOverAValidRow() {
 		@NotNull Fixture f = freeEdgeFixture();
 		f.openList(30);
 		f.pushToBottom(700);
-		f.release(710);
-		f.frame(750, false);
+		f.frame(750, true);
 		f.moveToListY(f.listPanel().centerY(), 760);
-		f.press(770);
 		assertTrue(f.snapshot().inventoryView().selectedRowCommittable());
 		f.access.focus = false;
 		f.release(780);
@@ -2521,106 +2602,43 @@ class ClientPingRuntimeInteractionTest {
 		f.assertWindow(4);
 	}
 
-	@Test void stayPacketRefreshAppliesPreviewWithoutAdvancingTheEdgeClock() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		@NotNull Fixture f = freeEdgeFixture();
-		f.openList(30);
-		f.release(650);
-		assertTrue(f.runtime.selectorSnapshot().isPresent());
-		f.pushToBottom(700);
-		f.frame(750, false);
-		f.assertWindow(2);
-
-		f.inventoryUpdate(790, 9, 1, 2, List.of(row("row4", 555)));
-		assertEquals(555L, f.snapshot().inventoryView().rows().stream()
-			.filter(value -> value.key().equals("ITEM:row4")).findFirst().orElseThrow().count());
-		f.assertWindow(2);
-		assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
-
-		f.frame(800, false);
-		f.assertWindow(4);
-	}
-
 	@ParameterizedTest @CsvSource({"-1, 799, false", "1, 800, false", "-1, 801, false", "1, 801, true"})
 	void freeEdgeScrollsOnEitherSideThroughTheFormerIdleLimitAndAStall(int side, int idleMillis, boolean frameAtLimit) {
 		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
-		settings.setInventorySelectionStayOpenEnabled(true);
 		settings.setStroke(40); settings.setDeadzone(24);
 		@NotNull Fixture f = freeEdgeFixture();
 		f.openList(30);
-		f.release(650);
 		@NotNull SpatialInventoryLayout panel = f.listPanel();
 		f.moveToListY(panel.rowsBottom() + 10, 700);
 		f.move(side * (panel.width() / 2 + 30), 0, 700); // Side intent, short of the navigation stroke.
-		f.frame(750, false);
+		f.frame(750, true);
 		f.assertWindow(0.3); // The entire 50 ms counts at 3 rows/s times the held 2x rate.
-		f.frames(800, 1450, false);
+		f.frames(800, 1450, true);
 		f.assertWindow(4.5);
-		if (frameAtLimit) f.frame(1500, false);
+		if (frameAtLimit) f.frame(1500, true);
 		// Extend the push within the same constant-speed region, without restarting the clock.
 		f.moveToPanel(panel.centerX(), panel.rowsBottom() + 20, 700 + idleMillis);
-		f.frame(1525, false);
+		f.frame(1525, true);
 		double afterExtension = frameAtLimit ? 4.95 : 4.8; // 75 ms over two frames or one capped 50 ms frame.
 		f.assertWindow(afterExtension);
 		f.pushToBottom(1525);
-		f.frame(2525, false);
+		f.frame(2525, true);
 		f.assertWindow(afterExtension + 2);
-		f.frame(2575, false);
+		f.frame(2575, true);
 		f.assertWindow(afterExtension + 4);
 	}
 
-	@ParameterizedTest @ValueSource(booleans = {false, true})
-	void stayOpenReleaseWheelAndRePressKeepTheEdgeRunningUntilTheFinalHit(boolean returnToRows) {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
-		@NotNull Fixture f = freeEdgeFixture();
-		f.openList(30);
-		long request = f.request();
-		f.pushToBottom(700);
-		f.frame(725, true);
-		f.assertWindow(1);
-		f.release(750);
-		assertTrue(f.runtime.selectorSnapshot().isPresent());
-		assertTrue(f.selects().isEmpty());
-		f.assertWindow(1); // A raw edge is not a frame.
-		f.frame(775, false);
-		f.assertWindow(3);
-		f.move(0, 10, 780); // Saturated at the bottom pixel.
-		f.scroll(0.5, 790);
-		f.assertWindow(2.5);
-		f.frame(825, false);
-		f.assertWindow(4.5);
-
-		f.press(850);
-		assertEquals(PingInteractionPhase.WHEEL_OPEN, f.runtime.phase());
-		assertTrue(f.selects().isEmpty());
-		f.assertWindow(4.5);
-		f.frame(875, false); // A stale key-up frame cannot terminate the tap.
-		f.assertWindow(6.5);
-		f.frames(925, 975, true);
-		f.assertWindow(10.5);
-		if (returnToRows) {
-			@NotNull SpatialInventoryLayout panel = f.listPanel();
-			f.moveToListY(panel.rowsTop() + 2 * panel.rowHeight(), 990);
-		}
-		f.release(1099); // One millisecond short of the frozen cancellation threshold.
-		f.assertInventoryExit(request, returnToRows ? "row12" : null);
-		assertTrue(f.creates().isEmpty());
-	}
-
-	@Test void stayingShortTapRefreshesCurrentPreviewBeforeSelectAndClose() {
-		ClientConfig.HANDLER.getConfig().getSpatialSelector().setInventorySelectionStayOpenEnabled(true);
+	@Test void freeListReleaseRefreshesCurrentPreviewBeforeSelectAndClose() {
 		@NotNull Fixture f = new Fixture();
 		f.openList();
 		long request = f.request();
-		f.release(650);
-		f.press(700);
 		f.clock(705);
 		f.inventory.accept(InventoryS2CPacket.data(InventoryS2CPacket.Kind.PREVIEW, 7, request, null, 10, 2, 2, 0, 1, true,
 			InventoryS2CPacket.Status.READY, 0, List.of(row("opaque", 42))).stamp(100, 1));
 		f.release(710);
 		f.assertInventoryExit(request, "opaque");
 		@NotNull InventoryC2SPacket selected = f.selects().getFirst();
-		assertEquals(10, selected.baselineId(), "the short tap validated the live preview before dispatch");
+		assertEquals(10, selected.baselineId(), "release validated the live preview before dispatch");
 		assertEquals(2, selected.stateRevision());
 		assertTrue(f.creates().isEmpty());
 	}
@@ -2638,8 +2656,39 @@ class ClientPingRuntimeInteractionTest {
 		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty()); assertEquals(0, f.inventory.stats().previewChannels());
 	}
 	@Test void policyResetImmediatelyBeforeListReleaseBlocksOldOpaqueReferenceWithoutPlainRetry() {
-		Fixture f = new Fixture(); f.openList(); f.reset(2, Set.of()); f.release(700);
+		@NotNull Fixture f = new Fixture(); f.openList(); f.reset(2, Set.of());
+		assertTrue(f.runtime.selectorSnapshot().isPresent(), "a same-epoch reset keeps the frozen Preview request");
+		assertFalse(f.access.grabbed);
+		f.release(700);
 		assertTrue(f.selects().isEmpty()); assertTrue(f.creates().isEmpty()); assertTrue(f.runtime.selectorSnapshot().isEmpty());
+		assertTrue(removals(f).isEmpty()); assertTrue(f.access.grabbed);
+	}
+
+	@ParameterizedTest @ValueSource(booleans = {false, true})
+	void releasedClickOnlyWheelRefreshesPreciseAndConfirmsOnlyThePaintedCandidate(boolean releaseBeforeEntry) {
+		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
+		settings.setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		int previousPeriod = settings.getPreciseCapturePeriodTicks();
+		try {
+			settings.setPreciseCapturePeriodTicks(1);
+			@NotNull Fixture f = new Fixture();
+			f.press(0); f.frame(250, true); f.prime();
+			if (releaseBeforeEntry) f.release(260);
+			f.access.snapshot = STONE;
+			f.clickChoice("precise", 270);
+			assertEquals(1, f.access.liveRequests.size(), "navigation starts the first live cast immediately");
+			if (!releaseBeforeEntry) f.release(275);
+			f.clickChoice("precise:block", 280);
+			assertTrue(f.creates().isEmpty(), "a capture without paint cannot be confirmed");
+			f.paint();
+			f.access.snapshot = TargetSnapshotFactory.block(DIMENSION, 20, 5, 6, "minecraft:stone", false, BlockFace.SOUTH);
+			f.tick(300);
+			assertEquals(2, f.access.liveRequests.size());
+			f.click(310); f.tick(350);
+			assertEquals(1, f.creates().size()); assertEquals(STONE.target(), f.creates().getFirst().target());
+			assertEquals(2, f.access.liveRequests.size(), "neither confirmation nor the next tick re-casts");
+			assertEquals(1, f.access.captures);
+		} finally { settings.setPreciseCapturePeriodTicks(previousPeriod); }
 	}
 	@Test void preciseReleaseConsumesPaintedLiveCandidateWithoutOrdinaryRecaptureOrReleaseCast() {
 		Fixture f = new Fixture(); f.access.supplements = List.of(STONE); f.press(0); f.frame(250, true); f.prime(); f.enter("precise", 260);
@@ -2866,6 +2915,163 @@ class ClientPingRuntimeInteractionTest {
 		f.release(360); assertEquals(0, f.inventory.stats().previewChannels());
 		assertEquals(1, f.sent.stream().filter(p -> p instanceof InventoryC2SPacket c && c.kind() == InventoryC2SPacket.Kind.CLOSE && c.requestId() == current).count());
 	}
+	private static @NotNull Fixture openVirtualWheel(@NotNull WheelControlMode mode) {
+		@NotNull ClientConfig config = ClientConfig.HANDLER.getConfig();
+		config.setLongPressCompatibilityMode(true);
+		config.getSpatialSelector().setWheelControlMode(mode);
+		@NotNull Fixture f = new Fixture();
+		f.press(0); f.release(10); f.access.snapshot = STONE;
+		f.press(115); f.release(116); f.press(230); f.release(231);
+		f.frame(250, false); f.prime(); f.focus("danger", 260);
+		assertTrue(f.runtime.hasCompatibilityState());
+		assertEquals(1, f.creates().size(), "only the initial ordinary Ping may dispatch");
+		return f;
+	}
+
+	private static @NotNull Fixture virtualWheelOverInventory(@NotNull WheelControlMode mode) {
+		@NotNull ClientConfig config = ClientConfig.HANDLER.getConfig();
+		config.setLongPressCompatibilityMode(true);
+		config.getSpatialSelector().setWheelControlMode(mode);
+		config.getSpatialSelector().setSubmenuHoverEnabled(false);
+		@NotNull Fixture f = new Fixture();
+		f.press(0); f.release(10); f.press(115); f.release(116); f.press(230); f.release(231);
+		f.inventoryRows(5); f.frame(250, false); f.prime(); f.clickChoice("content", 260);
+		@NotNull String list = f.menu().choices().stream().filter(choice -> choice.id().endsWith(":inventory"))
+			.findFirst().orElseThrow().id();
+		f.focus(list, 340); f.frame(355, false);
+		assertEquals(list, f.menu().focusId());
+		return f;
+	}
+
+	@Test void overdueMixedClickReleasesTheVirtualWheelBeforeNavigatingIntoInventory() {
+		@NotNull Fixture f = virtualWheelOverInventory(WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		f.click(356);
+		@NotNull PingInteractionPhase afterClick = f.runtime.phase();
+		f.frame(357, false);
+		assertTrue(f.selects().isEmpty(), () -> afterClick + " after click, then submitted " + f.selects().getFirst().entryKey());
+		assertEquals(PingInteractionPhase.IDLE, afterClick);
+		assertEquals(1, f.creates().size()); assertFalse(f.runtime.hasCompatibilityState());
+	}
+
+	@Test void exactSliceMixedClickCanNavigateButDoesNotExtendTheVirtualHold() {
+		@NotNull Fixture f = virtualWheelOverInventory(WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		f.click(355);
+		assertTrue(f.snapshot().inventory().open()); assertTrue(f.selects().isEmpty());
+		f.frame(356, false);
+		f.assertInventoryExit(f.request(), "row2");
+		assertEquals(1, f.creates().size());
+	}
+
+	@Test void overdueClickOnlyPressEndsVirtualRecognitionThenNavigatesTheSameWheel() {
+		@NotNull Fixture f = virtualWheelOverInventory(WheelControlMode.LEFT_CLICK_ONLY);
+		SpatialSelectorSession.@NotNull ContentFence fence = f.snapshot().contentFence();
+		f.click(356);
+		assertFalse(f.runtime.hasCompatibilityState());
+		assertTrue(f.snapshot().inventory().open()); assertEquals(fence, f.snapshot().contentFence());
+		f.frame(357, false);
+		assertTrue(f.selects().isEmpty());
+		f.click(360);
+		f.assertInventoryExit(f.request(), "row2");
+		assertEquals(1, f.creates().size());
+	}
+
+	@ParameterizedTest @ValueSource(booleans = {false, true})
+	void clickOnlyVirtualExpiryAdvancesEdgeScrollingOnlyOnRenderFrames(boolean clickFirst) {
+		@NotNull ClientConfig config = ClientConfig.HANDLER.getConfig();
+		config.setLongPressCompatibilityMode(true);
+		config.getSpatialSelector().setWheelControlMode(WheelControlMode.LEFT_CLICK_ONLY);
+		@NotNull Fixture f = freeEdgeFixture();
+		f.press(0); f.release(10); f.press(115); f.release(116); f.press(230); f.release(231);
+		f.inventoryRows(30); f.frame(250, false); f.prime(); f.clickIntoList(260); f.frame(300, false);
+		SpatialSelectorSession.@NotNull ContentFence fence = f.snapshot().contentFence();
+		long request = f.request();
+		assertEquals("ITEM:row2", f.snapshot().inventory().selectedKey());
+		f.pushToBottom(305);
+		f.frame(355, false);
+		assertTrue(f.runtime.hasCompatibilityState(), "the last press is exactly one slice old");
+		f.assertWindow(2);
+		if (clickFirst) {
+			f.click(380); // Empty space below the rows: observe expiry without presenting a frame.
+			assertFalse(f.runtime.hasCompatibilityState());
+			f.assertWindow(2);
+		}
+		f.frame(405, false);
+		assertFalse(f.runtime.hasCompatibilityState());
+		f.assertWindow(4);
+		f.frame(455, false);
+		f.assertWindow(6);
+		assertEquals(fence, f.snapshot().contentFence());
+		assertFalse(f.access.grabbed); assertEquals(1, f.inventory.stats().previewChannels());
+		f.press(460); f.release(461);
+		f.assertInventoryExit(request, null);
+		assertEquals(1, f.creates().size()); assertEquals(2, f.access.captures);
+	}
+
+	@Test void overdueMixedClickStillConfirmsThePreviouslyFocusedLeafExactlyOnce() {
+		@NotNull Fixture f = openVirtualWheel(WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		f.click(356);
+		assertEquals(2, f.creates().size()); assertEquals("danger", f.creates().getLast().pingType());
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
+		f.frame(357, false); f.release(360);
+		assertEquals(2, f.creates().size()); assertFalse(f.runtime.hasCompatibilityState());
+	}
+
+	@Test void mixedVirtualWheelConfirmsItsNavigatedLeafOnlyAfterTheSliceExpires() {
+		@NotNull Fixture f = openVirtualWheel(WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		f.clickChoice("intent", 270); f.clickChoice("intent:attention", 280);
+		f.frame(355, false);
+		assertEquals(1, f.creates().size());
+		f.frame(356, false); f.release(370);
+		assertEquals(2, f.creates().size()); assertEquals(STONE.target(), f.creates().getLast().target());
+		assertEquals("attention", f.creates().getLast().pingType());
+		assertFalse(f.runtime.hasCompatibilityState());
+	}
+
+	@ParameterizedTest @ValueSource(booleans = {false, true})
+	void virtualClickOnlyHoldIncludesTheExactSliceAndTheFirstLaterPressOnlyCancels(boolean expiryFrameFirst) {
+		@NotNull Fixture f = openVirtualWheel(WheelControlMode.LEFT_CLICK_ONLY);
+		SpatialSelectorSession.@NotNull ContentFence fence = f.snapshot().contentFence();
+		long request = f.request();
+		f.press(355); f.release(356); // Exactly one 125 ms slice from 230.
+		f.frame(480, false);
+		assertEquals(fence, f.snapshot().contentFence());
+		assertTrue(f.runtime.hasCompatibilityState());
+		if (expiryFrameFirst) {
+			f.frame(481, false);
+			assertEquals(fence, f.snapshot().contentFence(), "expiry releases the virtual hold, not the wheel");
+			assertFalse(f.runtime.hasCompatibilityState());
+		}
+		f.press(482);
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
+		f.release(490); f.frame(500, false);
+		f.assertInventoryExit(request, null);
+		assertEquals(1, f.creates().size()); assertEquals(2, f.access.captures); assertEquals(2, f.access.cancellationSamples);
+		assertFalse(f.runtime.hasCompatibilityState());
+	}
+
+	@Test void clickDuringAVirtualHoldEndsTheSequenceBeforeItsPhysicalReleaseOrDeadline() {
+		@NotNull Fixture f = openVirtualWheel(WheelControlMode.LEFT_CLICK_ONLY);
+		f.press(300); f.click(310);
+		assertFalse(f.runtime.hasCompatibilityState());
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
+		f.release(320);
+		assertEquals(2, f.creates().size()); assertEquals(STONE.target(), f.creates().getLast().target());
+		assertEquals("danger", f.creates().getLast().pingType());
+		f.press(350); f.release(360); f.frame(500, false);
+		assertEquals(3, f.creates().size(), "an adjacent fresh tap cannot extend an already confirmed hold");
+		assertEquals("attention", f.creates().getLast().pingType());
+		assertEquals(3, f.access.captures);
+	}
+
+	@Test void disablingCompatibilityAtTheClickBoundaryAbortsInsteadOfConfirming() {
+		@NotNull Fixture f = openVirtualWheel(WheelControlMode.LEFT_CLICK_ONLY);
+		ClientConfig.HANDLER.getConfig().setLongPressCompatibilityMode(false);
+		f.click(300);
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
+		assertFalse(f.runtime.hasCompatibilityState());
+		assertEquals(1, f.creates().size()); assertEquals(1, f.validations.size());
+	}
+
 	@Test void rapidReceiptBackdatesOnlyTimeAndKeepsSecondPhysicalRay() {
 		ClientConfig.HANDLER.getConfig().setLongPressCompatibilityMode(true);
 		Fixture f = new Fixture(); f.press(0); f.release(10); assertEquals(1, f.creates().size());

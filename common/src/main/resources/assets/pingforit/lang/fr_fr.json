@@ -75,6 +75,8 @@
 	"pingforit.inventory.tracking_failed": "[pingforit] Impossible de créer la cible de suivi : %s",
 	"key.category.pingforit.name": "Ping For It",
 	"key.pingforit.ping_location": "Localisation du Ping",
+	"key.pingforit.wheel_left_click": "Clic gauche dans la roue",
+	"pingforit.wheel.key_conflict": "[Ping for It] Ping et « Clic gauche dans la roue » sont associés à la même touche. Cela peut entraîner un comportement inattendu.",
 	"key.pingforit.toggle_mark_transparent_blocks": "Basculer le marquage des blocs transparents",
 	"key.pingforit.toggle_mark_blacklisted_targets": "Marquer les cibles de la liste noire",
 	"key.pingforit.toggle_mark_fluids": "Marquer les fluides",
@@ -222,6 +224,9 @@
 	"value.pingforit.voxel_shape_only": "VoxelShape uniquement",
 	"value.pingforit.full_mapping": "Mappage complet",
 	"value.pingforit.free": "Libre",
+	"value.pingforit.ping_key_only": "Touche Ping seule",
+	"value.pingforit.ping_key_and_left_click": "Touche Ping + clic gauche",
+	"value.pingforit.left_click_only": "Clic gauche seul",
 	"value.pingforit.hidden": "Caché",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -449,6 +454,13 @@
   ,"presentation.pingforit.yes": "Oui"
   ,"presentation.pingforit.no": "Non"
   ,"settings.pingforit.group.spatial_selector": "Gestes du sélecteur spatial"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode": "Commandes de la roue"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.tooltip": "Maintenez Ping pour ouvrir la roue. Choisissez comment naviguer et valider. Vous pouvez réassigner « Clic gauche dans la roue » dans les contrôles.\nLes deux modes avec clic passent l’inventaire en mode Libre. Revenir au mode précédent ne rétablit pas le mappage complet."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Survolez une option pour ouvrir un sous-menu ou revenir en arrière. Vous pouvez aussi activer les gestes. Relâchez Ping pour valider."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "Le clic gauche dans la roue sert uniquement à ouvrir un sous-menu ou à revenir en arrière. Relâchez Ping pour valider."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Faites un clic gauche pour naviguer ou valider, même en maintenant Ping. La roue reste ouverte quand vous relâchez Ping. Pour annuler, appuyez à nouveau sur Ping ou cliquez au centre."
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Ouvrir les sous-menus au survol"
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled.tooltip": "Désactivé : cliquez pour ouvrir un sous-menu ou revenir en arrière.\nActivé : vous pouvez aussi laisser le pointeur sur le cercle extérieur ou au-delà, ou sur les boutons Retour et Intention de l’inventaire."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled": "Geste sans appui long"
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled.tooltip": "Maintenir Ping et bouger pour ouvrir le menu avant la fin du maintien habituel ; le mode de compatibilité désactive cette option.\nDésactivé : ouvrir avec le maintien normal.\nActivé : après le maintien minimal, bouger pour ouvrir plus tôt."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_millis": "Maintien minimal du geste : %s"
@@ -456,9 +468,9 @@
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity": "Sensibilité du pointeur virtuel : %s"
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity.tooltip": "Distance parcourue par le pointeur du sélecteur selon le mouvement de la souris.\nDiminuer : ajuster la position avec plus de précision.\nAugmenter : aller plus loin avec un mouvement de souris plus court."
   ,"settings.pingforit.spatial_selector.deadzone": "Zone morte centrale : %s"
-  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "Zone centrale d'annulation et distance à parcourir latéralement dans la liste d'inventaire.\nDiminuer : zone d'annulation plus petite ; le déplacement latéral se déclenche plus tôt.\nAugmenter : zone d'annulation plus grande ; le déplacement latéral demande plus de distance."
+  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "Aucune option n’est sélectionnée dans le cercle central. En mode « Touche Ping seule », la même zone morte s’applique sur les côtés de la liste d’inventaire.\nDiminuer : atteindre les options plus vite.\nAugmenter : éviter les sélections accidentelles."
   ,"settings.pingforit.spatial_selector.stroke": "Longueur du trait d'entrée : %s"
-  ,"settings.pingforit.spatial_selector.stroke.tooltip": "Distance à parcourir pour entrer dans un sous-menu ou se déplacer latéralement dans la liste d'inventaire. Cette distance est aussi le seuil à partir duquel le temps de survol de Retour commence ; redescendre en dessous l'annule.\nDiminuer : entrer ou naviguer plus tôt.\nAugmenter : exiger plus de mouvement."
+  ,"settings.pingforit.spatial_selector.stroke.tooltip": "Définit le cercle extérieur pour le survol et, en mode « Touche Ping seule », la distance des gestes latéraux dans l’inventaire.\nEn mode « Clic gauche seul », si une option propose aussi un sous-menu, cliquez entre les cercles pour exécuter l’action, ou sur le cercle extérieur ou au-delà pour ouvrir le sous-menu.\nDiminuer : atteindre le cercle plus vite.\nAugmenter : espacer les cercles."
   ,"settings.pingforit.spatial_selector.dwell_millis": "Pause d'entrée : %s"
   ,"settings.pingforit.spatial_selector.dwell_millis.tooltip": "Temps de pause sur une option avant l'ouverture de son sous-menu.\nDiminuer : ouvrir plus tôt.\nAugmenter : exiger une pause plus longue."
   ,"settings.pingforit.spatial_selector.gesture_awareness_enabled": "Détection des gestes"
@@ -474,7 +486,7 @@
   ,"settings.pingforit.spatial_selector.back_gesture_awareness_disabled": "Le retour ignore la détection des gestes"
   ,"settings.pingforit.spatial_selector.back_gesture_awareness_disabled.tooltip": "Si le retour utilise la détection des gestes.\nDésactivé : un geste peut déclencher le retour avant la fin du temps de survol.\nActivé : le retour exige toujours le temps de survol défini."
   ,"settings.pingforit.spatial_selector.hover_millis": "Délai du retour par survol : %s"
-  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "Durée de survol de Retour avant de revenir. Le temps de survol ne commence qu'à partir de la longueur du trait d'entrée ; redescendre en dessous l'annule.\nDiminuer : revenir plus vite.\nAugmenter : exiger un survol plus long.\nLa valeur « Suivre le réglage de pause d'entrée » utilise la pause d'entrée actuelle."
+  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "Durée de survol de Retour avant de revenir. Sur la roue, le délai commence au cercle extérieur et se réinitialise si vous revenez à l’intérieur.\nDiminuer : revenir plus vite.\nAugmenter : exiger un survol plus long.\n« Suivre le réglage de pause d'entrée » utilise la pause d'entrée actuelle."
   ,"settings.pingforit.spatial_selector.show_trail": "Afficher la trace du geste"
   ,"settings.pingforit.spatial_selector.show_trail.tooltip": "Afficher une trace qui suit le pointeur et l'option sélectionnée.\nDésactivé : masquer la trace.\nActivé : afficher la trace."
   ,"settings.pingforit.spatial_selector.reduce_motion": "Réduire les mouvements du sélecteur"
@@ -619,8 +631,6 @@
   ,"settings.pingforit.double_click_danger_window_millis.tooltip": "Écart maximal entre deux clics pour un ping Danger répété.\nDiminuer : cliquer plus vite.\nAugmenter : autoriser des clics plus lents."
   ,"settings.pingforit.double_click_danger_angle_degrees": "Angle de danger de double-clic : %s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "De combien la souris peut tourner entre deux clics pendant un Danger répété ; 0 désactive ce geste.\nDiminuer : garder une visée plus stable.\nAugmenter : autoriser un plus grand mouvement de souris."
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "Garder la sélection d'inventaire ouverte"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Quand vous relâchez la touche Ping, la liste ou le menu de marquage reste ouvert. Appuyez brièvement sur Ping pour marquer votre choix. Maintenez la touche enfoncée pour annuler."
   ,"settings.pingforit.scope.client.tooltip": "Modifier les paramètres de ce client."
   ,"settings.pingforit.scope.server.tooltip": "Consulter les paramètres du serveur ; leur modification exige le niveau de permission 3."
   ,"settings.pingforit.navigation.back.tooltip": "Revenir à la vue d'ensemble de cette section."

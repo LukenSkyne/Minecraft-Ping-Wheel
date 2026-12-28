@@ -6,6 +6,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import nx.pingwheel.common.config.ClientConfigBounds;
@@ -52,19 +53,6 @@ public final class LongPressCompatibilityController {
 		 * re-sampled later.
 		 */
 		Optional<FrozenPingPress> captureWheelPress();
-
-		/**
-		 * Checks first-release admission without changing the selector.
-		 * @return whether releasing the current wheel will retain its inventory session
-		 */
-		default boolean willReleaseKeepInventoryOpen() { return false; }
-
-		/**
-		 * Routes a physical down edge after the previous wheel's release.
-		 * @param rawPressTimestamp the original monotonic time of the down edge
-		 * @return whether the inventory input path consumed the edge
-		 */
-		default boolean handleInventoryStayOpenPress(long rawPressTimestamp) { return false; }
 
 		Optional<PingInteractionAction> release();
 
@@ -253,20 +241,13 @@ public final class LongPressCompatibilityController {
 		@Nullable Candidate activeCandidate = candidate;
 		if (activeCandidate != null) {
 			long threshold = effectiveSliceMillis();
+			if (activeCandidate.extend(rawPressTimestamp, threshold)) return Optional.empty();
 
-			if (withinGap(rawPressTimestamp, activeCandidate.lastPressTimestamp, threshold)) {
-				activeCandidate.lastPressTimestamp = rawPressTimestamp;
-				activeCandidate.count = incrementCount(activeCandidate.count);
-				return Optional.empty();
-			}
-
-			// Only an edge that can start a fresh hold needs a snapshot. Take it
-			// before the old release can change the marker store.
-			boolean willStayOpen = activeCandidate.wheelOpened && port.willReleaseKeepInventoryOpen();
-			Optional<FrozenPingPress> freshPress = willStayOpen ? Optional.empty() : port.captureWheelPress();
+			// Freeze the fresh edge before the old release can change the marker store.
+			@NotNull Optional<@NotNull FrozenPingPress> freshPress = port.captureWheelPress();
 			if (candidate != activeCandidate) return Optional.empty();
 			return terminateCandidate(activeCandidate, rawPressTimestamp, threshold, () -> {
-				if (port.handleInventoryStayOpenPress(rawPressTimestamp) || freshPress.isEmpty()) return Optional.empty();
+				if (freshPress.isEmpty()) return Optional.empty();
 				return startFreshPress(rawPressTimestamp, freshPress.get());
 			});
 		}
@@ -320,6 +301,23 @@ public final class LongPressCompatibilityController {
 		}
 
 		return startFreshPress(rawPressTimestamp, null);
+	}
+
+	/** After mode observation, a click-only wheel accepts extensions but never a fresh capture. */
+	boolean extendVirtualHold(long rawPressTimestamp) {
+		@Nullable Candidate active = candidate;
+		if (active == null) return false;
+		observeRawPressTime(rawPressTimestamp);
+		return active.extend(rawPressTimestamp, effectiveSliceMillis());
+	}
+
+	/** A wheel click observes expiry without extending the sequence or advancing a presentation frame. */
+	void expireVirtualHoldBeforeClick(long now) {
+		@Nullable Candidate active = candidate;
+		if (active == null) return;
+		long threshold = effectiveSliceMillis();
+		if (strictlyBeyondGap(now, active.lastPressTimestamp, threshold))
+			terminateCandidate(active, now, threshold, Optional::empty);
 	}
 
 	/**
@@ -392,7 +390,11 @@ public final class LongPressCompatibilityController {
 			long threshold = effectiveSliceMillis();
 
 			if (strictlyBeyondGap(now, activeCandidate.lastPressTimestamp, threshold)) {
-				return terminateCandidate(activeCandidate, now, threshold, Optional::empty);
+				// Only a wheel that survives release still needs this frame. The continuation
+				// runs after the candidate identity check, never on a reentrant replacement.
+				return terminateCandidate(activeCandidate, now, threshold, () ->
+					activeCandidate.wheelOpened && port.phase() == PingInteractionPhase.WHEEL_OPEN
+						? port.presentFrameOutcome(physicalKeyDown, now).action() : Optional.empty());
 			}
 
 			BaselineOutcome outcome = port.presentFrameOutcome(true, now);
@@ -442,7 +444,15 @@ public final class LongPressCompatibilityController {
 	 */
 	public void abort() {
 		port.abort();
-		clearInteractionState();
+		reset();
+	}
+
+	/** Forget recognition without aborting the baseline, e.g. when a click confirms its wheel. */
+	void reset() {
+		normalInteraction = null;
+		seed = null;
+		candidate = null;
+		deferredPress = null;
 		drainingPreEnableBaseline = false;
 		drainingPreEnableBaselineHeld = false;
 	}
@@ -539,7 +549,8 @@ public final class LongPressCompatibilityController {
 		long now
 	) {
 		Optional<PingInteractionAction> action = outcome.action();
-		if (normalInteraction != null && outcome.menuOpened()) normalInteraction.hasNormalWheel = true;
+		if (normalInteraction == null) return action; // An independent wheel confirmation or abort can re-enter.
+		if (outcome.menuOpened()) normalInteraction.hasNormalWheel = true;
 		if (action.isEmpty()) {
 			if (port.phase() == PingInteractionPhase.WHEEL_OPEN) {
 				// A normal long press has become a wheel interaction and can never
@@ -556,10 +567,7 @@ public final class LongPressCompatibilityController {
 			return action;
 		}
 
-		@Nullable NormalInteraction completed = normalInteraction;
-		if (completed == null) {
-			return action;
-		}
+		@NotNull NormalInteraction completed = normalInteraction;
 
 		// Synchronous release and late asynchronous completion require the same
 		// explicit default-create receipt, never just the shape of an action.
@@ -670,10 +678,7 @@ public final class LongPressCompatibilityController {
 		if (modeObserved && compatibilityEnabled && !enabled) {
 			// A configuration replacement/reset is observed at the next raw event
 			// or frame.  The virtual interaction is always aborted without action.
-			port.abort();
-			clearInteractionState();
-			drainingPreEnableBaseline = false;
-			drainingPreEnableBaselineHeld = false;
+			abort();
 			rawInputReset.run();
 			modeDisabledTransitionObserved = true;
 		}
@@ -691,21 +696,9 @@ public final class LongPressCompatibilityController {
 		modeObserved = true;
 		compatibilityEnabled = enabled;
 
-		if (!enabled) {
-			// Disabled mode retains no compatibility state and delegates directly.
-			clearInteractionState();
-			drainingPreEnableBaseline = false;
-			drainingPreEnableBaselineHeld = false;
-		}
+		if (!enabled) reset();
 
 		return enabled;
-	}
-
-	private void clearInteractionState() {
-		normalInteraction = null;
-		seed = null;
-		candidate = null;
-		deferredPress = null;
 	}
 
 	private void observeRawPressTime(long timestamp) {
@@ -829,6 +822,13 @@ public final class LongPressCompatibilityController {
 			this.firstPressTimestamp = firstPressTimestamp;
 			this.lastPressTimestamp = lastPressTimestamp;
 			this.count = count;
+		}
+
+		private boolean extend(long rawPressTimestamp, long threshold) {
+			if (!withinGap(rawPressTimestamp, lastPressTimestamp, threshold)) return false;
+			lastPressTimestamp = rawPressTimestamp;
+			count = incrementCount(count);
+			return true;
 		}
 	}
 

@@ -84,8 +84,11 @@ public final class SpatialSelectorSettings {
 	public static final @NotNull InventoryInteractionMode DEFAULT_INVENTORY_INTERACTION_MODE =
 		ConfigDefaults.Client.SpatialSelector.INVENTORY_INTERACTION_MODE;
 
-	/** Inventory selection remains closed after the first release unless opted in. */
-	public static final boolean DEFAULT_INVENTORY_SELECTION_STAY_OPEN_ENABLED = ConfigDefaults.Client.SpatialSelector.INVENTORY_SELECTION_STAY_OPEN_ENABLED;
+	/** New configurations use Ping-only and allow mixed-mode hover. */
+	public static final @NotNull WheelControlMode DEFAULT_WHEEL_CONTROL_MODE =
+		ConfigDefaults.Client.SpatialSelector.WHEEL_CONTROL_MODE;
+	public static final boolean DEFAULT_SUBMENU_HOVER_ENABLED =
+		ConfigDefaults.Client.SpatialSelector.SUBMENU_HOVER_ENABLED;
 
 	public static final int MIN_GESTURE_SKIP_HOLD_MILLIS = 25;
 	public static final int MAX_GESTURE_SKIP_HOLD_MILLIS = 200;
@@ -154,7 +157,10 @@ public final class SpatialSelectorSettings {
 	private boolean contentIntentEnabled = ConfigDefaults.Client.SpatialSelector.CONTENT_INTENT_ENABLED;
 	private @Nullable InventoryInteractionMode inventoryInteractionMode =
 		ConfigDefaults.Client.SpatialSelector.INVENTORY_INTERACTION_MODE;
-	private boolean inventorySelectionStayOpenEnabled = ConfigDefaults.Client.SpatialSelector.INVENTORY_SELECTION_STAY_OPEN_ENABLED;
+	/** Left-click modes permanently restrict inventory interaction to Free. */
+	private @Nullable WheelControlMode wheelControlMode = ConfigDefaults.Client.SpatialSelector.WHEEL_CONTROL_MODE;
+	/** Independent mixed-mode hover preference; retained while not in mixed mode. */
+	private boolean submenuHoverEnabled = ConfigDefaults.Client.SpatialSelector.SUBMENU_HOVER_ENABLED;
 	private boolean gestureSkipHoldEnabled = ConfigDefaults.Client.SpatialSelector.GESTURE_SKIP_HOLD_ENABLED;
 	private int gestureSkipHoldMillis = ConfigDefaults.Client.SpatialSelector.GESTURE_SKIP_HOLD_MILLIS;
 	@SerializedName("gestureSelectionModeEnabled")
@@ -186,6 +192,7 @@ public final class SpatialSelectorSettings {
 		inventoryEdgeScrollRate = clampInventoryEdgeScrollRate(inventoryEdgeScrollRate);
 		inventoryWheelSensitivity = clampInventoryWheelSensitivity(inventoryWheelSensitivity);
 		inventoryWheelAcceleration = clampInventoryWheelAcceleration(inventoryWheelAcceleration);
+		wheelControlMode = getWheelControlMode();
 		inventoryInteractionMode = getInventoryInteractionMode();
 	}
 
@@ -252,13 +259,32 @@ public final class SpatialSelectorSettings {
 		return clampInventoryWheelAcceleration(inventoryWheelAcceleration);
 	}
 
-	/** Returns {@link InventoryInteractionMode#FREE} for a missing, null or unknown mode. */
+	/**
+	 * Returns {@link InventoryInteractionMode#FREE} for a missing, null or unknown
+	 * mode, and always in a left-click wheel mode.
+	 */
 	public @NotNull InventoryInteractionMode getInventoryInteractionMode() {
+		if (getWheelControlMode().usesWheelClick()) return InventoryInteractionMode.FREE;
 		return InventoryInteractionMode.effective(inventoryInteractionMode);
 	}
 
 	public void setInventoryInteractionMode(@Nullable InventoryInteractionMode mode) {
-		inventoryInteractionMode = InventoryInteractionMode.effective(mode);
+		inventoryInteractionMode = getWheelControlMode().usesWheelClick()
+			? InventoryInteractionMode.FREE : InventoryInteractionMode.effective(mode);
+	}
+
+	/** Returns {@link WheelControlMode#PING_KEY_ONLY} for a missing, null or unknown mode. */
+	public @NotNull WheelControlMode getWheelControlMode() {
+		return WheelControlMode.effective(wheelControlMode);
+	}
+
+	/**
+	 * Leaving Ping-only permanently changes inventory interaction to Free;
+	 * returning to Ping-only does not restore a previous Full Mapping choice.
+	 */
+	public void setWheelControlMode(@Nullable WheelControlMode mode) {
+		wheelControlMode = WheelControlMode.effective(mode);
+		if (wheelControlMode.usesWheelClick()) inventoryInteractionMode = InventoryInteractionMode.FREE;
 	}
 
 	public static int clampGestureSkipHoldMillis(int value) {
@@ -400,12 +426,12 @@ public final class SpatialSelectorSettings {
 			contentIntentEnabled, gestureSkipHoldEnabled, clampGestureSkipHoldMillis(gestureSkipHoldMillis),
 			clampInventoryMaxWidthFraction(inventoryMaxWidthFraction),
 			clampInventoryMaxHeightFraction(inventoryMaxHeightFraction),
-			inventorySelectionStayOpenEnabled,
 			clampVirtualPointerSensitivity(virtualPointerSensitivity), highContrastEnabled,
 			gestureAwarenessEnabled, getInventoryInteractionMode(),
 			clampInventoryEdgeScrollRate(inventoryEdgeScrollRate),
 			clampInventoryWheelSensitivity(inventoryWheelSensitivity),
-			clampInventoryWheelAcceleration(inventoryWheelAcceleration));
+			clampInventoryWheelAcceleration(inventoryWheelAcceleration),
+			getWheelControlMode(), submenuHoverEnabled);
 	}
 
 	public record Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,
@@ -414,53 +440,36 @@ public final class SpatialSelectorSettings {
 		BigDecimal submenuRadiusScale, int trailLength, int trailOpacity,
 		boolean contentIntentEnabled, boolean gestureSkipHoldEnabled, int gestureSkipHoldMillis,
 		BigDecimal inventoryMaxWidthFraction, BigDecimal inventoryMaxHeightFraction,
-		boolean inventorySelectionStayOpenEnabled, BigDecimal virtualPointerSensitivity,
+		BigDecimal virtualPointerSensitivity,
 		boolean highContrastEnabled, boolean gestureAwarenessEnabled,
 		@NotNull InventoryInteractionMode inventoryInteractionMode,
 		@NotNull BigDecimal inventoryEdgeScrollRate,
 		@NotNull BigDecimal inventoryWheelSensitivity,
-		@NotNull BigDecimal inventoryWheelAcceleration) {
+		@NotNull BigDecimal inventoryWheelAcceleration,
+		@NotNull WheelControlMode wheelControlMode,
+		boolean submenuHoverEnabled) {
 
 		/**
-		 * Supplies the default wheel sensitivity and acceleration.
+		 * Uses Free with the default inventory scrolling settings and the
+		 * default Ping-only wheel control with mixed-mode hover enabled.
 		 */
 		public Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,
 			boolean backGestureAwarenessDisabled, int hoverMillis,
 			boolean showTrail, boolean reduceMotion, int preciseCapturePeriodTicks,
 			@NotNull BigDecimal submenuRadiusScale, int trailLength, int trailOpacity,
 			boolean contentIntentEnabled, boolean gestureSkipHoldEnabled, int gestureSkipHoldMillis,
-			@NotNull BigDecimal inventoryMaxWidthFraction, @NotNull BigDecimal inventoryMaxHeightFraction,
-			boolean inventorySelectionStayOpenEnabled, @NotNull BigDecimal virtualPointerSensitivity,
-			boolean highContrastEnabled, boolean gestureAwarenessEnabled,
-			@NotNull InventoryInteractionMode inventoryInteractionMode,
-			@NotNull BigDecimal inventoryEdgeScrollRate) {
+			@NotNull BigDecimal inventoryMaxWidthFraction, @NotNull BigDecimal inventoryMaxHeightFraction) {
 			this(deadzone, stroke, dwellMillis, rootDistance, backGestureAwarenessDisabled,
 				hoverMillis, showTrail, reduceMotion, preciseCapturePeriodTicks, submenuRadiusScale,
 				trailLength, trailOpacity, contentIntentEnabled, gestureSkipHoldEnabled, gestureSkipHoldMillis,
-				inventoryMaxWidthFraction, inventoryMaxHeightFraction, inventorySelectionStayOpenEnabled,
-				virtualPointerSensitivity, highContrastEnabled, gestureAwarenessEnabled,
-				inventoryInteractionMode, inventoryEdgeScrollRate,
-				DEFAULT_INVENTORY_WHEEL_SENSITIVITY, DEFAULT_INVENTORY_WHEEL_ACCELERATION);
-		}
-
-		/**
-		 * Supplies the defaults for all three inventory scrolling settings.
-		 */
-		public Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,
-			boolean backGestureAwarenessDisabled, int hoverMillis,
-			boolean showTrail, boolean reduceMotion, int preciseCapturePeriodTicks,
-			@NotNull BigDecimal submenuRadiusScale, int trailLength, int trailOpacity,
-			boolean contentIntentEnabled, boolean gestureSkipHoldEnabled, int gestureSkipHoldMillis,
-			@NotNull BigDecimal inventoryMaxWidthFraction, @NotNull BigDecimal inventoryMaxHeightFraction,
-			boolean inventorySelectionStayOpenEnabled, @NotNull BigDecimal virtualPointerSensitivity,
-			boolean highContrastEnabled, boolean gestureAwarenessEnabled,
-			@NotNull InventoryInteractionMode inventoryInteractionMode) {
-			this(deadzone, stroke, dwellMillis, rootDistance, backGestureAwarenessDisabled,
-				hoverMillis, showTrail, reduceMotion, preciseCapturePeriodTicks, submenuRadiusScale,
-				trailLength, trailOpacity, contentIntentEnabled, gestureSkipHoldEnabled, gestureSkipHoldMillis,
-				inventoryMaxWidthFraction, inventoryMaxHeightFraction, inventorySelectionStayOpenEnabled,
-				virtualPointerSensitivity, highContrastEnabled, gestureAwarenessEnabled,
-				inventoryInteractionMode, DEFAULT_INVENTORY_EDGE_SCROLL_RATE);
+				inventoryMaxWidthFraction, inventoryMaxHeightFraction,
+				ConfigDefaults.Client.SpatialSelector.VIRTUAL_POINTER_SENSITIVITY,
+				ConfigDefaults.Client.SpatialSelector.HIGH_CONTRAST_ENABLED,
+				ConfigDefaults.Client.SpatialSelector.GESTURE_AWARENESS_ENABLED,
+				ConfigDefaults.Client.SpatialSelector.INVENTORY_INTERACTION_MODE,
+				DEFAULT_INVENTORY_EDGE_SCROLL_RATE, DEFAULT_INVENTORY_WHEEL_SENSITIVITY,
+				DEFAULT_INVENTORY_WHEEL_ACCELERATION,
+				DEFAULT_WHEEL_CONTROL_MODE, DEFAULT_SUBMENU_HOVER_ENABLED);
 		}
 
 		/** Resolves the raw Back Dwell preference against the Entry Dwell frozen in this snapshot. */
@@ -468,84 +477,9 @@ public final class SpatialSelectorSettings {
 			return hoverMillis == FOLLOW_ENTRY_DWELL_MILLIS ? dwellMillis : hoverMillis;
 		}
 
-		/**
-		 * Uses Free with the default inventory scrolling settings.
-		 */
-		public Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,
-			boolean backGestureAwarenessDisabled, int hoverMillis,
-			boolean showTrail, boolean reduceMotion, int preciseCapturePeriodTicks,
-			@NotNull BigDecimal submenuRadiusScale, int trailLength, int trailOpacity,
-			boolean contentIntentEnabled, boolean gestureSkipHoldEnabled, int gestureSkipHoldMillis,
-			@NotNull BigDecimal inventoryMaxWidthFraction, @NotNull BigDecimal inventoryMaxHeightFraction,
-			boolean inventorySelectionStayOpenEnabled, @NotNull BigDecimal virtualPointerSensitivity,
-			boolean highContrastEnabled, boolean gestureAwarenessEnabled) {
-			this(deadzone, stroke, dwellMillis, rootDistance, backGestureAwarenessDisabled,
-				hoverMillis, showTrail, reduceMotion, preciseCapturePeriodTicks, submenuRadiusScale,
-				trailLength, trailOpacity, contentIntentEnabled, gestureSkipHoldEnabled, gestureSkipHoldMillis,
-				inventoryMaxWidthFraction, inventoryMaxHeightFraction, inventorySelectionStayOpenEnabled,
-				virtualPointerSensitivity, highContrastEnabled, gestureAwarenessEnabled,
-				ConfigDefaults.Client.SpatialSelector.INVENTORY_INTERACTION_MODE);
-		}
-
-		/** Previous snapshot forms default Gesture Awareness off. */
-		public Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,
-			boolean backGestureAwarenessDisabled, int hoverMillis,
-			boolean showTrail, boolean reduceMotion, int preciseCapturePeriodTicks,
-			BigDecimal submenuRadiusScale, int trailLength, int trailOpacity,
-			boolean contentIntentEnabled, boolean gestureSkipHoldEnabled, int gestureSkipHoldMillis,
-			BigDecimal inventoryMaxWidthFraction, BigDecimal inventoryMaxHeightFraction,
-			boolean inventorySelectionStayOpenEnabled, BigDecimal virtualPointerSensitivity,
-			boolean highContrastEnabled) {
-			this(deadzone, stroke, dwellMillis, rootDistance, backGestureAwarenessDisabled,
-				hoverMillis, showTrail, reduceMotion, preciseCapturePeriodTicks, submenuRadiusScale,
-				trailLength, trailOpacity, contentIntentEnabled, gestureSkipHoldEnabled, gestureSkipHoldMillis,
-				inventoryMaxWidthFraction, inventoryMaxHeightFraction, inventorySelectionStayOpenEnabled,
-				virtualPointerSensitivity, highContrastEnabled,
-				ConfigDefaults.Client.SpatialSelector.GESTURE_AWARENESS_ENABLED);
-		}
-
-		/** Previous snapshot forms keep the standard center-guide colors. */
-		public Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,
-			boolean backGestureAwarenessDisabled, int hoverMillis,
-			boolean showTrail, boolean reduceMotion, int preciseCapturePeriodTicks,
-			BigDecimal submenuRadiusScale, int trailLength, int trailOpacity,
-			boolean contentIntentEnabled, boolean gestureSkipHoldEnabled, int gestureSkipHoldMillis,
-			BigDecimal inventoryMaxWidthFraction, BigDecimal inventoryMaxHeightFraction,
-			boolean inventorySelectionStayOpenEnabled, BigDecimal virtualPointerSensitivity) {
-			this(deadzone, stroke, dwellMillis, rootDistance, backGestureAwarenessDisabled,
-				hoverMillis, showTrail, reduceMotion, preciseCapturePeriodTicks, submenuRadiusScale,
-				trailLength, trailOpacity, contentIntentEnabled, gestureSkipHoldEnabled, gestureSkipHoldMillis,
-				inventoryMaxWidthFraction, inventoryMaxHeightFraction, inventorySelectionStayOpenEnabled,
-				virtualPointerSensitivity, ConfigDefaults.Client.SpatialSelector.HIGH_CONTRAST_ENABLED);
-		}
-
-		/** Previous snapshot forms keep the exact default virtual-pointer sensitivity. */
-		public Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,
-			boolean backGestureAwarenessDisabled, int hoverMillis,
-			boolean showTrail, boolean reduceMotion, int preciseCapturePeriodTicks,
-			BigDecimal submenuRadiusScale, int trailLength, int trailOpacity,
-			boolean contentIntentEnabled, boolean gestureSkipHoldEnabled, int gestureSkipHoldMillis,
-			BigDecimal inventoryMaxWidthFraction, BigDecimal inventoryMaxHeightFraction,
-			boolean inventorySelectionStayOpenEnabled) {
-			this(deadzone, stroke, dwellMillis, rootDistance, backGestureAwarenessDisabled,
-				hoverMillis, showTrail, reduceMotion, preciseCapturePeriodTicks, submenuRadiusScale,
-				trailLength, trailOpacity, contentIntentEnabled, gestureSkipHoldEnabled, gestureSkipHoldMillis,
-				inventoryMaxWidthFraction, inventoryMaxHeightFraction, inventorySelectionStayOpenEnabled,
-				ConfigDefaults.Client.SpatialSelector.VIRTUAL_POINTER_SENSITIVITY);
-		}
-
-		/** Previous snapshot forms keep inventory selection closed after the first release. */
-		public Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,
-			boolean backGestureAwarenessDisabled, int hoverMillis,
-			boolean showTrail, boolean reduceMotion, int preciseCapturePeriodTicks,
-			BigDecimal submenuRadiusScale, int trailLength, int trailOpacity,
-			boolean contentIntentEnabled, boolean gestureSkipHoldEnabled, int gestureSkipHoldMillis,
-			BigDecimal inventoryMaxWidthFraction, BigDecimal inventoryMaxHeightFraction) {
-			this(deadzone, stroke, dwellMillis, rootDistance, backGestureAwarenessDisabled,
-				hoverMillis, showTrail, reduceMotion, preciseCapturePeriodTicks, submenuRadiusScale,
-				trailLength, trailOpacity, contentIntentEnabled, gestureSkipHoldEnabled, gestureSkipHoldMillis,
-				inventoryMaxWidthFraction, inventoryMaxHeightFraction,
-				ConfigDefaults.Client.SpatialSelector.INVENTORY_SELECTION_STAY_OPEN_ENABLED);
+		/** Effective hover permission frozen in this snapshot; Ping-only always allows it. */
+		public boolean hoverAllowed() {
+			return wheelControlMode.hoverAllowed(submenuHoverEnabled);
 		}
 
 		/** Previous snapshot forms retain the initialized inventory panel limits. */

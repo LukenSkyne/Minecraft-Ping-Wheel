@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import nx.pingwheel.common.diagnostics.LoggingProfile;
 import nx.pingwheel.common.resource.LanguageUtils;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -61,6 +62,13 @@ class ConfigEnumLocalizationTest {
 					for (ChannelMode mode : ChannelMode.values()) {
 						assertLocalized(translations, resourceLocale, defaultLocale,
 							LanguageUtils.of("value", mode.toString()).getKey());
+					}
+					for (@NotNull WheelControlMode mode : WheelControlMode.values()) {
+						assertLocalized(translations, resourceLocale, defaultLocale,
+							LanguageUtils.of("value", mode.toString()).getKey());
+						assertLocalized(translations, resourceLocale, defaultLocale,
+							LanguageUtils.settings("spatial_selector")
+								.path("wheel_control_mode", mode.toString(), "tooltip").getKey());
 					}
 					for (InventoryInteractionMode mode : InventoryInteractionMode.values()) {
 						assertLocalized(translations, resourceLocale, defaultLocale,

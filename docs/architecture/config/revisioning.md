@@ -120,6 +120,10 @@ sentinel. Each comparison uses the exact mathematical value, so an equivalent
 spelling such as `50.0`, `1.8e2` or `5e2` is revised. Any other value is
 retained. A `hoverMillis` of `500` in a document already at `0.5.2-pfi-beta1`
 or later is therefore an intentional explicit duration and is not revised.
+The same step removes `spatialSelector.inventorySelectionStayOpenEnabled`
+whenever an upgrade crosses `0.5.2-pfi-beta1`, regardless of the member's
+value and independently of whether the three numeric revisions apply. The
+removal does not translate the member into a wheel-control preference.
 
 After the ordered steps, the migration stamps the current marker. Before the
 handler writes it, it compares the current on-disk bytes with the bytes read for
@@ -179,9 +183,11 @@ described below:
   from the raw percentage. Conversion to an exact multiplier precedes range
   validation against the new limits. Existing scale keys take precedence and
   the legacy key is removed.
-- The explicitly conflicting client configs are normalized under the same
-  writeback guard described above. The conflict meanings and their key
-  dependencies are owned by [client configuration](../../config/client.md).
+- Explicit conflicts between wheel controls and inventory interaction, or
+  between long-press compatibility and gestures, use the same writeback guard.
+  See [client configuration](../../config/client.md#spatial-selector-interaction)
+  for which preferences take precedence. Missing wheel control and submenu
+  hover preferences alone do not trigger a rewrite.
 
 A document with neither a normalizable shape nor those explicit preference
 conflicts is not rewritten for normalization alone. Normalization shares the

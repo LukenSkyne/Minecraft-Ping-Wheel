@@ -11,6 +11,7 @@ import nx.pingwheel.common.config.EntityBlockRenderMode;
 import nx.pingwheel.common.config.InventoryInteractionMode;
 import nx.pingwheel.common.config.PlayerInfoMode;
 import nx.pingwheel.common.config.TeamColorMode;
+import nx.pingwheel.common.config.WheelControlMode;
 import nx.pingwheel.common.screen.SettingsNavigationModel.Category;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
@@ -42,7 +44,9 @@ class SettingsEnumOptionTest {
 			config.setEntityBlockRenderMode(EntityBlockRenderMode.ALL);
 			config.setCooldownFeedback(CooldownFeedbackMode.CHAT);
 			config.setDirectionIndicatorPosition(DirectionIndicatorPosition.SCREEN_EDGE);
-			config.getSpatialSelector().setInventoryInteractionMode(InventoryInteractionMode.FREE);
+			final @NotNull var selector = Objects.requireNonNull(config.getSpatialSelector());
+			selector.setWheelControlMode(WheelControlMode.PING_KEY_ONLY);
+			selector.setInventoryInteractionMode(InventoryInteractionMode.FREE);
 
 			keyboardOpenCategory(screen, Category.MARKER_DISPLAY);
 			assertChoices(screen, "player_info_mode", config::getPlayerInfoMode, List.of(PlayerInfoMode.values()), saves);
@@ -55,9 +59,10 @@ class SettingsEnumOptionTest {
 				List.of(EntityBlockRenderMode.values()), saves);
 			pressKey(screen, GLFW_KEY_ESCAPE);
 			keyboardOpenCategory(screen, Category.INPUT_INTERACTION);
-			assertChoices(screen, "spatial_selector.inventory_interaction_mode",
-				config.getSpatialSelector()::getInventoryInteractionMode,
+			assertChoices(screen, "spatial_selector.inventory_interaction_mode", selector::getInventoryInteractionMode,
 				List.of(InventoryInteractionMode.values()), saves);
+			assertChoices(screen, "spatial_selector.wheel_control_mode", selector::getWheelControlMode,
+				List.of(WheelControlMode.PING_KEY_ONLY, WheelControlMode.PING_KEY_AND_LEFT_CLICK, WheelControlMode.LEFT_CLICK_ONLY), saves);
 			pressKey(screen, GLFW_KEY_ESCAPE);
 			keyboardOpenCategory(screen, Category.CHANNEL_NOTICES);
 			assertChoices(screen, "cooldown_feedback", config::getCooldownFeedback, List.of(CooldownFeedbackMode.values()), saves);

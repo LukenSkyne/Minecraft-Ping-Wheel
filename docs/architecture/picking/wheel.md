@@ -1,17 +1,14 @@
 # Wheel interaction and cancellation
 
-Hold Ping to open the wheel. Move toward a choice and release to use it.
-Releasing in the center of the root menu abandons the selection. To remove
-a marker, choose **Unping** instead.
+Hold Ping to open the wheel. With the default **Ping Key Only** controls,
+move toward a branch and pause at or beyond the outer circle to
+[enter a submenu](#headless-spatial-menu-model). Release Ping on a choice
+to use it or in the center to exit without acting. To remove a marker,
+choose **Unping** instead.
 
-To [enter a submenu](#headless-spatial-menu-model), move toward a branch and
-pause outside the deadzone. The pointer must reach the entry stroke and the
-menu must register enough effective travel. With gesture awareness enabled,
-a qualifying turn opens the submenu without a pause.
-
-- [Opening and selection](#opening-and-selection) · [Root choices](#root-choices) · [Release outcomes](#radial-release-result)
+- [Opening and selection](#opening-and-selection) · [Root choices](#root-choices) · [Releasing Ping](#radial-release-result) · [Clicking a sector](#radial-clicks)
 - [Entering a submenu](#headless-spatial-menu-model) · [Intent](#intent) · [Precise](#precise) · [Details](#details) · [Target-selection settings](#target-selection-settings)
-- [Inventory list](#inventory-list) · [Keeping inventory open after release](#inventory-selection-stay-open)
+- [Inventory list](#inventory-list) · [Back and Intent buttons](#inventory-buttons)
 - [Unping](#cancel-marker-selection) · [Returning with Back](#back-hover-return-state)
 - [Appearance](#native-selector-presentation) · [Menu placement](#submenu-centering-and-view-translation) · [Mouse ownership](#mouse-ownership)
 
@@ -26,25 +23,42 @@ apply even if the hold was long enough. Once the wheel opens, ordinary
 actions use the captured context. Only [Precise](#precise) looks for new
 candidates while its branch is active.
 
-An open wheel has no timeout. It ends on release, cancellation or a lifecycle
-abort. With [inventory selection stay-open](#inventory-selection-stay-open)
-enabled, the first release on an inventory surface keeps the wheel open.
-
-Each hold uses one validated snapshot of the
+Each interaction uses one validated snapshot of the
 [spatial-selector settings](../../config/client.md#spatial-selector-interaction).
-Configuration edits cannot change that snapshot, though the shortcut can
-still become unavailable as described below. The obsolete wheel radius and
-timeout keys have no effect. For migration, see
-[revisioning](../config/revisioning.md#ordered-migration-and-writeback) and
-[client configuration](../../config/client.md#obsolete-keys).
+Set **Wheel Controls** in [Controls & Gestures](../../UI/settings-screen.md#input-interaction-controls).
+Here, *click* means pressing [Wheel Left Click](../../../README.md#controls-and-commands),
+even if you assigned it to a keyboard key. A press acts once, without
+advancing a dwell timer or acting again in the destination menu.
+
+| Wheel Controls | Release Ping | Click | Hover to enter or go Back |
+| --- | --- | --- | --- |
+| Ping Key Only | Confirm the current choice. | Not a wheel control. | Always available. |
+| Ping Key + Left Click | Confirm the current choice. | Navigate only. | Available when **Allow Hover to Open Submenus** is on. |
+| Left Click Only | Keep the whole wheel open. | Navigate or confirm, even while holding Ping. | Never. |
+
+In **Left Click Only**, releasing Ping keeps the same capture, menu path,
+Preview and input ownership. The next Ping press cancels the wheel instead
+of starting another capture. See [virtual holds](../input/long-press-compatibility.md#rapid-click-virtual-hold)
+for which presses count as part of the same hold.
+
+An open wheel has no timeout. It ends once, on confirmation, cancellation or
+a [lifecycle abort](capture.md#interaction-lifecycle-aborts). A late release
+cannot submit another action. The [obsolete wheel keys](../../config/client.md#obsolete-keys)
+affect neither lifetime nor geometry.
+
+Turns and retraces work in **Ping Key Only**, not in either click mode.
+Without hover, navigating radial menus and inventory buttons requires a click.
+The [shortcut to open the wheel](#pre-open-trajectory-and-resource-fallback)
+is independent of Wheel Controls.
 
 ### Pre-open trajectory and resource fallback
 
 If the optional [physical-hold gesture](../input/long-press.md#optional-physical-hold-gesture)
 is still active when the wheel opens, the selector receives all admitted
 movement since the press. It replays each sample once, in order, at its
-original timestamp. The stroke, dwell, turn corners and trail continue from
-the press. The wheel does not take ownership of native input retroactively.
+original timestamp. The stroke, trail and any enabled dwell or turn gestures
+continue from the press. The wheel does not take ownership of native input
+retroactively.
 
 The shortcut tests raw net displacement in GUI units. The client stores the
 original deltas unchanged. On replay, it applies the hold's virtual pointer
@@ -74,7 +88,7 @@ does not change.
 
 If an exception prevents the active selector from preparing its required
 layout or display before drawing, abort that interaction under the
-[lifecycle rules](capture.md#interaction-lifecycle-aborts). A release must not
+[lifecycle rules](capture.md#interaction-lifecycle-aborts). No input can then
 commit an unseen choice, a previous frame's candidate or a default ping.
 Key repeats from the interrupted hold cannot start another interaction before
 the physical release. See [wheel interruption feedback](../../UI/ping-feedback.md#wheel-interruption).
@@ -91,7 +105,7 @@ crosshair, small squares for the trail and straight menu guides. Only the
 radial backgrounds and center circles are curved. A menu may draw a
 semi-transparent sector behind each entry to show its bearing and angular
 span and improve label contrast. The sector does not change the shapes above
-it, focus or the result of a release.
+it, focus or the result of a selection.
 
 Circular sector underlays and the inventory list's Back semicircle fade
 smoothly outward from their center coverage to transparency at their outer
@@ -103,7 +117,7 @@ The center guides show the distances and directions used for interaction:
 | Guide | Where it appears |
 | --- | --- |
 | Deadzone | Every radial menu draws a closed circle around its own origin at the full frozen deadzone radius. |
-| Entry stroke | The active radial menu marks the minimum radius for a [turn into a submenu](#headless-spatial-menu-model). It draws an outer circle unless the two radii coincide, in which case the deadzone circle marks both. |
+| Entry stroke | The active radial menu marks the stroke with an outer circle. If the two radii coincide, the deadzone circle marks both. See [radial clicks](#radial-clicks) and [dwell and turns](#headless-spatial-menu-model). |
 | Sector dividers | The active menu draws one straight line along each shared sector boundary, from the deadzone circle to the outer edge of the sector background. This includes unequal root sectors and Back, disabled and reserved entries. |
 
 When a child opens, the parent's outer circle disappears immediately. Its
@@ -112,7 +126,7 @@ parent becomes active again.
 
 The optional local [high-contrast setting](../../config/client.md#spatial-selector-interaction)
 gives the visible center guides a light core inside a dark edge. It changes
-neither which guides appear nor the other layers, focus, release or gestures.
+neither which guides appear nor the other layers, focus, selection or gestures.
 
 Option distance affects placement, not gesture thresholds. The root keeps the
 distance frozen for the hold. Its [configured minimum](../../config/client.md#spatial-selector-interaction)
@@ -140,7 +154,7 @@ The root presents the fixed eight-sector layout:
 
 Bearings and spans are in degrees. Zero points up and positive bearings run
 clockwise. Each sector includes its start and excludes its end. The center
-deadzone has no focus. Releasing on an enabled Danger sector requests
+deadzone has no focus. Confirming an enabled Danger sector requests
 `danger` on the ordinary target locked at press.
 
 ### Borders and branch cues
@@ -156,11 +170,16 @@ Unping, cyan for fluids, violet for the entity blacklist and mint green for
 transparent blocks. These are not Ping Types. The colors stay the same on
 focus and when a setting changes.
 
-Within a radial menu, only enabled branches show a branch cue, even if release
-also commits a default action. Leaves, Back, disabled and reserved entries,
-inventory rows and the Free list's Forward control do not show it. The cue
-adds a rear frame and a progress line along the lower inside edge of the
-title frame.
+Within a radial menu, only enabled branches show a rear frame, even if they
+also have a default action. Inventory rows and the Free list's Forward hint
+have none.
+
+With [hover navigation](#opening-and-selection), enabled branches and Back
+show dwell progress along the lower inside edge of the title frame. Without
+hover, the controls and enabled branches' rear frames remain visible, but
+all dwell lines disappear. This includes the short ends at rest and the
+lines on Back, ancestor breadcrumbs, departing frames and
+[inventory buttons](#inventory-buttons).
 
 Offset the rear frame away from the owning menu's origin, using the title's
 actual painted position as it moves. For a title directly left or right of
@@ -172,20 +191,20 @@ frame that could tint a translucent title. The rear face uses the title's
 background coverage. Its exposed edges and the line use the title's
 foreground alpha.
 
-At rest each end of the progress line covers 20% of the title frame's full
-width. During a [qualifying dwell](#headless-spatial-menu-model), the ends
+At rest each end of a visible progress line covers 20% of the title frame's
+full width. During a [qualifying dwell](#headless-spatial-menu-model), the ends
 grow equally toward the midpoint, quickly at first and more slowly near
 completion. Only length indicates progress. A qualifying turn opens the
 branch without waiting for the line to fill.
 
 Withdrawing or reselecting focus quickly returns the line from its current
 length to rest. Reselecting requires a fresh dwell. While a child is active,
-ancestor breadcrumbs keep the full line. The cue alone never acknowledges
-a choice.
+ancestor breadcrumbs show the full line only when hover is available.
+The cue alone never acknowledges a choice.
 
-Back keeps the two short ends visible even when unfocused. The line grows
-only during an admitted [Back dwell](#back-hover-return-state) and retracts
-when that dwell is withdrawn. Back has no branch rear frame.
+With hover available, Back keeps the two short ends even when unfocused.
+The line grows only during an admitted [Back dwell](#back-hover-return-state)
+and retracts when that dwell is withdrawn. Back has no branch rear frame.
 
 ### Title placement and transitions
 
@@ -193,7 +212,7 @@ Each title frame fits its complete label on one line at the configured text
 size. To reduce overlap, unfocused titles in the active menu may shift a
 limited distance vertically. Their centers stay in their original sectors.
 Frame and text move together without changing hit tests, dwell, turns or
-release. Placement accounts for the title frame, the exposed rear frame and
+selection. Placement accounts for the title frame, the exposed rear frame and
 any [Precise](#precise) name preview below the title.
 
 Small input changes keep the layout stable. Movement follows the finite
@@ -227,9 +246,8 @@ detached-exit and reduced-motion rules as the rest of the transition.
 
 Measure distance from the logical pointer to the active radial menu's origin.
 At or inside the deadzone there is no emphasis. Outside it, the pointer's
-direction selects the same entry for release in both ranges below. Reaching
-the stroke changes the appearance, but entering a branch still requires a
-qualifying dwell or turn.
+direction selects the same sector in both ranges below. Reaching the stroke
+changes the emphasis and can change [what a click does](#radial-clicks).
 
 | Focus | Outside the deadzone but short of the stroke | At or beyond the stroke |
 | --- | --- | --- |
@@ -314,7 +332,7 @@ pointer, follower-replacement and trail rules. Switching modes starts a
 disconnected history. Rebasing the pointer, returning to a parent or
 correcting for a projection or viewport change never draws a joining stroke.
 
-On ordinary release the trail fades with its departing owner rather than
+On ordinary exit the trail fades with its departing owner rather than
 snapping to the root. A hard abort or a new hold discards the prior history.
 
 ## Submenu centering and view translation
@@ -332,8 +350,8 @@ not change gesture thresholds or selection rules.
 
 In Free, a row menu opens with the pointer at its center, even if the view
 must shift to bring that point on screen. You can use Back while the view
-pans. If you release Ping before the first frame shows the menu, the exit
-animation uses the list's last displayed position.
+pans. If you finish the selection before the first frame shows the menu,
+the exit animation uses the list's last displayed position.
 
 ### Returning one level
 
@@ -353,9 +371,8 @@ pointer jumping to the parent:
 
 Even zero translation counts as a user return. Relative placement, the
 choice that opened each level, and the list's selected key, window, order,
-discovery state and side orientation stay intact. On a radial parent,
-releasing immediately at the returned origin abandons the selection because
-the pointer is in the deadzone.
+discovery state and side orientation stay intact. On a radial parent, the
+pointer is in the deadzone at the returned origin.
 
 If the selector goes back automatically, for example when access is revoked,
 the menus, list and row anchors stay in place. This does not count as player
@@ -374,8 +391,8 @@ pointer immediately.
 | Source of movement | Effect |
 | --- | --- |
 | Physical radial input | The distance actually traveled after confinement counts toward gestures and adds trail points. |
-| [Inventory list](#inventory-list) input | The same confined pointer follows list rules. Bounded horizontal input at the screen edge can express side intent. The list records no trail. |
-| Viewport clipping, projection or resize correction alone | Radial focus may change for a later release. When the view pans, Free keeps the pointer with the panel. Full Mapping keeps the pointer at the corresponding screen height. |
+| [Inventory list](#inventory-list) input | The same confined pointer follows list rules. In Ping Key Only, bounded horizontal input at the screen edge can express side intent. The list records no trail. |
+| Viewport clipping, projection or resize correction alone | Radial focus may change for a later confirmation. When the view pans, Free keeps the pointer with the panel. Full Mapping keeps the pointer at the corresponding screen height. |
 
 Correcting the pointer does not draw a trail or count as player movement.
 It cannot change discovery order, trigger navigation, advance a dwell timer,
@@ -401,10 +418,9 @@ detached frames cannot acknowledge a choice or own the active follower.
 
 ## Radial release result
 
-Check [inventory selection stay-open](#inventory-selection-stay-open) first.
-If it leaves the release to the radial menu, resolve the pointer against the
-held geometry once and end the session. A leaf can commit before the pointer
-reaches the entry stroke.
+In either mode that [confirms on Ping release](#opening-and-selection),
+resolve the pointer against the held geometry once and end the session.
+An action can commit before the pointer reaches the entry stroke.
 
 | Pointer at release | Result |
 | --- | --- |
@@ -414,6 +430,25 @@ reaches the entry stroke.
 | Unping, straight down (180°) | Confirm the [Cancel Marker selection](#cancel-marker-selection) locked at press. |
 | Reserved or disabled entry, Back or branch without a release action | Report the reason without committing an action. |
 | Outside every sector and outside the deadzone | Silently send neither a create nor a cancellation request. |
+
+## Radial clicks
+
+Use the focused sector, not the position of its painted label. The deadzone
+includes its boundary. Outside it, only a branch with a default action needs
+the outer circle to distinguish between two click outcomes.
+
+| Pointer at press | Ping Key + Left Click | Left Click Only |
+| --- | --- | --- |
+| In the deadzone | Do nothing. | Cancel the wheel without acting. |
+| Enabled action without a submenu | Do nothing. | Confirm the action at any distance outside the deadzone. |
+| Enabled branch without an action | Enter. | Enter. |
+| Enabled branch with a default action | Enter. | Between the circles, confirm the action. At or beyond the outer circle, enter. |
+| Back | Return one level. | Return one level. |
+| Blank space, disabled or reserved entry | Do nothing. | Do nothing. |
+
+An ignored click leaves the wheel open. Confirmation uses the same action
+and authorization checks as release, including the [painted version of a
+Precise leaf](#precise).
 
 ## Headless spatial menu model
 
@@ -429,9 +464,9 @@ The center deadzone includes its boundary. If it coincides with the stroke,
 the pointer must move **past** that shared boundary for emphasis or branch
 entry. Disabled and reserved entries never open.
 
-These examples show an enabled branch on the right for ease of comparison.
-The [root wheel](#root-choices) reserves that direction. Both gestures meet
-the timing and travel requirements below.
+The examples below use **Ping Key Only** and show an enabled branch on the
+right for ease of comparison. The [root wheel](#root-choices) reserves that
+direction. Both gestures meet the timing and travel requirements below.
 
 Here the entry stroke lies outside the deadzone. Between the circles, you
 can release on an ordinary enabled leaf to use it, but pausing on a branch
@@ -439,14 +474,15 @@ there cannot open its submenu.
 
 ![A dwell opens the submenu at a pause beyond the entry stroke. A qualifying turn opens it at the corner beyond the stroke, even when the pointer ends inside the stroke circle.](../../assets/diagrams/wheel-entry.svg)
 
-**Dwell.** Focus a branch and keep the pointer still for the dwell interval.
+**Dwell.** With [hover available](#opening-and-selection), focus a branch
+and keep the pointer still for the dwell interval.
 The pointer must reach the entry stroke measured from the menu origin. The
 menu must also have accumulated the minimum effective travel. Meeting one
 condition alone is not enough.
 
-**Turn.** With [gesture awareness](../../config/client.md#spatial-selector-interaction)
-enabled, the child can open at a turn corner without waiting for dwell. All
-of these conditions must hold:
+**Turn.** In Ping Key Only with [gesture awareness](../../config/client.md#spatial-selector-interaction)
+enabled, the child can open at a turn corner without waiting for dwell.
+All of these conditions must hold:
 
 - The branch has stayed focused for at least the minimum interval.
 - Both the pointer position before the movement and the corner are at least
@@ -457,21 +493,21 @@ of these conditions must hold:
 
 A rebase or focus change clears the pending corner. The frozen gesture mode
 applies equally to live input and [replayed movement](#pre-open-trajectory-and-resource-fallback).
-It controls shortcuts only. Dwell, sustained Back hover, list Forward,
-selection and release work without it.
+It controls shortcuts only. Turning it off leaves dwell, sustained Back hover,
+list Forward and selection available in Ping Key Only.
 
-**Back.** All returns through Back use the [shared hover state](#back-hover-return-state).
-With gesture awareness on and its Back exception off, either a qualified turn
+**Back.** Hover and gesture returns use the [shared hover state](#back-hover-return-state).
+With gesture awareness active and its Back exception off, either a qualified turn
 or a reverse stroke within the retrace corridor can return one level. An
 ordinary radial menu retraces toward its parent anchor. An item or fluid menu
 retraces toward its selected row. A side stroke outside the corridor does not
 return. The [inventory list](#inventory-list) has its own outward corridor.
 The Back exception affects only Back retraces and turns, not forward turns.
 
-After a user return, entering again requires a full fresh stroke followed by
-dwell or, if enabled, a qualifying turn. Cancelling the session is idempotent
-and commits nothing. When the caller opens an externally composed submenu,
-it supplies the origin, rebases the virtual pointer and starts a fresh trail.
+After a user return, entering again by dwell or turn requires a fresh stroke.
+Cancelling the session is idempotent and commits nothing. When the caller
+opens an externally composed submenu, it supplies the origin, rebases the
+virtual pointer and starts a fresh trail.
 
 **Sector layout.** The caller fixes the root sectors. Every other radial menu
 divides the circle equally among its entries, including Back. Back is centered
@@ -482,7 +518,7 @@ declared order except for [inventory placement in Details](#details).
 ### Intent
 
 Intent offers the resolved Target Type's Ping Types in their declared order.
-Release on a leaf to ping the original target with that Ping Type.
+Confirm a leaf to ping the original target with that Ping Type.
 
 ### Precise
 
@@ -493,15 +529,15 @@ navigation entry. [Live capture](capture.md#precise-live-candidate-capture)
 uses the current camera ray while this branch is active and determines which
 leaves have certified candidates.
 
-**Which target does release use?** The [radial release](#radial-release-result)
-uses the last version the wheel actually drew for the focused leaf. The
-wheel submits that canonical candidate with its own Target Type's default
-Ping Type. If the leaf has never been painted or was last painted disabled,
-it submits nothing.
+**Which target does confirmation use?** Whether you confirm by releasing
+Ping or by clicking, the wheel uses the last version it actually drew for
+the focused leaf. It submits that canonical candidate with its own Target
+Type's default Ping Type. If the leaf has never been painted or was last
+painted disabled, it submits nothing.
 
-For example, if the wheel shows stone and a refresh finds dirt, releasing
+For example, if the wheel shows stone and a refresh finds dirt, confirming
 before the wheel draws dirt still requests a ping on stone. A refresh that
-disables a leaf also takes effect for release when that leaf is drawn.
+disables a leaf also takes effect for selection when that leaf is drawn.
 Updating the candidate set alone cannot replace a choice the player saw.
 
 **Name preview.** Each enabled leaf shows the candidate's actual display name
@@ -548,12 +584,12 @@ are unaffected.
 
 **Choosing an annotation.** The hold freezes the client's
 [content-intent preference](../../config/client.md#spatial-selector-interaction),
-not the preview, references or checks for authorization at release.
+not the preview, references or checks for authorization at confirmation.
 
 | Content intent | Selectable property | Selected inventory row |
 | --- | --- | --- |
-| Enabled | Release for its default action or enter its submenu of allowed Ping Types. | Release directly or use Forward to open the row's Ping Type menu. |
-| Disabled | Release on the leaf to annotate the original reference and observed value with Attention. | Release directly to annotate with Attention. There is no Forward control or row submenu. |
+| Enabled | Confirm its default action or enter its submenu of allowed Ping Types. | Confirm directly or open the row's Ping Type menu. |
+| Disabled | Confirm the leaf to annotate the original reference and observed value with Attention. | Confirm directly to annotate with Attention. There is no Intent control or row submenu. |
 
 With content intent off, the property or [inventory entry](../presentation/inventory.md#preview)
 must allow Attention. If the allowed set is empty or excludes Attention, the
@@ -562,12 +598,12 @@ In both modes, the annotation applies to the property or item. The marker
 itself uses the frozen Target Type's default Ping Type. This preference does
 not change Intent or Precise.
 
-**Property groups.** Releasing on a navigation group commits nothing. Groups
+**Property groups.** A navigation group commits nothing. Groups
 have no property intent, default action or Ping Type menu. Back returns one
 level.
 
 - `minecraft:block.state` opens the record's state properties, such as
-  `snowy:false`. Each child keeps its own default release action and, when
+  `snowy:false`. Each child keeps its own default action and, when
   content intent is enabled, its allowed Ping Type menu.
 - The localized Create properties group contains every `create:` field and
   nested reference to one. Generic Minecraft properties and the inventory
@@ -580,19 +616,12 @@ level.
 
 ### Inventory list
 
-Open inventory from Details to see items and fluids in one panel. The
-interaction mode determines how you select a row.
-Move toward Forward to open that row's menu when [content intent](#details)
-permits it. Free opens immediately, while Full Mapping requires its
-[Forward dwell or turn](#moving-toward-back-or-forward).
-
-Apply [inventory selection stay-open](#inventory-selection-stay-open) first.
-If the release goes to the list, it can submit only the selected row. The
-content-intent mode frozen for this hold determines which annotation a direct
-release uses. The row must still be available in the current preview, and
-its resource lane must allow that annotation.
-If the Back side has focus, the list closes without submitting anything,
-even if a row is selected.
+Open inventory from Details to see items and fluids in one panel. Confirm a
+row by releasing Ping in **Ping Key Only** or **Ping Key + Left Click**.
+In **Left Click Only**, click the row instead.
+The row must still be available in Preview and its resource lane must allow
+the annotation chosen under the frozen [content-intent setting](#details).
+For a submitted row, send `SELECT` before closing its Preview with `CLOSE`.
 
 One preview request supplies both groups. The localized headings are labels,
 not choices. Each row keeps its resource lane through selection, submenu and
@@ -608,12 +637,40 @@ for what happens to the Details entry and an open list after terminal failure.
 
 #### Interaction modes
 
-The mode in effect when capture begins applies until the selector closes.
+**Ping Key Only** supports both list modes. Use the [side gestures](#moving-toward-back-or-forward)
+to go Back or open a row menu. Both click modes use **Free** with
+[inventory buttons](#inventory-buttons) instead.
 
 | Mode | Which row is selected? | What does the mouse wheel move? |
 | --- | --- | --- |
-| Free | The row under the pointer. Outside the rows, releasing Ping sends nothing. | The list moves under the pointer. |
+| Free | The row under the pointer. | The list moves under the pointer. |
 | Full Mapping | The row nearest the current scroll position. The selection frame stays in the center. | Each step moves the list by one row. |
+
+#### Inventory buttons
+
+In both click modes, **Back** sits outside the midpoint of the panel's left
+edge. Point at a row to show **Intent** just to its right, outside the panel.
+It appears only when content intent is on and that row has an available menu.
+The buttons move with the panel and row. Input and drawing use the same
+bounds, including the size of the localized labels.
+
+Move straight from a row across the scrollbar to its Intent button. The button
+keeps that row's identity across the gap. Crossing a panel edge does not lock
+the pointer's height or trigger a turn or other side gesture.
+
+- Click Back to return one level or Intent to enter that row's Ping Type menu.
+  If Preview refreshes during the click, Intent opens only the original
+  row's menu, and only if the row is still in view and has an allowed choice.
+  With [hover enabled](#opening-and-selection), you can also rest on Back for
+  Back-Hover Dwell or on Intent for Entry Dwell. Each button shows its own
+  [dwell progress](#borders-and-branch-cues).
+- A refresh cannot turn input on Back, Intent, the scrollbar or empty space
+  into a row selection, even if a row moves under the pointer.
+  Releasing Ping there in Ping Key + Left Click closes without a selection.
+  In Left Click Only, clicking empty space leaves the list open.
+- You can scroll over either button. Scrolling clears the previous Intent
+  candidate and hover progress. Point at a row again before using its Intent
+  button.
 
 #### Panel and row menu placement
 
@@ -623,7 +680,7 @@ The [preferences for this hold](../../config/client.md#spatial-selector-interact
 set the maximum width and height relative to the current GUI-scaled viewport.
 Inventory text keeps its configured size rather than shrinking to fit the panel.
 The minimum readable panel takes precedence on a small GUI and may exceed those
-proportions. The exterior Back affordance is not part of the content-panel size.
+proportions. Exterior controls are not part of the content-panel size.
 
 A resize within the same hold recomputes the panel against the new viewport
 using those same frozen fractions. Input geometry and painting share the
@@ -639,16 +696,15 @@ even if its index changes. If the panel shrinks in Free, the list shifts just
 enough to keep that row fully visible. Back returns the pointer to its center.
 In Full Mapping, measure the vertical clearance from the fixed selection
 frame. The same rules for permissions and Back apply in both modes.
-The menu updates its choices as permissions change. When the row
-disappears or loses its last available choice, the selector returns to the
-list automatically. If that happens as you release Ping, the release cannot
-select another row in the list.
+The menu updates its choices as permissions change. If a refresh forces an
+[automatic return](#returning-from-inventory) as you confirm, the same input
+cannot select another row in the list or act on a parent menu.
 
-When you release Ping in a Free row menu, the selector checks which Ping Type
+When you confirm in a Free row menu, the selector checks which Ping Type
 has focus before refreshing Preview. If the row and that Ping Type are still
 available, it sends your choice with the latest row reference. Otherwise it
-sends nothing. Releasing in the center deadzone or over Back selects nothing,
-even if the refresh moves a choice under the pointer.
+sends nothing. If the pointer was in the center deadzone or over Back, a
+refresh cannot select a Ping Type by moving it under the pointer.
 
 The horizontal clearance must cover both the child menu's outer sector radius
 and the full extent of its localized Back frame toward the panel. Neither the
@@ -658,26 +714,26 @@ non-input relayout in
 [submenu centering and view translation](#submenu-centering-and-view-translation),
 so clearance holds from the first frame through the entire transition.
 
-The list fixes its Back and Forward sides when it opens. Back faces the
-parent menu. If the parent is directly or almost directly above or below
-the list, Back goes on the left. The rectangular frame with the localized
-Back label sits just outside the panel, halfway down that side. An outward-facing
-semicircle behind it gains emphasis on focus. The frame and its
+In Ping Key Only, the list fixes its Back and Forward sides when it opens.
+Back faces the parent menu. If the parent is directly or almost directly
+above or below the list, Back goes on the left. The rectangular frame with
+the localized Back label sits just outside the panel, halfway down that side.
+An outward-facing semicircle behind it gains emphasis on focus. The frame and its
 [dwell progress](#back-hover-return-state) stay distinct from that background.
 
 #### What the list draws
 
 - **Active list:** Emphasize the panel and header overlay even when empty.
   Emphasize the selected row's overlay and give it a solid annotation-colored
-  border only if a direct release could commit it. Grey data-quality text can
+  border only if direct confirmation could commit it. Grey data-quality text can
   still have that border. Remove it when the row loses selection, leaves the
   visible window or loses authorization, or when Back takes focus.
-- **Row menu open:** Show the list unfocused, without the direct-release
+- **Row menu open:** Show the list unfocused, without the direct-selection
   border. Keep the panel, header, footer and only the entered row, identified
   by its frozen key rather than the current index. In Free, the scrollbar and
-  footer hints are hidden while the row menu is open. The exterior Back frame
-  and semicircle disappear with the other rows. In Full Mapping, the Intent
-  control, ticks and gold bars disappear as well. Returning restores them
+  footer hints are hidden while the row menu is open. Exterior controls and
+  the Back semicircle disappear with the other rows. In Full Mapping, the
+  ticks and gold bars disappear as well. Returning restores them
   and the other visible rows through the usual transitions.
 
 Filtering leaves the row model, order, selection, visible window and panel
@@ -717,12 +773,15 @@ scroll position for selection and release, even while the rows are moving.
 
 #### Free presentation
 
-Free reserves space for a narrow scrollbar and both footer hints so the
-panel stays the same width as they appear. Text and icons keep their size
-and clip to fit narrow panels. When the list can scroll, the scrollbar shows
-the visible portion of the list and follows it as it moves. Players cannot
-drag it. The wheel hint appears opposite Forward, shrinks to an icon if space
-is tight and dims when Back has focus.
+Free reserves space for a narrow scrollbar and footer hints so the panel
+stays the same width as they appear. Text and icons keep their size and clip
+to fit narrow panels. When the list can scroll, the scrollbar follows the
+visible portion of the list. Players cannot drag it.
+
+The wheel hint shrinks to an icon if space is tight. In **Ping Key Only**,
+it appears opposite Forward and dims when Back has focus. With
+[inventory buttons](#inventory-buttons), the footer omits Forward and the
+wheel hint stays at its usual brightness over Back.
 
 The header shows the selected position and total. During a scan, Free labels
 the total as the number of rows found so far. A narrow header drops the
@@ -778,24 +837,30 @@ and highlights its frame on focus.
 
 #### Returning from inventory
 
-Back uses the shared [Back-hover timer](#back-hover-return-state) to return
-one level. With gesture awareness on and its Back exception off, two shortcuts
-can return early: a retrace through the narrow corridor at the midpoint of the
-Back-side panel edge or a [qualified Back turn](#headless-spatial-menu-model).
-Other Back-side strokes do not return.
+Back from a row menu returns to the list. If the row disappears or loses
+its last available choice but the list remains accessible, the wheel returns
+to the list automatically.
 
-Leaving the inventory path closes the list and clears the rows and selection.
-Unless the [stay-open session](#inventory-selection-stay-open) closes the
-whole selector, you return to Details. If you go Back, the logical pointer
-stays put and the [radial pattern moves](#returning-one-level) to bring the
+Leaving the inventory path clears the list's rows and selection. When you
+choose Back from the list, you return to Details. The logical pointer stays
+put and the [radial pattern moves](#returning-one-level) to bring the
 Details origin to the pointer.
 
-An automatic return leaves Details in place. The selector tries to place the
-pointer on the edge of the Details deadzone, where no choice has focus:
+In Ping Key Only, Back uses the shared [Back-hover timer](#back-hover-return-state).
+With gesture awareness on and its Back exception off, two shortcuts can return
+early: a retrace through the narrow corridor at the midpoint of the Back-side
+panel edge or a [qualified Back turn](#headless-spatial-menu-model). Other
+Back-side strokes do not return.
+
+If the inventory path itself becomes unavailable, for example when the
+player loses access to the list, the wheel returns automatically to the
+nearest valid ancestor. If that ancestor is Details, the menu stays in place
+and the selector tries to put the pointer on the edge of its deadzone,
+where no choice has focus:
 
 - **Free:** The selector uses the direction to the center of the Inventory
   sector that it recorded when the list opened. It keeps that return point
-  until you move the pointer. Releasing Ping before then cannot select a
+  until you move the pointer. Confirming before then cannot select a
   choice in Details, even if the point starts off screen or a resize moves
   it off screen again.
 - **Full Mapping:** The selector uses the current direction to the center of
@@ -823,8 +888,9 @@ can affect acceleration.
 
 At either end, the selector discards extra movement in that direction.
 You can reverse direction immediately.
-Back focus suppresses manual wheel input. An empty list has no selection or
-row menu. A panel that fits just one row can still scroll through a longer list.
+In Ping Key Only, Back focus suppresses manual wheel input. An empty list has
+no selection or row menu. A panel that fits just one row can still scroll
+through a longer list.
 
 For [Preview's row ordering](../presentation/inventory.md#rows-ordering-and-completion),
 moving vertically to select a row counts as scrolling through that row's
@@ -871,14 +937,18 @@ new visit.
 Only the visible part of a row can be selected. The line between two rows
 belongs to the lower one. The header, footer and space outside the panel have
 no direct target. The strip reserved for the scrollbar also has no target,
-even when the scrollbar is hidden. On release, the selector checks the row
-under the pointer against the latest Preview and permissions. If a new row
-has taken that spot, the selector uses the new row's reference. If there is
-no valid target, it sends no Ping.
+even when the scrollbar is hidden.
+
+In either click mode, direct confirmation requires a selectable row under
+the pointer **before** Preview refreshes. Ping Key Only skips this check.
+For an eligible confirmation, use the latest reference for the row under
+the pointer **after** the refresh, even if a different row has taken that
+spot. If there is no row or its permissions exclude the annotation, the
+selector sends no Ping.
 
 Turning the wheel slides the list under the pointer. The pointer stays free
 to move in either direction. For example, if you point at the third row and
-scroll down one row, releasing Ping selects the fourth entry. If the whole
+scroll down one row, confirming selects the fourth entry. If the whole
 list fits, turning the wheel leaves the target alone.
 
 Wheel Sensitivity sets the distance per step. Wheel Acceleration measures how
@@ -888,7 +958,7 @@ make a fine adjustment.
 
 **Revealing a partial row in Free.** As soon as a partly visible row reaches
 the pointer, the list scrolls just far enough to show that row in full. This
-takes 200 ms, or happens immediately with reduced motion. You can release on
+takes 200 ms, or happens immediately with reduced motion. You can confirm
 the row at any point. Moving off it or turning the wheel interrupts the motion
 and the selector checks the new position. Opening the row menu finishes the
 movement first so the menu can use the row's final center.
@@ -918,8 +988,8 @@ While the list is active and owns mouse input, the pointer's height controls
 automatic scrolling. Above the rows, the list scrolls up. Below them, it
 scrolls down. This includes the header and footer and extends to either side
 of the panel. Scrolling starts without a delay and stops when the pointer
-returns to the height of the rows. You can leave the pointer still, turn the
-wheel or keep browsing after releasing Ping in stay-open mode.
+returns to the height of the rows. You can leave the pointer still or turn
+the wheel while the list scrolls.
 
 Measure the distance from the top or bottom of the row area to the matching
 screen edge. At the standard rate:
@@ -941,6 +1011,9 @@ the current pointer position. Returning to a parent, opening a row menu or
 closing the selector takes priority over scrolling.
 
 #### Moving toward Back or Forward
+
+These side gestures apply only in **Ping Key Only**. If Back has focus when
+you release Ping, the list closes without submitting a row.
 
 Use the logical panel edges, including the header and footer but not the
 exterior Back title. Animation does not move those boundaries. Horizontal
@@ -1034,36 +1107,6 @@ travel never moves the pointer off screen or replaces the physical departure
 needed to rearm held Back. Projection, resize and automatic pointer alignment
 cannot rearm Back or cause side navigation either.
 
-### Inventory selection stay-open
-
-Enable [inventory selection stay-open](../../config/client.md#spatial-selector-interaction)
-to keep browsing after you let go of Ping. The preference freezes for the
-hold. Changes apply to the next interaction.
-
-1. **First release:** If the active surface is the inventory list or a row's
-   radial menu, keep it open without committing. This applies even over Back
-   or inside the row menu's deadzone. The session retains its token, preview,
-   settings and native input ownership.
-2. **Browse:** Use the current [interaction mode](#interaction-modes) to choose
-   a row. Back from a row menu returns to the list without ending the session.
-3. **Press the same Ping key again:** Tap and release on an available choice
-   to commit once under the ordinary release rules. Send SELECT before CLOSE.
-   Holding to the frozen long-press threshold instead cancels and closes the
-   selector. The client checks that threshold on release even if no frame
-   occurred during the press.
-
-Leaving inventory closes the entire stay-open selector, not just the list.
-This happens when list Back would return to Details or when revocation of
-content or permission removes the inventory path. No stale row can submit,
-and closing does not cancel a marker. Like the inventory preview, this
-session has no hold timeout or heartbeat.
-
-[Lifecycle aborts](capture.md#interaction-lifecycle-aborts) run first,
-including loss of focus and screen, world, level or connection changes.
-Otherwise the stay-open session takes precedence over
-[long-press compatibility](../input/long-press-compatibility.md) and
-[double-click Danger](../input/double-click-danger.md).
-
 ### Target-selection settings
 
 The settings branch exposes the three target-selection toggles. See
@@ -1109,12 +1152,20 @@ After a mode or virtual-coordinate reset, or a change in grab, focus, window
 or scale, establish a fresh baseline so the first sample adds no artificial
 travel. There is no reset or recentering on each frame.
 
-**Buttons and scrolling.** Raw button presses and releases reach the selector.
-Only vanilla's automatic re-grab on press is suppressed while the wheel is
-open. The selector consumes every scroll callback for the window it owns
-before vanilla can act, even horizontal-only or zero-vertical input. Only the
-[inventory list](#inventory-list) uses vertical scrolling. Radial menus
-discard the amount without moving the pointer.
+**Wheel Left Click.** Only the two [click modes](#opening-and-selection)
+claim this binding, and only while the wheel is open and owns input for the
+event's window. The press acts immediately. Even a click on blank space
+cannot attack or activate another action on that key. Repeats and releases
+never trigger a wheel click. Until its matching release, a claimed keyboard
+key reads as up in that window for mouse re-grab, modifier and debug checks,
+even if the wheel has closed. Unclaimed presses work normally. See the
+[binding conflict warning](../../UI/ping-feedback.md#wheel-binding-conflict).
+
+**Mouse buttons and scrolling.** While the wheel is open it suppresses
+vanilla's automatic re-grab on press. The selector consumes every scroll
+callback for the window it owns before vanilla can act, even horizontal-only
+or zero-vertical input. Only the [inventory list](#inventory-list) uses
+vertical scrolling. Radial menus discard the amount without moving the pointer.
 Outside selector ownership, scrolling passes through to vanilla unchanged.
 
 **End of ownership.** Closing, changing windows, losing focus, a screen taking
@@ -1125,7 +1176,7 @@ gestures.
 
 ## Cancel Marker selection
 
-Aim at one of your own markers when you press Ping. Releasing on Unping
+Aim at one of your own markers when you press Ping. Choosing Unping
 confirms the choice made at that press, even if you or the marker moved.
 The client chooses a candidate. Only the server decides whether an active
 marker can be removed.
@@ -1175,21 +1226,23 @@ triggers [server winner recomputation](../authority/ping_winner.md).
 
 ## Back-hover return state
 
-Focus Back to suppress a release action. To **return one level**, keep Back
-focused at or beyond the entry stroke for the Back dwell interval. Neither
-gesture setting disables dwell.
+When [hover navigation](#opening-and-selection) is available, keep Back
+focused for the Back dwell interval to **return one level**. Neither gesture
+setting disables dwell. An explicit [Back click](#radial-clicks) does not
+wait for the timer.
 
 The standalone headless model shares one timer and one held-Back block across
 all radial menus, the inventory list and item or fluid menus in a hold.
 It freezes the resolved duration at session start. The follow choice uses
 Entry Dwell from the same snapshot.
 
-1. **Start:** Focus Back outside the inclusive deadzone and reach the held
-   stroke. Radial menus measure from their origin. The list measures from the
-   panel edge, including permitted screen-edge travel.
-2. **Wait:** Moving within Back at or beyond the stroke does not restart the
-   timer. Moving inside the stroke or changing focus or menu clears it.
-   Meeting both conditions again starts a full dwell at that sample's time.
+1. **Start:** In a radial menu, focus Back beyond the deadzone and reach the
+   stroke measured from the menu origin. The Ping Key Only list measures from
+   the panel edge, including permitted screen-edge travel. For the [inventory
+   Back button](#inventory-buttons), focus the button itself without a stroke.
+2. **Wait:** Moving within eligible Back focus does not restart the timer.
+   Falling short of a required stroke or changing focus or menu clears it.
+   Regaining eligible focus starts a full dwell at that sample's time.
    A clock rewind keeps the original baseline and reports minimum progress.
    Drawing [the Back line](#native-selector-presentation) reads the dwell
    window without advancing navigation.

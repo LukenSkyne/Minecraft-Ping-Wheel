@@ -364,6 +364,14 @@ completes the stroke, the navigation test checks the focused Intent title, its
 outward rear frame, its half-dwell progress and the gold bars at that side's
 endpoint while the pointer remains clamped.
 
+`SpatialOverlayRendererBranchCueTest` supplies Free views with **Back** and
+**Intent** buttons and varies the snapshot's hover permission. With hover
+allowed, each button uses its own dwell interval and returns to resting marks
+on exit. Without hover, neither button paints short ends or a filled line.
+In a separate snapshot with hover disabled, radial branches and breadcrumbs
+keep their rear frames and Back has none. None of these titles shows a
+progress line in the active or exit frames.
+
 `SpatialOverlayRendererHighContrastTest` records native GUI submissions for child
 and ancestor composition. It checks the light-core/dark-rim guides against the
 ordinary single-color guide centerline and a single submission at circle and
@@ -398,6 +406,13 @@ both modes:
   is hidden or Back is on the right. The panel edges stay put. Without that
   strip, the right edge belongs to the row. Full Mapping has no scrollbar
   gutter, and its outer right edge belongs to the row.
+- **Exterior buttons.** In the supplied Free layout with buttons, Back sits
+  outside the left panel edge and Intent outside the right edge, aligned with
+  the exposed part of its global row, including a clipped row. Their hit
+  bounds exclude the scrollbar gutter and never select a row. A row outside
+  the visible window has no hittable rectangle. Localized frame widths fit
+  each label and do not change when the Intent candidate disappears. Narrow
+  viewports keep both controls reachable beside a wide panel.
 - In Full Mapping the layout includes only rows that reach the visible area.
   The tests compare the outer rows in panels with two through thirteen
   slots, including the change in curve between nine and ten slots. They
@@ -476,7 +491,7 @@ both modes:
   failures while drawing or submitting glyphs. They check that the renderer
   restores color and depth settings without retrying incomplete text. The
   next full row, header and footer use the ordinary font mode.
-- **Footer.** In Free, the wheel hint and Forward fit on opposite sides. The
+- **Footer.** In Free without buttons, the wheel hint and Forward fit on opposite sides. The
   wheel hint shrinks when space is tight and dims when Back has focus. In Full
   Mapping, the wheel and mouse hints appear together, share one line when wide
   and stay separate without overlap when narrow. In a narrow one-slot strip,
@@ -492,6 +507,11 @@ both modes:
   rows leave the ticks in place. At rest they clear the neighboring icons,
   text and single-slot footer hints. They fade back in with the side controls.
   Empty lists keep one ruler below the panel. Free has none.
+- **Free with inventory buttons.** Sampled views with **Back** and **Intent** paint
+  only those two side controls, with no side sectors, Full Mapping rails or
+  row outlines. Their recorded frames match the layout hit bounds through
+  viewport pan, scale and partial-row changes. The footer keeps the wheel hint
+  even with Back focused. The row menu leaves no stale button behind.
 - **Header.** During a scan in Free with no status message, the recorded
   label shortens from `123/300+` to `300+` to `+` as the header narrows.
   With a status message, a separate check confirms that `123/300+` keeps

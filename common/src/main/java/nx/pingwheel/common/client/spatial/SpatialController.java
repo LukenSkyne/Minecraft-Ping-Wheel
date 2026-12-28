@@ -82,7 +82,7 @@ public final class SpatialController {
 
 	/** Frozen session parameters supplied by the configuration owner. */
 	public record Tuning(double deadzone, double stroke, long dwellMillis, boolean backGestureAwarenessDisabled,
-		long backDwellMillis, int trailLength, boolean gestureAwarenessEnabled) {
+		long backDwellMillis, int trailLength, boolean gestureAwarenessEnabled, boolean hoverAllowed) {
 
 		public Tuning(double deadzone, double stroke, long dwellMillis, boolean backGestureAwarenessDisabled,
 			long backDwellMillis) {
@@ -97,6 +97,13 @@ public final class SpatialController {
 		public Tuning(double deadzone, double stroke, long dwellMillis, boolean backGestureAwarenessDisabled, long backDwellMillis,
 			boolean gestureAwarenessEnabled) {
 			this(deadzone, stroke, dwellMillis, backGestureAwarenessDisabled, backDwellMillis, TRAIL_LIMIT, gestureAwarenessEnabled);
+		}
+
+		/** Compatibility preserving the former canonical form; hover remains enabled. */
+		public Tuning(double deadzone, double stroke, long dwellMillis, boolean backGestureAwarenessDisabled,
+			long backDwellMillis, int trailLength, boolean gestureAwarenessEnabled) {
+			this(deadzone, stroke, dwellMillis, backGestureAwarenessDisabled, backDwellMillis, trailLength,
+				gestureAwarenessEnabled, true);
 		}
 
 		public Tuning {
@@ -122,6 +129,13 @@ public final class SpatialController {
 			return gestureAwarenessEnabled && !backGestureAwarenessDisabled;
 		}
 	}
+
+	/**
+	 * Outcome of an explicit primary-button press on a radial menu. The controller
+	 * performs navigation itself; confirmation and abandonment are signals for the
+	 * outer session to terminate once through its ordinary release path.
+	 */
+	public enum PrimaryPress { IGNORED, NAVIGATED, CONFIRM, ABANDON }
 
 	/** The result of ending a session through {@link #release(long)}. */
 	public sealed interface Release permits Release.Committed, Release.NoAction, Release.Abandoned, Release.Idle {
@@ -251,6 +265,8 @@ public final class SpatialController {
 	 * presentation, or {@code null} when no active choice is waiting on dwell.
 	 * {@code backThaw} retains the latest actual thaw across frames; losing a
 	 * {@code backFreeze} to navigation or cancellation is not a thaw.
+	 * {@code hoverAllowed} reports whether the frozen session admits dwell
+	 * windows and automatic branch or Back navigation.
 	 */
 	public record Snapshot(
 		boolean active,
@@ -267,8 +283,19 @@ public final class SpatialController {
 		long trailAlignmentSequence,
 		@Nullable DwellWindow dwellWindow,
 		@Nullable BackFreeze backFreeze,
-		@Nullable BackThaw backThaw
+		@Nullable BackThaw backThaw,
+		boolean hoverAllowed
 	) {
+		/** Compatibility preserving the former canonical form; hover remains enabled. */
+		public Snapshot(boolean active, @Nullable Point pointer, @Unmodifiable List<Point> trail, @Nullable String focusId,
+			@Unmodifiable List<MenuView> menus, double deadzone, double entryStroke,
+			boolean radialStrokeReached, long trailSequence, long trailEpoch, long trailAlignment,
+			long trailAlignmentSequence, @Nullable DwellWindow dwellWindow,
+			@Nullable BackFreeze backFreeze, @Nullable BackThaw backThaw) {
+			this(active, pointer, trail, focusId, menus, deadzone, entryStroke, radialStrokeReached,
+				trailSequence, trailEpoch, trailAlignment, trailAlignmentSequence, dwellWindow, backFreeze, backThaw, true);
+		}
+
 		/** Compatibility form for projections without Back protection. */
 		public Snapshot(boolean active, @Nullable Point pointer, @Unmodifiable List<Point> trail, @Nullable String focusId,
 			@Unmodifiable List<MenuView> menus, double deadzone, double entryStroke,
@@ -548,6 +575,37 @@ public final class SpatialController {
 		return result;
 	}
 
+	/**
+	 * Explicit primary click on the active radial menu. {@code allowSelection}
+	 * enables action confirmation and deadzone cancellation for left-click-only
+	 * mode; false is the mixed mode that only navigates. Navigation happens here,
+	 * while terminal signals leave the session active for the caller to finish.
+	 * The existing focus is resolved without advancing a tick or timer.
+	 */
+	public @NotNull PrimaryPress pressPrimary(boolean allowSelection, long nowMillis) {
+		if (!active) return PrimaryPress.IGNORED;
+		@NotNull MenuState menu = activeMenu();
+		if (menu.surface) return PrimaryPress.IGNORED;
+
+		double radius = distance(menu.origin, pointer);
+		@Nullable Resolved choice = focusAt(menu);
+		if (choice == null) {
+			return allowSelection && radius <= tuning.deadzone() ? PrimaryPress.ABANDON : PrimaryPress.IGNORED;
+		}
+		if (choice.disabled() || choice.reserved()) return PrimaryPress.IGNORED;
+		if (choice.back()) {
+			return stack.size() > 1 && pop(nowMillis) ? PrimaryPress.NAVIGATED : PrimaryPress.IGNORED;
+		}
+		if (choice.canEnter()) {
+			if (!allowSelection || choice.action() == null || radius >= tuning.stroke()) {
+				enterAt(choice, pointer, nowMillis);
+				return PrimaryPress.NAVIGATED;
+			}
+			return PrimaryPress.CONFIRM;
+		}
+		return allowSelection && choice.action() != null ? PrimaryPress.CONFIRM : PrimaryPress.IGNORED;
+	}
+
 	/** Cancels the session without an action; returns whether one was active. */
 	public boolean cancel() {
 		if (!active) {
@@ -714,7 +772,7 @@ public final class SpatialController {
 		MenuState menu = activeMenu();
 		menu.externalBackFocus = focused;
 		menu.externalBackStrokeReached = strokeReached;
-		backHover.retainFocus(backChoiceId(menu), strokeReached);
+		backHover.retainFocus(backChoiceId(menu), backDwellEligible(menu));
 	}
 
 	/** Shares radial Back arbitration; a legal gesture can use raw side travel but cannot release the lock. */
@@ -791,7 +849,7 @@ public final class SpatialController {
 	public Snapshot snapshot() {
 		if (!active) {
 			return new Snapshot(false, pointer, List.of(), null, List.of(), tuning.deadzone(), tuning.stroke(), false,
-				trailSequence, trailEpoch, trailAlignment, trailAlignmentSequence, null);
+				trailSequence, trailEpoch, trailAlignment, trailAlignmentSequence, null, null, null, tuning.hoverAllowed());
 		}
 
 		List<MenuView> menus = new ArrayList<>();
@@ -827,7 +885,7 @@ public final class SpatialController {
 		boolean radialStrokeReached = !currentMenu.surface && radius >= tuning.stroke();
 		return new Snapshot(true, pointer, List.copyOf(trail), focusId, List.copyOf(menus), tuning.deadzone(), tuning.stroke(),
 			radialStrokeReached, trailSequence, trailEpoch, trailAlignment, trailAlignmentSequence,
-			dwellWindow(currentMenu, radius), backFreeze, backThaw);
+			dwellWindow(currentMenu, radius), backFreeze, backThaw, tuning.hoverAllowed());
 	}
 
 	private void rebaseInternal(Point point, long nowMillis) {
@@ -1019,6 +1077,7 @@ public final class SpatialController {
 	}
 
 	private boolean backDwellEligible(MenuState menu) {
+		if (!tuning.hoverAllowed()) return false;
 		if (menu.surface) return menu.externalBackStrokeReached;
 		return backFreeze == null && menu.focus != null && menu.focus.canReturn() && distance(menu.origin, pointer) >= tuning.stroke();
 	}
@@ -1046,7 +1105,8 @@ public final class SpatialController {
 	 * the actual entry and the read-only window never derive it twice.
 	 */
 	private boolean dwellAdmitted(MenuState menu, double radius) {
-		return (!menu.freshStrokeRequired || menu.traveled >= tuning.stroke())
+		return tuning.hoverAllowed()
+			&& (!menu.freshStrokeRequired || menu.traveled >= tuning.stroke())
 			&& radius >= tuning.stroke()
 			&& menu.traveled >= DWELL_MIN_TRAVEL;
 	}
@@ -1058,6 +1118,7 @@ public final class SpatialController {
 
 	/** Both windows expose exactly the start and duration used by their navigation path. */
 	private @Nullable DwellWindow dwellWindow(MenuState menu, double radius) {
+		if (!tuning.hoverAllowed()) return null;
 		if (backChoiceId(menu) != null) return backHover.dwellWindow();
 		@Nullable Resolved choice = menu.focus;
 		return choice != null && choice.canEnter() && dwellAdmitted(menu, radius)

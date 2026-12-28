@@ -2,6 +2,7 @@ package nx.pingwheel.common.config;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -46,6 +47,8 @@ final class ConfigVersionUpdater {
 	private static final int REVISED_SPATIAL_SELECTOR_DWELL_MILLIS = 450;
 	private static final String SPATIAL_SELECTOR_HOVER_MILLIS_KEY = "hoverMillis";
 	private static final int LEGACY_SPATIAL_SELECTOR_HOVER_MILLIS = 500;
+	private static final @NotNull String SPATIAL_SELECTOR_INVENTORY_SELECTION_STAY_OPEN_KEY =
+		"inventorySelectionStayOpenEnabled";
 
 	private static final @Unmodifiable List<MigrationStep> MIGRATION_STEPS = orderedSteps(List.of(
 		new MigrationStep(
@@ -68,7 +71,7 @@ final class ConfigVersionUpdater {
 			ClientConfig.class,
 			ConfigVersionUpdater::migrateClientSpatialSelectorPreferences,
 			"client: spatialSelector legacy defaults stroke 50 -> 42, dwellMillis 180 -> 450, "
-				+ "hoverMillis 500 -> follow Entry Dwell")
+				+ "hoverMillis 500 -> follow Entry Dwell; inventorySelectionStayOpenEnabled removed")
 	));
 
 	private ConfigVersionUpdater() {}
@@ -212,12 +215,14 @@ final class ConfigVersionUpdater {
 	}
 
 	/**
-	 * Revises the nested selector defaults that changed at this target. The
-	 * revisions run independently, so a retained or malformed value for one
-	 * preference cannot hide the other one; the ordered step condition already
-	 * scopes the rewrite to {@code stored < 0.5.2-pfi-beta1 <= running}.
+	 * Revises the nested selector defaults that changed at this target and
+	 * removes the retired inventory stay-open preference when a selector object
+	 * is present. The revisions run independently, so a retained or malformed
+	 * value for one preference cannot hide the other ones; the ordered step
+	 * condition already scopes the rewrite to
+	 * {@code stored < 0.5.2-pfi-beta1 <= running}.
 	 */
-	private static void migrateClientSpatialSelectorPreferences(JsonObject root) {
+	private static void migrateClientSpatialSelectorPreferences(@NotNull JsonObject root) {
 		reviseSpatialSelectorInteger(
 			root,
 			SPATIAL_SELECTOR_STROKE_KEY,
@@ -233,6 +238,10 @@ final class ConfigVersionUpdater {
 			SPATIAL_SELECTOR_HOVER_MILLIS_KEY,
 			LEGACY_SPATIAL_SELECTOR_HOVER_MILLIS,
 			SpatialSelectorSettings.FOLLOW_ENTRY_DWELL_MILLIS);
+		@Nullable JsonElement selector = root.get(SPATIAL_SELECTOR_KEY);
+		if (selector != null && selector.isJsonObject()) {
+			selector.getAsJsonObject().remove(SPATIAL_SELECTOR_INVENTORY_SELECTION_STAY_OPEN_KEY);
+		}
 	}
 
 	/**

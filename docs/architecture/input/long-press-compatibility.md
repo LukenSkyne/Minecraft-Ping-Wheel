@@ -49,19 +49,31 @@ Type. Server acceptance is not required. See
    [capture](../picking/capture.md). The client consumes the rapid clicks'
    releases and presents the key as held on render frames.
 
-A later raw edge or frame ends the sequence only when the gap from the last
-press is **greater than** the slice. Equality still qualifies. A lifecycle
-abort or a switch out of compatibility mode can end it sooner.
+The virtual hold expires on the first input or frame that observes a gap
+**greater than** one slice since the last Ping press. Equality still qualifies.
+In **Left Click Only**, confirming or cancelling the wheel can end the hold
+sooner. A lifecycle abort or a switch out of compatibility mode also ends it.
 
 | Wheel at the end of the window | Result |
 | --- | --- |
-| Open | Apply ordinary [wheel release](../picking/wheel.md#radial-release-result). |
+| Open | Treat the end of the virtual hold as a [Ping release](../picking/wheel.md#opening-and-selection) in the wheel's control mode. |
 | Never opened | Abort the still-pressed interaction without another default tap. |
 | Already closed | Discard the candidate without another default tap. |
 
-One press can end an expired candidate and start a new baseline. The client
-locks the new aim and Cancel Marker choice **before** resolving the old
-release. A marker dismissed by that release cannot change the new lock.
+**Wheel Left Click** never extends the virtual hold. If a click is the first
+event after the slice expires, the client resolves the virtual Ping release
+on the current menu or list **before** handling the click.
+In **Ping Key + Left Click**, the release closes the wheel without navigation.
+In **Left Click Only**, the wheel stays open and handles that same click.
+
+In **Left Click Only**, Ping presses within the slice still extend the virtual
+hold. Once the hold ends, the next Ping press cancels the open wheel instead
+of starting a new baseline. This includes a press that first reveals the
+slice has expired.
+
+When one press ends an expired candidate and starts a new baseline, the
+client locks the new aim and Cancel Marker choice **before** resolving the
+old release. A marker dismissed by that release cannot change the new lock.
 
 ## Pending-first-capture deferred fresh press
 

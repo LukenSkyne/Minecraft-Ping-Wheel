@@ -110,7 +110,10 @@ public final class ConfigDefaults {
 			/** By default, players select the row under the pointer. */
 			public static final @NotNull InventoryInteractionMode INVENTORY_INTERACTION_MODE =
 				InventoryInteractionMode.FREE;
-			public static final boolean INVENTORY_SELECTION_STAY_OPEN_ENABLED = false;
+			/** Ping-only preserves all existing wheel operations by default. */
+			public static final @NotNull WheelControlMode WHEEL_CONTROL_MODE = WheelControlMode.PING_KEY_ONLY;
+			/** Controls hover-driven branch entry and return in the mixed mode. */
+			public static final boolean SUBMENU_HOVER_ENABLED = true;
 			public static final boolean GESTURE_SKIP_HOLD_ENABLED = false;
 			public static final int GESTURE_SKIP_HOLD_MILLIS = 75;
 			public static final boolean GESTURE_AWARENESS_ENABLED = false;

@@ -260,7 +260,7 @@ The encoded double-chest cases compare the smallest validated physical
 allowance with a stricter three-slot limit injected directly into the runtime.
 
 These checks concern request lifetime. They do not exercise the
-[stay-open UI](interaction.md#double-click-danger-and-inventory-stay-open).
+[inventory list interaction](interaction.md#inventory-list-gestures-and-navigation).
 
 ### Terminal Preview evidence and active demand
 

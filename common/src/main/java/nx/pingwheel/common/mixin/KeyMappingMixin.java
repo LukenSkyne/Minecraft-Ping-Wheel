@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Bridges raw client key edges before the normal client tick can quantize them. */
 @Mixin(KeyMapping.class)
 public abstract class KeyMappingMixin {
-
 	@Inject(method = "click", at = @At("TAIL"))
 	private static void pingforit$onClick(InputConstants.Key key, CallbackInfo callbackInfo) {
 		CommonClient.INSTANCE.onKeyMappingClick(key);

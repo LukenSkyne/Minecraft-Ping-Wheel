@@ -19,8 +19,9 @@ wrapper commands and JDK requirements.
 | `verifyModIdentity` | Builds all three loader packages and inspects the expected main jars in each loader's `build/libs`. It checks fork metadata, resources, Mixin packaging and selected legacy references. |
 
 Each loader compiles the Common Java sources and packages shared resources. Fabric uses the
-common Mixin configuration and Loom's intermediary refmap. Forge and NeoForge
-each supply a configuration for official Mojmap names.
+common Mixin configuration, its input-specific Mixin configuration and Loom's
+intermediary refmap. Forge and NeoForge each supply a configuration for
+official Mojmap names.
 
 Inspecting a jar does not establish that a loader can launch it.
 

@@ -1875,4 +1875,260 @@ class SpatialControllerTest {
 		assertFalse(controller.isActive());
 		assertNull(controller.snapshot().dwellWindow(), "an ended session exposes no dwell window");
 	}
+
+	@Test
+	void primaryPressTreatsDeadzoneBoundaryAsInclusiveAndLeavesTerminalSignalsToTheCaller() {
+		var controller = new SpatialController(pureBranchPressRoot(), pressTuning(40, 100, true));
+		controller.start(0);
+		controller.movePhysical(40, 0, 10);
+		assertNull(controller.snapshot().focusId());
+		var before = controller.snapshot();
+		assertEquals(SpatialController.PrimaryPress.IGNORED, controller.pressPrimary(false, 20));
+		assertEquals(before, controller.snapshot());
+		assertEquals(SpatialController.PrimaryPress.ABANDON, controller.pressPrimary(true, 30));
+		assertEquals(before, controller.snapshot(), "abandon is only a signal; the caller ends the session");
+		assertTrue(controller.isActive());
+
+		controller.movePhysical(0.5, 0, 40);
+		assertEquals("branch", controller.snapshot().focusId());
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, controller.pressPrimary(false, 50));
+		assertEquals(2, controller.snapshot().menus().size());
+	}
+
+	@ParameterizedTest
+	@CsvSource({"false", "true"})
+	void primaryPressEntersPureBranchImmediatelyBetweenTheTwoCircles(boolean allowSelection) {
+		var controller = new SpatialController(pureBranchPressRoot(), pressTuning(40, 100, true));
+		controller.start(0);
+		controller.movePhysical(60, 0, 10);
+		assertEquals("branch", controller.snapshot().focusId());
+		assertNull(controller.snapshot().dwellWindow(), "inside the stroke band hover cannot enter yet");
+
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, controller.pressPrimary(allowSelection, 20));
+		var opened = controller.snapshot();
+		assertEquals(2, opened.menus().size());
+		assertEquals("press-child", opened.menus().getLast().menuId());
+		assertNull(opened.focusId(), "the click stops at the opened layer");
+		assertTrue(controller.isActive());
+	}
+
+	@Test
+	void mixedPressEntersDualPurposeBranchWhileLeftOnlyConfirmsBetweenCircles() {
+		var mixed = new SpatialController(dualBranchPressRoot(), pressTuning(40, 100, true));
+		mixed.start(0);
+		mixed.movePhysical(60, 0, 10);
+		assertEquals("dual", mixed.snapshot().focusId());
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, mixed.pressPrimary(false, 20));
+		assertEquals(2, mixed.snapshot().menus().size());
+		assertEquals("press-child", mixed.snapshot().menus().getLast().menuId());
+
+		var leftOnly = new SpatialController(dualBranchPressRoot(), pressTuning(40, 100, true));
+		leftOnly.start(0);
+		leftOnly.movePhysical(60, 0, 10);
+		assertEquals("dual", leftOnly.snapshot().focusId());
+		var before = leftOnly.snapshot();
+		assertEquals(SpatialController.PrimaryPress.CONFIRM, leftOnly.pressPrimary(true, 20));
+		assertEquals(before, leftOnly.snapshot());
+		assertEquals(1, leftOnly.snapshot().menus().size());
+		assertTrue(leftOnly.isActive());
+	}
+
+	@Test
+	void leftOnlyOuterStrokeEqualityEntersDualPurposeBranchWithoutTickingDueHover() {
+		var controller = new SpatialController(dualBranchPressRoot(), pressTuning(40, 100, true));
+		controller.start(0);
+		controller.movePhysical(100, 0, 10);
+		assertEquals("dual", controller.snapshot().focusId());
+		assertNotNull(controller.snapshot().dwellWindow());
+
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, controller.pressPrimary(true, 10_000));
+		var opened = controller.snapshot();
+		assertEquals(2, opened.menus().size(), "the explicit press acts only on the current layer");
+		assertEquals("press-child", opened.menus().getLast().menuId());
+		assertNull(opened.focusId());
+		assertEquals(new SpatialController.Point(100, 0), opened.pointer());
+		assertTrue(controller.isActive());
+	}
+
+	@ParameterizedTest
+	@CsvSource({"60,false", "140,false", "60,true", "140,true"})
+	void primaryPressConfirmsPureActionsOnlyInLeftOnlyModeAtBothRanges(double radius, boolean allowSelection) {
+		var controller = new SpatialController(actionPressRoot(), pressTuning(40, 100, true));
+		controller.start(0);
+		controller.movePhysical(radius, 0, 10);
+		assertEquals("action", controller.snapshot().focusId());
+		var before = controller.snapshot();
+
+		var expected = allowSelection ? SpatialController.PrimaryPress.CONFIRM : SpatialController.PrimaryPress.IGNORED;
+		assertEquals(expected, controller.pressPrimary(allowSelection, 20));
+		assertEquals(before, controller.snapshot());
+		assertTrue(controller.isActive());
+	}
+
+	@ParameterizedTest
+	@CsvSource({"false", "true"})
+	void equalCirclesKeepTheSharedBoundaryInTheDeadzoneAndEnterBeyondIt(boolean allowSelection) {
+		var controller = new SpatialController(dualBranchPressRoot(), pressTuning(80, 80, true));
+		controller.start(0);
+		controller.movePhysical(80, 0, 10);
+		assertNull(controller.snapshot().focusId());
+		var before = controller.snapshot();
+		assertEquals(allowSelection ? SpatialController.PrimaryPress.ABANDON : SpatialController.PrimaryPress.IGNORED,
+			controller.pressPrimary(allowSelection, 20));
+		assertEquals(before, controller.snapshot());
+
+		controller.movePhysical(0.5, 0, 30);
+		assertEquals("dual", controller.snapshot().focusId());
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, controller.pressPrimary(allowSelection, 40));
+		assertEquals(2, controller.snapshot().menus().size(), "no inner confirmation ring exists when circles coincide");
+	}
+
+	@ParameterizedTest
+	@CsvSource({"false", "true"})
+	void primaryPressReturnsOneLevelFromBackImmediatelyBetweenCircles(boolean allowSelection) {
+		var controller = new SpatialController(pureBranchPressRoot(), pressTuning(40, 100, true));
+		controller.start(0);
+		controller.movePhysical(50, 0, 10);
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, controller.pressPrimary(false, 20));
+		controller.movePhysical(-50, 0, 30);
+		assertEquals("press-child:back", controller.snapshot().focusId());
+		assertNull(controller.snapshot().dwellWindow());
+
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, controller.pressPrimary(allowSelection, 40));
+		var returned = controller.snapshot();
+		assertEquals(1, returned.menus().size());
+		assertEquals(new SpatialController.Point(0, 0), returned.pointer());
+		assertEquals(returned.pointer(), activeOrigin(controller));
+		assertEquals(new SpatialController.UserReturnPlacement(1, returned.pointer()),
+			controller.userReturnPlacement());
+		assertTrue(controller.isActive());
+	}
+
+	@Test
+	void explicitBackPressDoesNotTickDueBackDwellOrCascade() {
+		var controller = new SpatialController(pureBranchPressRoot(), pressTuning(40, 100, true));
+		controller.start(0);
+		controller.movePhysical(50, 0, 10);
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, controller.pressPrimary(false, 20));
+		controller.movePhysical(-100, 0, 30);
+		assertEquals("press-child:back", controller.snapshot().focusId());
+		assertNotNull(controller.snapshot().dwellWindow());
+
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, controller.pressPrimary(false, 10_000));
+		var returned = controller.snapshot();
+		assertEquals(1, returned.menus().size());
+		assertEquals(new SpatialController.Point(-50, 0), returned.pointer());
+		assertEquals(returned.pointer(), activeOrigin(controller));
+		assertEquals(new SpatialController.UserReturnPlacement(1, returned.pointer()),
+			controller.userReturnPlacement());
+	}
+
+	@ParameterizedTest
+	@CsvSource({"disabled", "reserved", "blank"})
+	void primaryPressIgnoresDisabledReservedAndBlankTargetsWithoutClosing(String target) {
+		for (boolean allowSelection : List.of(false, true)) {
+			for (double radius : List.of(60.0, 140.0)) {
+				SpatialMenu root = switch (target) {
+					case "disabled" -> pressRoot(new SpatialMenu.Choice("press-child:disabled", "disabled", null,
+						pressChild(), false, true, false, null, null, null));
+					case "reserved" -> pressRoot(SpatialMenu.Choice.reserved("press-child:reserved", "reserved"));
+					case "blank" -> SpatialMenu.of("press-root",
+						SpatialMenu.Choice.leaf("press-child:leaf", "leaf", "a:leaf").withSector(0.0, 90.0));
+					default -> throw new AssertionError("unknown target");
+				};
+				var controller = new SpatialController(root, pressTuning(40, 100, true));
+				controller.start(0);
+				if (target.equals("blank")) {
+					controller.movePhysical(0, radius, 10);
+					assertNull(controller.snapshot().focusId(), "blank sector outside the deadzone");
+				} else {
+					controller.movePhysical(radius, 0, 10);
+					assertEquals("press-child:" + target, controller.snapshot().focusId());
+				}
+				var before = controller.snapshot();
+				assertEquals(SpatialController.PrimaryPress.IGNORED, controller.pressPrimary(allowSelection, 20));
+				assertEquals(before, controller.snapshot());
+				assertEquals(1, controller.snapshot().menus().size());
+				assertTrue(controller.isActive());
+			}
+		}
+	}
+
+	@Test
+	void disabledHoverSuppressesDwellWindowsAndAutomaticNavigationButKeepsExplicitInput() {
+		var controller = new SpatialController(pureBranchPressRoot(), pressTuning(40, 100, false));
+		controller.start(0);
+		controller.movePhysical(100, 0, 10);
+		assertEquals("branch", controller.snapshot().focusId());
+		assertFalse(controller.snapshot().hoverAllowed());
+		assertNull(controller.snapshot().dwellWindow());
+		controller.tick(10_000);
+		assertEquals(1, controller.snapshot().menus().size(), "disabled hover cannot auto-enter");
+
+		assertEquals(SpatialController.PrimaryPress.NAVIGATED, controller.pressPrimary(false, 10_010));
+		assertEquals(2, controller.snapshot().menus().size());
+		controller.movePhysical(-100, 0, 10_020);
+		assertEquals("press-child:back", controller.snapshot().focusId());
+		assertNull(controller.snapshot().dwellWindow());
+		controller.tick(20_000);
+		assertEquals(2, controller.snapshot().menus().size(), "disabled hover cannot auto-return");
+		assertTrue(controller.back(20_010));
+		assertEquals(1, controller.snapshot().menus().size());
+		assertTrue(controller.isActive());
+
+		var action = new SpatialController(actionPressRoot(), pressTuning(40, 100, false));
+		action.start(0);
+		action.movePhysical(60, 0, 10);
+		assertEquals(SpatialController.PrimaryPress.CONFIRM, action.pressPrimary(true, 20));
+		assertTrue(action.isActive());
+	}
+
+	@ParameterizedTest
+	@CsvSource({"false", "true"})
+	void externalListBackHoverObeysHoverAllowedThroughUpdateExternalBack(boolean hoverAllowed) {
+		var controller = new SpatialController(root(), pressTuning(40, 100, hoverAllowed));
+		controller.start(0);
+		controller.enterExternal(SpatialMenu.of("list"), 120, 30, 10);
+		controller.useExternalSurface();
+		assertEquals(hoverAllowed, controller.snapshot().hoverAllowed());
+
+		assertFalse(controller.updateExternalBack(true, true, 20, false, false));
+		if (hoverAllowed) {
+			assertEquals(new SpatialController.DwellWindow("list:back", 20, 300), controller.snapshot().dwellWindow());
+			assertFalse(controller.updateExternalBack(true, true, 319, false, false));
+			assertTrue(controller.updateExternalBack(true, true, 320, false, false));
+		} else {
+			assertNull(controller.snapshot().dwellWindow());
+			assertFalse(controller.updateExternalBack(true, true, 10_000, false, false));
+			assertNull(controller.snapshot().dwellWindow());
+			assertEquals(2, controller.snapshot().menus().size());
+			assertTrue(controller.back(10_010), "explicit back remains available with hover disabled");
+		}
+		assertEquals(1, controller.snapshot().menus().size());
+	}
+
+	private static SpatialController.Tuning pressTuning(double deadzone, double stroke, boolean hoverAllowed) {
+		return new SpatialController.Tuning(deadzone, stroke, 100L, false, 300L, 64, false, hoverAllowed);
+	}
+
+	private static SpatialMenu pressRoot(SpatialMenu.Choice choice) {
+		return SpatialMenu.of("press-root", choice.withSector(0.0, 360.0));
+	}
+
+	private static SpatialMenu pressChild() {
+		return SpatialMenu.of("press-child",
+			SpatialMenu.Choice.leaf("press-child:leaf", "leaf", "a:leaf"));
+	}
+
+	private static SpatialMenu pureBranchPressRoot() {
+		return pressRoot(SpatialMenu.Choice.branch("branch", "branch", pressChild()));
+	}
+
+	private static SpatialMenu dualBranchPressRoot() {
+		return pressRoot(SpatialMenu.Choice.branch("dual", "dual", "a:default", pressChild()));
+	}
+
+	private static SpatialMenu actionPressRoot() {
+		return pressRoot(SpatialMenu.Choice.leaf("action", "action", "a:action"));
+	}
 }

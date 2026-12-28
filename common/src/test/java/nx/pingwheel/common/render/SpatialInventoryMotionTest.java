@@ -1759,6 +1759,46 @@ class SpatialInventoryMotionTest {
 		assertEquals(expected, painter.rows().stream().map(s -> ((RowPaint) s.data()).row().key()).toList());
 	}
 
+	@Test void clickableFramesShareInputBoundsAcrossPanScaleAndPartialRowChangesWithoutOldSideHints() {
+		@NotNull Painter painter = new Painter();
+		@NotNull Style style = new Style(100, 100, 0.7, 1.25, 60, 1, false, false, 8, 100, 0.8, 0.8);
+		@NotNull SpatialInventoryView list = view(20, -1, 7.75, 3).withNavigation(null, true, false).withButtons(7, false, null);
+		painter.draw(list, style, 0);
+		int step = 0;
+		for (int index : List.of(7, 10, 8)) {
+			SpatialController.@NotNull Viewport viewport = new SpatialController.Viewport(720, 360, 13.5 - step, 3.75 + step);
+			@NotNull SpatialInventoryView sample = list.withButtons(index, true, null);
+			painter.draw(sample, style, 70_000_000L + step++, viewport);
+			SpatialInventoryLayout.@NotNull Metrics input = SpatialInventoryLayout.measureForInput(sample, viewport.width(), viewport.height(),
+				painter.lineHeight(), style.inventoryTextScale(), style.inventoryMaxWidthFraction(), style.inventoryMaxHeightFraction(), painter::width);
+			@NotNull SpatialInventoryLayout layout = input.layout(sample, 0, 0);
+			assertEquals(2, painter.states.stream().filter(state -> state.data() instanceof InventorySidePaint).count());
+			assertTrue(painter.states.stream().noneMatch(state -> state.data() instanceof SpatialOverlayRenderer.InventoryBackSectorPaint
+				|| state.data() instanceof InventoryRailPaint), "only the buttons offer navigation");
+			assertTrue(painter.rows().stream().noneMatch(row -> ((RowPaint) row.data()).outlineColor() != null));
+			for (@NotNull State<@NotNull VisualKey, @NotNull Paint> state : painter.states) {
+				if (!(state.data() instanceof InventorySidePaint side)) continue;
+				boolean back = side instanceof SpatialOverlayRenderer.InventoryBackPaint;
+				SpatialInventoryLayout.@NotNull Button hit = back ? layout.backButton(input.buttons()) : layout.intentButton(input.buttons(), index);
+				assertEquals(!back, side.focused());
+				double x = state.x() - viewport.centerX() - viewport.viewX();
+				double y = state.y() - viewport.centerY() - viewport.viewY();
+				assertEquals(hit.left(), x + state.scale() * side.frame().left(), 1e-9);
+				assertEquals(hit.right(), x + state.scale() * side.frame().right(), 1e-9);
+				assertEquals(hit.top(), y + state.scale() * side.frame().top(), 1e-9);
+				assertEquals(hit.bottom(), y + state.scale() * side.frame().bottom(), 1e-9);
+			}
+		}
+		@NotNull @Unmodifiable List<@NotNull Label> hints = painter.footer(600);
+		assertEquals(1, hints.size());
+		assertEquals(Component.translatable(SpatialInventoryLayout.SCROLL_HINT), hints.getFirst().text());
+		painter.draw(list.withButtons(-1, false, null).withBackAffordance(true), style, 71_000_000L);
+		assertEquals(hints, painter.footer(600), "the wheel remains available even over Back");
+		assertTrue(painter.states.stream().noneMatch(state -> state.data() instanceof SpatialOverlayRenderer.InventoryIntentPaint));
+		painter.draw(list.withNavigation("r8", false, false), style, 72_000_000L);
+		assertTrue(painter.states.stream().noneMatch(state -> state.data() instanceof InventorySidePaint), "no stale controls under the row menu");
+	}
+
 	@Test void footerShowsTheWheelOnlyForHiddenRowsAndKeepsForwardOnTheOppositeSide() {
 		@NotNull Painter painter = new Painter();
 		@NotNull SpatialInventoryView list = view(3, 0, 0, 2);

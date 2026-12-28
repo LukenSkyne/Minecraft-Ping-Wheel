@@ -184,11 +184,21 @@ a documentation-only task. Use `README.md` and these rules to resolve
 routine questions. Ask the user when uncertainty about behavior,
 document authority or task scope prevents a correct edit.
 
-After editing and reviewing, the main agent should ask a
-`doc-style-checker` subagent to read the changed passages in context.
-The reviewer should quote each unclear phrase, explain what a reader
-might misunderstand and suggest a rewrite that preserves the conditions
-and guarantees.
+After editing, the main agent should send the documentation diff and
+revision to a style reviewer such as `doc-style-checker-standard`.
+For large changes, group related sections by reader task. Include
+the owning rule, examples and relevant verification notes together.
+
+The reviewer reads each changed passage in context, quotes the unclear
+wording and describes the likely misunderstanding. The reviewer suggests
+an edit that preserves the conditions and guarantees. When two documents
+disagree, the review should cite both passages.
+
+The main agent verifies changed behavior against the implementation
+and checks coverage claims against the actual assertions. For a claim
+that combines conditions, check that the same case exercised them
+together. The main agent shares relevant observations when available
+and resolves specific questions. A style verdict covers only the assigned documentation.
 
 ## Explaining documentation
 

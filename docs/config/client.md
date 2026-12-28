@@ -126,7 +126,7 @@ field is missing, explicitly `null` or an unknown enum name.
 
 ### Spatial selector interaction
 
-`spatialSelector` holds client-local spatial-selector gesture and appearance
+`spatialSelector` holds client-local wheel controls, gestures and appearance
 preferences. An absent or `null` object is initialized by the config model, and
 a missing member keeps its model-initialized value. Explicit members follow
 validation and the preference relationships below.
@@ -137,18 +137,20 @@ the validated `spatialSelector` settings. Later edits apply to the next capture.
 If [long-press compatibility defers a press](../architecture/input/long-press-compatibility.md#pending-first-capture-deferred-fresh-press),
 the client saves the aiming ray and Cancel Marker choice at key down. Edits
 made during the delay still apply to that hold. Enabling compatibility can still
-[cancel a pending gesture shortcut](../architecture/picking/wheel.md#opening-and-selection).
+[cancel a pending gesture shortcut](../architecture/picking/wheel.md#pre-open-trajectory-and-resource-fallback).
 
 | Key | JSON form | Local meaning |
 | --- | --- | --- |
 | `spatialSelector` | object | Container for the preferences below. It is never sent to the server. |
+| `spatialSelector.wheelControlMode` | `PING_KEY_ONLY`, `PING_KEY_AND_LEFT_CLICK` or `LEFT_CLICK_ONLY` | How to navigate and confirm in an [open wheel](../architecture/picking/wheel.md#opening-and-selection). A missing, `null` or unknown mode uses the default, `PING_KEY_ONLY`. |
+| `spatialSelector.submenuHoverEnabled` | boolean | Allow hover to enter and return in `PING_KEY_AND_LEFT_CLICK`, including both [inventory buttons](../architecture/picking/wheel.md#inventory-buttons). Defaults to `true`. |
 | `spatialSelector.gestureSkipHoldEnabled` | boolean | Opt-in gesture shortcut, disabled by default, allowing a physical Ping-key hold and displacement to qualify for early selector opening. [Long-press timing](../architecture/input/long-press.md#optional-physical-hold-gesture) owns eligibility. Compatibility mode takes priority under the preference relationship below. |
 | `spatialSelector.gestureSkipHoldMillis` | number, milliseconds | Minimum continuous physical hold before the optional gesture shortcut may qualify, independent of the ordinary long-press threshold. |
 | `spatialSelector.virtualPointerSensitivity` | number, multiplier | Client-local exact decimal multiplier for admitted mouse movement of the selector's single logical pointer. It is shared by radial navigation and the inventory list. Values outside the supported interval clamp to its endpoints. Any legal value inside it is retained exactly rather than rounded, including one that does not coincide with an editing stop. [Wheel](../architecture/picking/wheel.md#headless-spatial-menu-model) owns where the multiplier applies and where raw displacement still governs. |
-| `spatialSelector.deadzone` | number, GUI pixels | Radial center deadzone and inventory-side intent threshold. Its effective maximum is the lower of the preference's absolute maximum and the current `spatialSelector.stroke`, so the two distances may coincide. A deadzone value above that maximum, whether loaded or edited, is lowered to it. Raising the stroke later does not restore the earlier deadzone. [Wheel](../architecture/picking/wheel.md#inventory-list) owns the inclusive boundary and how the held value applies at a list panel edge. |
-| `spatialSelector.stroke` | number, GUI pixels | Distance for radial submenu entry, inventory-side navigation and Back dwell admission. The [inventory list](../architecture/picking/wheel.md#inventory-list) measures it from the panel edge. |
-| `spatialSelector.dwellMillis` | integer, milliseconds | Dwell threshold before a focused branch entry is entered. A value outside the supported interval clamps to its endpoints. Any legal value inside it is retained exactly rather than rounded, including one that does not coincide with an editing stop. [Configuration UI](../UI/settings-screen.md#input-interaction-controls) owns the displayed unit and slider projection of this stored value. |
-| `spatialSelector.gestureSelectionModeEnabled` | boolean | Persisted key for global gesture awareness, disabled by default. It gates the gesture shortcuts owned by [wheel](../architecture/picking/wheel.md#headless-spatial-menu-model). It is independent of `spatialSelector.gestureSkipHoldEnabled`, which only opens the root selector early. |
+| `spatialSelector.deadzone` | number, GUI pixels | Radial center deadzone. Its effective maximum is the lower of the preference's absolute maximum and the current `spatialSelector.stroke`, so the two distances may coincide. A deadzone value above that maximum, whether loaded or edited, is lowered to it. Raising the stroke later does not restore the earlier deadzone. |
+| `spatialSelector.stroke` | number, GUI pixels | Radius of the outer circle for radial dwell, turns and [clicks on branches with actions](../architecture/picking/wheel.md#radial-clicks). In `PING_KEY_ONLY`, [inventory side gestures](../architecture/picking/wheel.md#moving-toward-back-or-forward) measure both deadzone and stroke from the panel edge. |
+| `spatialSelector.dwellMillis` | integer, milliseconds | Entry Dwell for opening a submenu by hover. A value outside the supported interval clamps to its endpoints. Any legal value inside it is retained exactly rather than rounded, including one that does not coincide with an editing stop. [Configuration UI](../UI/settings-screen.md#input-interaction-controls) owns the displayed unit and slider projection of this stored value. |
+| `spatialSelector.gestureSelectionModeEnabled` | boolean | Gesture awareness, disabled by default. Enables [turn and retrace shortcuts](../architecture/picking/wheel.md#headless-spatial-menu-model) in `PING_KEY_ONLY`. It is independent of `spatialSelector.gestureSkipHoldEnabled`, which only opens the root selector early. |
 | `spatialSelector.rootDistance` | number, GUI pixels | Visual root-menu distance from the center. Its effective minimum is the higher of its absolute minimum and the current `spatialSelector.stroke`. A loaded or edited value below that minimum is raised to it. Raising the stroke later raises a shorter distance to the new minimum, and lowering the stroke does not shorten an already legal distance. It does not change the deadzone or entry stroke. |
 | `spatialSelector.submenuRadiusScale` | number, multiplier | The client calculates each radial submenu's radius from the viewport size, then multiplies it by this value. This includes inventory item and fluid submenus. It does not change the root menu's distance or any gesture threshold. See [wheel](../architecture/picking/wheel.md#native-selector-presentation) for the resulting option layout and inventory-list clearance. |
 | `spatialSelector.inventoryMaxWidthFraction` | number, viewport-width fraction | Maximum inventory content-panel width as a fraction of the current GUI-scaled viewport width, not a fixed panel width. |
@@ -161,12 +163,19 @@ made during the delay still apply to that hold. Enabling compatibility can still
 | `spatialSelector.reduceMotion` | boolean | Reduces selector animation without changing gesture timing or selection. |
 | `spatialSelector.highContrastEnabled` | boolean | Local toggle for [high-contrast center guides](../architecture/picking/wheel.md#native-selector-presentation), disabled by default. |
 | `spatialSelector.preciseCapturePeriodTicks` | positive integer, ticks | Live candidate capture period for the Precise branch while it is active. |
-| `spatialSelector.contentIntentEnabled` | boolean | Whether the Details hierarchy offers its additional property and inventory-item Ping Type selection menus. While disabled, an otherwise selectable property or a directly released inventory item requests the Attention annotation instead, without changing the whole-marker Ping Type. |
+| `spatialSelector.contentIntentEnabled` | boolean | Whether Details offers Ping Type menus for properties and inventory rows. When disabled, confirming a selectable property or row requests the Attention annotation without changing the whole-marker Ping Type. |
 | `spatialSelector.inventoryInteractionMode` | `FREE` or `FULL_MAPPING` | [How the pointer selects a row](../architecture/picking/wheel.md#interaction-modes). `FREE` selects the row under the pointer. In `FULL_MAPPING`, the screen spans the list from the first row at the top to the last at the bottom. New and reset configurations use `FREE`. A missing, `null` or unknown value also selects `FREE`. |
 | `spatialSelector.inventoryEdgeScrollRate` | number, multiplier | Scales [automatic scrolling in Free](../architecture/picking/wheel.md#free-edge-scrolling). At 1× the list scrolls at the base speed. |
 | `spatialSelector.inventoryWheelSensitivity` | number, multiplier | Sets how far the mouse wheel moves the list in Free. At 1×, one slow wheel step moves one row. |
 | `spatialSelector.inventoryWheelAcceleration` | number, percent | Sets how much farther a fast wheel step can scroll in Free. `0` turns acceleration off. At `100`, a fast step can scroll up to twice as far as a slow one. The client keeps fractional percentages between slider stops. |
-| `spatialSelector.inventorySelectionStayOpenEnabled` | boolean | Keeps the inventory list or row menu [open after you release Ping](../architecture/picking/wheel.md#inventory-selection-stay-open). Off by default. |
+
+Both click modes force `spatialSelector.inventoryInteractionMode` to `FREE`
+on load or edit, including when either or both names are lowercase.
+Switching back to `PING_KEY_ONLY` does not restore `FULL_MAPPING`. Changing
+wheel controls preserves the independent gesture, hover, timing, scrolling
+and content-intent preferences, even when their [controls are hidden](../UI/settings-screen.md#input-interaction-controls).
+See [configuration revisioning](../architecture/config/revisioning.md#same-version-shape-normalization)
+for writeback of conflicting preferences.
 
 The three multipliers `spatialSelector.virtualPointerSensitivity`,
 `spatialSelector.inventoryEdgeScrollRate` and `spatialSelector.inventoryWheelSensitivity`
@@ -491,5 +500,5 @@ decoded entry makes the file invalid. Only
 owns the resulting handler behavior. The lists are neither a datapack system nor
 a server-synchronized policy.
 
-Canonical enum spellings are the uppercase values shown in the catalogue. No
-claim is made here about accepting alternative JSON casing.
+Canonical enum spellings are the uppercase values shown in the catalogue.
+For accepted alternatives, see [spatial selector interaction](#spatial-selector-interaction).

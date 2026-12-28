@@ -105,16 +105,23 @@ class InventoryEdgeScrollRateConfigTest {
 
 		@NotNull var previous = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
 			false, 500, true, false, 25, new BigDecimal("2"), 64, 25, true, true, 100,
-			new BigDecimal("0.475"), new BigDecimal("0.825"), true, POINTER_SENSITIVITY,
-			true, true, InventoryInteractionMode.FULL_MAPPING);
+			new BigDecimal("0.475"), new BigDecimal("0.825"));
 		assertEquals(DEFAULT_RATE, previous.inventoryEdgeScrollRate());
-		assertEquals(POINTER_SENSITIVITY, previous.virtualPointerSensitivity());
+		assertEquals(SpatialSelectorSettings.DEFAULT_VIRTUAL_POINTER_SENSITIVITY,
+			previous.virtualPointerSensitivity());
+		assertEquals(WheelControlMode.PING_KEY_ONLY, previous.wheelControlMode());
+		assertTrue(previous.hoverAllowed());
 
 		@NotNull var canonical = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
 			false, 500, true, false, 25, new BigDecimal("2"), 64, 25, true, true, 100,
-			new BigDecimal("0.475"), new BigDecimal("0.825"), true, POINTER_SENSITIVITY,
-			true, true, InventoryInteractionMode.FULL_MAPPING, CUSTOM_RATE);
+			new BigDecimal("0.475"), new BigDecimal("0.825"), POINTER_SENSITIVITY,
+			true, true, InventoryInteractionMode.FULL_MAPPING, CUSTOM_RATE,
+			SpatialSelectorSettings.DEFAULT_INVENTORY_WHEEL_SENSITIVITY,
+			SpatialSelectorSettings.DEFAULT_INVENTORY_WHEEL_ACCELERATION,
+			WheelControlMode.PING_KEY_ONLY, true);
 		assertEquals(CUSTOM_RATE, canonical.inventoryEdgeScrollRate());
+		assertEquals(POINTER_SENSITIVITY, canonical.virtualPointerSensitivity());
+		assertEquals(InventoryInteractionMode.FULL_MAPPING, canonical.inventoryInteractionMode());
 	}
 
 	@Test

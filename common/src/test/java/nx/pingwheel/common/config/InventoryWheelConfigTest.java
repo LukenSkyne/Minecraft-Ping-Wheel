@@ -126,14 +126,28 @@ class InventoryWheelConfigTest {
 	void olderSnapshotsUseWheelDefaultsIndependentOfThePointerAndEdgeRates() {
 		SpatialSelectorSettings.@NotNull Snapshot previousFull = new SpatialSelectorSettings.Snapshot(
 			18, 50, 180, 55, false, 500, true, false, 25, new BigDecimal("2"), 64, 25,
-			true, true, 100, new BigDecimal("0.475"), new BigDecimal("0.825"), true,
-			new BigDecimal("0.63"), true, true, InventoryInteractionMode.FULL_MAPPING,
-			new BigDecimal("1.75"));
+			true, true, 100, new BigDecimal("0.475"), new BigDecimal("0.825"));
 		assertEquals(DEFAULT_SENSITIVITY, previousFull.inventoryWheelSensitivity());
 		assertEquals(DEFAULT_ACCELERATION, previousFull.inventoryWheelAcceleration());
-		assertEquals(new BigDecimal("0.63"), previousFull.virtualPointerSensitivity());
-		assertEquals(new BigDecimal("1.75"), previousFull.inventoryEdgeScrollRate());
-		assertEquals(InventoryInteractionMode.FULL_MAPPING, previousFull.inventoryInteractionMode());
+		assertEquals(SpatialSelectorSettings.DEFAULT_VIRTUAL_POINTER_SENSITIVITY,
+			previousFull.virtualPointerSensitivity());
+		assertEquals(SpatialSelectorSettings.DEFAULT_INVENTORY_EDGE_SCROLL_RATE,
+			previousFull.inventoryEdgeScrollRate());
+		assertEquals(InventoryInteractionMode.FREE, previousFull.inventoryInteractionMode());
+		assertEquals(WheelControlMode.PING_KEY_ONLY, previousFull.wheelControlMode());
+		assertTrue(previousFull.hoverAllowed());
+
+		SpatialSelectorSettings.@NotNull Snapshot custom = new SpatialSelectorSettings.Snapshot(
+			18, 50, 180, 55, false, 500, true, false, 25, new BigDecimal("2"), 64, 25,
+			true, true, 100, new BigDecimal("0.475"), new BigDecimal("0.825"),
+			new BigDecimal("0.63"), true, true, InventoryInteractionMode.FULL_MAPPING,
+			new BigDecimal("1.75"), CUSTOM_SENSITIVITY, CUSTOM_ACCELERATION,
+			WheelControlMode.PING_KEY_ONLY, true);
+		assertEquals(CUSTOM_SENSITIVITY, custom.inventoryWheelSensitivity());
+		assertEquals(CUSTOM_ACCELERATION, custom.inventoryWheelAcceleration());
+		assertEquals(new BigDecimal("0.63"), custom.virtualPointerSensitivity());
+		assertEquals(new BigDecimal("1.75"), custom.inventoryEdgeScrollRate());
+		assertEquals(InventoryInteractionMode.FULL_MAPPING, custom.inventoryInteractionMode());
 	}
 
 	@Test

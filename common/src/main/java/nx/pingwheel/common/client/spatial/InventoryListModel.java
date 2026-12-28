@@ -60,6 +60,7 @@ public final class InventoryListModel {
 	/** Frozen return/forward side pair for the current list entry. */
 	@NotNullByDefault
 	public record Direction(@NotNull Side back, @NotNull Side forward) {
+		static final @NotNull Direction BACK_LEFT = new Direction(Side.LEFT, Side.RIGHT);
 
 		public Direction {
 			Objects.requireNonNull(back, "back");
@@ -158,7 +159,7 @@ public final class InventoryListModel {
 	private boolean mappedWheelSample;
 	private double axisX;
 	private double glideBaseY;
-	private @NotNull Direction direction = new Direction(Side.LEFT, Side.RIGHT);
+	private @NotNull Direction direction = Direction.BACK_LEFT;
 	private @NotNull Status status = Status.UPDATING;
 
 	public InventoryListModel(int visibleRows) {
@@ -197,6 +198,11 @@ public final class InventoryListModel {
 	 * A close/reopen always re-sorts the newly discovered entries.
 	 */
 	public void open(@NotNull List<@NotNull Entry> discovered, double axisX, double glideBaseY, double parentBearingDegrees) {
+		open(discovered, axisX, glideBaseY, directionFor(parentBearingDegrees));
+	}
+
+	/** Button navigation fixes the sides instead of orienting the panel toward its parent. */
+	void open(@NotNull List<@NotNull Entry> discovered, double axisX, double glideBaseY, @NotNull Direction direction) {
 		Objects.requireNonNull(discovered, "discovered");
 
 		open = true;
@@ -209,7 +215,7 @@ public final class InventoryListModel {
 		byKey.clear();
 		this.axisX = axisX;
 		this.glideBaseY = glideBaseY;
-		this.direction = directionFor(parentBearingDegrees);
+		this.direction = Objects.requireNonNull(direction, "direction");
 		this.status = Status.UPDATING;
 
 		for (@NotNull Entry entry : discovered) {
@@ -610,12 +616,13 @@ public final class InventoryListModel {
 	}
 
 	public int selectedIndex() {
-		if (selectedKey == null) {
-			return -1;
-		}
+		return selectedKey == null ? -1 : indexOf(selectedKey);
+	}
 
+	/** Resolve a navigation candidate without turning it into a direct selection. */
+	int indexOf(@NotNull String key) {
 		for (int i = 0; i < rows.size(); i++) {
-			if (rows.get(i).key.equals(selectedKey)) {
+			if (rows.get(i).key.equals(key)) {
 				return i;
 			}
 		}
@@ -656,14 +663,14 @@ public final class InventoryListModel {
 		boolean vertical = bearing < 3.0 || bearing > 357.0 || Math.abs(bearing - 180.0) < 3.0;
 
 		if (vertical) {
-			return new Direction(Side.LEFT, Side.RIGHT);
+			return Direction.BACK_LEFT;
 		}
 
 		if (bearing > 0.0 && bearing < 180.0) {
 			return new Direction(Side.RIGHT, Side.LEFT);
 		}
 
-		return new Direction(Side.LEFT, Side.RIGHT);
+		return Direction.BACK_LEFT;
 	}
 
 	/** Immutable snapshot of the current rows and selection state. */

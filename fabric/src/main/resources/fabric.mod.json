@@ -32,6 +32,7 @@
 	},
 	"mixins": [
 		"${mod_id}.mixins.json",
+		"${mod_id}.fabric-input.mixins.json",
 		"${mod_id}.fabric-resident-storage.mixins.json"
 	],
 	"depends": {

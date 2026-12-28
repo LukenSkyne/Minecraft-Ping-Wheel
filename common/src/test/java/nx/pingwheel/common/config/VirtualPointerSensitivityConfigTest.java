@@ -17,6 +17,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @NotNullByDefault
@@ -129,14 +130,22 @@ class VirtualPointerSensitivityConfigTest {
 			new SpatialSelectorSettings.Snapshot(18, 50, 180, 55, false, 500, true, false, 25),
 			new SpatialSelectorSettings.Snapshot(18, 50, 180, 55, false, 500, true, false, 25,
 				new BigDecimal("2"), 64, 25, true, true, 100, new BigDecimal("0.475"),
-				new BigDecimal("0.825"), true))) {
+				new BigDecimal("0.825")))) {
 			assertEquals(DEFAULT_SENSITIVITY, previous.virtualPointerSensitivity());
+			assertEquals(WheelControlMode.PING_KEY_ONLY, previous.wheelControlMode());
+			assertTrue(previous.submenuHoverEnabled());
+			assertTrue(previous.hoverAllowed());
 		}
 
 		var canonical = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55, false, 500, true,
 			false, 25, new BigDecimal("2"), 64, 25, true, true, 100, new BigDecimal("0.475"),
-			new BigDecimal("0.825"), true, new BigDecimal("0.63"));
+			new BigDecimal("0.825"), new BigDecimal("0.63"), true, true,
+			InventoryInteractionMode.FREE, BigDecimal.ONE, BigDecimal.ONE,
+			new BigDecimal("100"), WheelControlMode.PING_KEY_AND_LEFT_CLICK, false);
 		assertEquals(new BigDecimal("0.63"), canonical.virtualPointerSensitivity());
+		assertEquals(WheelControlMode.PING_KEY_AND_LEFT_CLICK, canonical.wheelControlMode());
+		assertFalse(canonical.submenuHoverEnabled());
+		assertFalse(canonical.hoverAllowed());
 	}
 
 	@Test

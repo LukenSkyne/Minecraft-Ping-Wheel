@@ -1,13 +1,27 @@
 # Ping interaction feedback
 
-Only specific local failures and specific server rejections produce a local
-notice. A preparation failure that interrupts the active wheel also produces
-one. Other outcomes are silent or debug-only. This page describes those local
-messages and when they appear.
+This page describes local warnings, failures and server rejections that
+produce a notice. Other outcomes are silent or debug-only.
 Rejection outcomes themselves are owned by
 [target validation](../architecture/authority/target_validation.md).
 New-marker receipt sound/chat and receipt de-duplication remain owned by
 [names and chat](../architecture/rendering/names_chat.md).
+
+## Wheel binding conflict
+
+Each time the wheel [actually opens](../architecture/picking/capture.md#baseline-release-and-actual-wheel-opening)
+in either [click mode](../architecture/picking/wheel.md#opening-and-selection),
+the client compares **Ping** and **Wheel Left Click**, ignoring modifiers.
+If both are bound to the same physical key or mouse button, the player sees
+one red warning in local chat. The client leaves both bindings unchanged.
+
+The localized line keeps the prefix `[Ping for It]`. In English it reads:
+
+> [Ping for It] Ping and Wheel Left Click are bound to the same key. This may cause unexpected behavior.
+
+In Simplified Chinese it reads:
+
+> [Ping for It] Ping键和轮盘左键被绑定到相同按键。这可能导致意料之外的行为。
 
 ## Local pre-commit target loss
 

@@ -73,6 +73,27 @@ leaves its bytes intact and that reloading a saved `FULL_MAPPING` choice
 preserves it. `ConfigHandlerResetTest` checks that a reset restores `FREE` in
 memory, on disk and after reloading.
 
+`WheelControlModeConfigTest` covers **Wheel Controls** and **Allow Hover to
+Open Submenus**. It checks each mode's click use and effective hover
+permission, missing, `null` and unknown fallback, explicit persistence and
+reset, and frozen snapshots. Returning to `PING_KEY_ONLY` does not restore
+`FULL_MAPPING`.
+
+For each click mode paired with `FULL_MAPPING`, the file tests vary the case
+of each value independently. All eight uppercase and lowercase combinations
+give `FREE` in memory and on disk after a same-version load. The tests check
+that unknown members survive the writeback and a second save leaves the file
+unchanged. Non-conflicting lowercase values, unknown mixed-case names and
+missing mode settings do not trigger a rewrite. A file with only a version
+and a volume setting also keeps its original bytes. After a writeback fails,
+the test checks that retrying the save leaves a replacement file marked for
+a newer mod version untouched.
+
+`SpatialSelectorSettingsTest`,
+`GestureSelectionModeConfigTest` and `VirtualPointerSensitivityConfigTest`
+check that previous snapshot constructors supply `PING_KEY_ONLY`, enabled
+**Allow Hover to Open Submenus** and their other existing defaults.
+
 `InventoryEdgeScrollRateConfigTest` and `InventoryWheelConfigTest` check the
 three scrolling preferences together with pointer sensitivity:
 
@@ -121,6 +142,16 @@ revision, exact numeric matching, target and later retention, malformed-shape
 preservation and guarded handler writeback, including the Back-dwell follow
 revision.
 
+`SpatialSelectorStayOpenMigrationTest` checks removal of the nested stay-open
+member for boolean, `null`, string, array and object values. An upgrade that
+skips intermediate versions removes the member and revises `stroke` in the
+same step. Unknown siblings and the same key at the root survive. The raw step
+leaves missing or non-object selectors unchanged. The member remains in server
+documents. In client documents, it remains when the running version is below
+the target or the stored version has already reached it. The handler case
+checks that writeback keeps the explicit wheel mode and an unknown sibling.
+Reloading leaves the file bytes unchanged.
+
 The positive wheel and target opacity preference floors and clamping of an
 explicit zero are covered by `ClientConfigBoundsTest`. `ClientConfigValidationTest`
 covers JSON validation and round trip across those floors alongside a
@@ -137,10 +168,11 @@ missing and null input, explicit choices and held-snapshot freezing.
 `SettingsScreenInputLayoutTest` covers the mounted toggle updating the preference.
 
 `GestureSelectionModeConfigTest` covers Gesture Awareness's off default for fresh,
-missing and null input, the previous full snapshot constructor defaulting off,
-filesystem-backed loads without a rewrite, explicit awareness and Back exception
-choices saved under their retained keys and reloaded independently, and
-independence from long-press compatibility and opening-shortcut normalization.
+missing and null input, the previous snapshot constructor defaulting off and
+supplying the default **Ping Key Only** controls, filesystem-backed loads
+without a rewrite, explicit awareness and Back exception choices saved under
+their retained keys and reloaded independently, and independence from
+long-press compatibility and opening-shortcut normalization.
 `SettingsCategoryCatalogTest` checks the Spatial selector gestures group's row
 order, including the exception's own row. `SettingsScreenInputLayoutTest` covers
 the mounted Gesture Awareness switch and its press-time snapshot independence.
@@ -175,13 +207,12 @@ These are headless model, persistence and mounted-screen cases. The render seam'
 separate zero-alpha inputs are inventoried under
 [selector overlay layout and frame rendering](rendering.md#selector-overlay-layout-and-frame-rendering).
 
-## Double-click Danger and inventory stay-open configuration
+## Double-click Danger configuration
 
 `DoubleClickDangerConfigTest`, `ClientConfigBoundsTest`,
-`DoubleClickDangerWindowMigrationTest`, `SpatialSelectorSettingsTest`,
-`ClientConfigLocalizationTest`, `SettingsCategoryCatalogTest` and
-`OptionUtilsDecimalTest` cover the window and angle preferences, beta2 migration,
-stay-open choice, localization and catalog placement.
+`DoubleClickDangerWindowMigrationTest`, `ClientConfigLocalizationTest`,
+`SettingsCategoryCatalogTest` and `OptionUtilsDecimalTest` cover the window and
+angle preferences, beta2 migration, localization and catalog placement.
 
 These are headless model, handler, codec and resource fixtures. The transformation
 and exact values remain owned by
@@ -328,18 +359,22 @@ menu.
 pointer position entry with its mode-filtered rows. `OFF` adds neither radius nor
 margins. `CROSSHAIR` adds the radius. `SCREEN_EDGE` adds the two paired margin
 rows. The test also checks the order of the controls in **Content & inventory
-selection**.
+selection** and checks that **Wheel Controls** and **Allow Hover to Open
+Submenus** begin the spatial-selector section before pointer sensitivity.
 
 `SettingsEnumOptionTest` exercises client dropdowns, including Inventory Page
-Interaction under Controls & Gestures. It checks the order of the choices,
-their captions and the help shown after confirmation. It inspects the text
-prepared for narration, including the player-list key binding. It counts
+Interaction and **Wheel Controls** under Controls & Gestures. It checks the
+order of the choices, their captions and the help shown after confirmation. For
+Wheel Controls the choice order is Ping Key Only, Ping Key + Left Click and
+Left Click Only. It inspects the text prepared for narration, including the
+player-list key binding. It counts
 native save calls while browsing, choosing the current value again and
 confirming a change. After clearing Player Info and Team Color, the test
 opens the marker page and checks both default captions and the save count.
 `SettingsLocalizationCoverageTest` checks the resources for buttons, choices
-and narration in all eight languages. It also checks position labels and the
-arguments used to format the radius and margin settings and their help.
+and narration in all eight languages. It also checks position labels, the wheel
+control mode choices and the arguments used to format the radius and margin
+settings and their help.
 
 `SteppedSliderTest` covers headless integer and float slider projection, off-stop
 value and caption retention, and value codecs. The integer edit cases distinguish
@@ -354,12 +389,18 @@ owns the display and editing rules.
 `PresentationSettingsLocalizationTest` cover localization resources and format
 expectations across all eight bundled locales. `ClientConfigLocalizationTest`
 and `SettingsLocalizationCoverageTest` check the Inventory Page Interaction
-label, help, choice labels and choice tooltips in all eight locales. These
-tests also check the labels, help and argument signatures of Inventory Edge
-Scroll Rate, Wheel Sensitivity and Wheel Acceleration.
+label, help, choice labels and choice tooltips, the Wheel Controls label, help,
+choice labels and choice tooltips, and Allow Hover to Open Submenus in all
+eight locales. These tests also check the labels, help and argument signatures
+of Inventory Edge Scroll Rate, Wheel Sensitivity and Wheel Acceleration.
 `ConfigEnumLocalizationTest` checks enum value labels and choice tooltip keys
-for the `en_us` and `tr_tr` resources under the root, US and `tr_TR` JVM
-default locales.
+for Wheel Controls and the other enums in `en_us` and `tr_tr` under the root,
+US and `tr_TR` JVM default locales.
+`ClientConfigLocalizationTest` also checks the **Wheel Left Click** binding and
+the standalone conflict warning in every bundled locale. Both are nonblank and
+free of argument placeholders, the warning keeps the `[Ping for It] ` prefix,
+and the simplified Chinese binding and warning match the confirmed literals
+character for character.
 `SpatialInventoryLocalizationTest` checks that the scroll hint takes no
 arguments. It formats the number of rows found both alone and alongside the
 selected row number in each language.
@@ -383,6 +424,26 @@ mode leaves the controls in place without a save call. Choosing Full Mapping
 triggers one native save call before the page hides the sliders. The dropdown
 keeps focus and the list keeps its scroll position within the new bounds.
 Switching back restores all three values without changing pointer sensitivity.
+
+`SettingsScreenInputLayoutTest` also mounts the new mode controls. With
+**Ping Key + Left Click** selected, toggling **Allow Hover to Open Submenus**
+off hides Entry Dwell and Back-Hover Dwell while leaving the Center Deadzone
+and Entry Stroke Length sliders visible. The toggle keeps focus and makes one
+native save call. Switching to **Ping Key Only** hides the hover row and shows
+both dwell sliders. Returning to **Ping Key + Left Click** keeps the stored
+off choice and leaves both sliders hidden until hover is enabled, when they
+return with their exact off-stop captions and no extra native save calls.
+
+For **Ping Key + Left Click** or **Left Click Only**, highlighting the mode in
+the dropdown changes no setting and makes no native save call, and an open menu
+keeps the current rows visible. Confirming changes **Inventory Page
+Interaction** to **Free**, hides that control, Gesture Awareness and **Return
+Ignores Gesture Awareness**, and shows the applicable hover and dwell rows.
+With long-press compatibility off, Gesture Skips Long Press and Minimum
+Gesture Hold remain active, as do pointer sensitivity and all three inventory
+scrolling sliders. Returning to **Ping Key Only** shows **Free** without
+restoring **Full Mapping** and keeps the stored hover, Gesture Awareness and
+Return Ignores Gesture Awareness choices.
 
 For values between stops, the tests compare the exact caption with the
 position of the handle at the nearest stop. Staying on that stop keeps the

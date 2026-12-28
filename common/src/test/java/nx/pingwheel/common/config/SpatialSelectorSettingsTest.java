@@ -164,13 +164,22 @@ class SpatialSelectorSettingsTest {
 	void previousSnapshotConstructorFormsDefaultHighContrastDisabled() {
 		SpatialSelectorSettings.Snapshot previous = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
 			false, 500, true, false, 25, new BigDecimal("2"), 64, 25, true, true, 100,
-			new BigDecimal("0.475"), new BigDecimal("0.825"), false, BigDecimal.ONE);
+			new BigDecimal("0.475"), new BigDecimal("0.825"));
 		assertFalse(previous.highContrastEnabled());
+		assertEquals(WheelControlMode.PING_KEY_ONLY, previous.wheelControlMode());
+		assertTrue(previous.submenuHoverEnabled());
+		assertTrue(previous.hoverAllowed());
 
 		SpatialSelectorSettings.Snapshot canonical = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
 			false, 500, true, false, 25, new BigDecimal("2"), 64, 25, true, true, 100,
-			new BigDecimal("0.475"), new BigDecimal("0.825"), false, BigDecimal.ONE, true);
+			new BigDecimal("0.475"), new BigDecimal("0.825"), BigDecimal.ONE, true,
+			false, InventoryInteractionMode.FREE, BigDecimal.ONE, BigDecimal.ONE,
+			new BigDecimal("100"),
+			WheelControlMode.PING_KEY_AND_LEFT_CLICK, false);
 		assertTrue(canonical.highContrastEnabled());
+		assertEquals(WheelControlMode.PING_KEY_AND_LEFT_CLICK, canonical.wheelControlMode());
+		assertFalse(canonical.submenuHoverEnabled());
+		assertFalse(canonical.hoverAllowed());
 	}
 
 	@Test
@@ -887,18 +896,20 @@ class SpatialSelectorSettingsTest {
 				new BigDecimal("2"), 64, 25, true, true, 100))) {
 			assertEquals(defaults.inventoryMaxWidthFraction(), previous.inventoryMaxWidthFraction());
 			assertEquals(defaults.inventoryMaxHeightFraction(), previous.inventoryMaxHeightFraction());
-			assertFalse(previous.inventorySelectionStayOpenEnabled());
+			assertEquals(WheelControlMode.PING_KEY_ONLY, previous.wheelControlMode());
+			assertTrue(previous.submenuHoverEnabled());
+			assertTrue(previous.hoverAllowed());
 		}
 
-		SpatialSelectorSettings.Snapshot canonical = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
+		SpatialSelectorSettings.Snapshot panelLimits = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
 			false, 500, true, false, 25, new BigDecimal("2"), 64, 25, true, true, 100,
 			new BigDecimal("0.475"), new BigDecimal("0.825"));
-		assertEquals(new BigDecimal("0.475"), canonical.inventoryMaxWidthFraction());
-		assertEquals(new BigDecimal("0.825"), canonical.inventoryMaxHeightFraction());
-		assertTrue(canonical.contentIntentEnabled());
-		assertTrue(canonical.gestureSkipHoldEnabled());
-		assertEquals(100, canonical.gestureSkipHoldMillis());
-		assertEquals(InventoryInteractionMode.FREE, canonical.inventoryInteractionMode());
+		assertEquals(new BigDecimal("0.475"), panelLimits.inventoryMaxWidthFraction());
+		assertEquals(new BigDecimal("0.825"), panelLimits.inventoryMaxHeightFraction());
+		assertTrue(panelLimits.contentIntentEnabled());
+		assertTrue(panelLimits.gestureSkipHoldEnabled());
+		assertEquals(100, panelLimits.gestureSkipHoldMillis());
+		assertEquals(InventoryInteractionMode.FREE, panelLimits.inventoryInteractionMode());
 	}
 
 	@Test
@@ -953,8 +964,7 @@ class SpatialSelectorSettingsTest {
 	void previousSnapshotConstructorFormsDefaultInventoryInteractionModeFree() {
 		SpatialSelectorSettings.Snapshot previousFull = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
 			false, 500, true, false, 25, new BigDecimal("2"), 64, 25, true, true, 100,
-			new BigDecimal("0.475"), new BigDecimal("0.825"), true, new BigDecimal("0.63"),
-			true, true);
+			new BigDecimal("0.475"), new BigDecimal("0.825"));
 		assertEquals(InventoryInteractionMode.FREE, previousFull.inventoryInteractionMode());
 
 		SpatialSelectorSettings.Snapshot previousEight = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
@@ -963,35 +973,11 @@ class SpatialSelectorSettingsTest {
 
 		SpatialSelectorSettings.Snapshot canonical = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
 			false, 500, true, false, 25, new BigDecimal("2"), 64, 25, true, true, 100,
-			new BigDecimal("0.475"), new BigDecimal("0.825"), true, new BigDecimal("0.63"),
-			true, true, InventoryInteractionMode.FULL_MAPPING);
+			new BigDecimal("0.475"), new BigDecimal("0.825"), new BigDecimal("0.63"),
+			true, true, InventoryInteractionMode.FULL_MAPPING, BigDecimal.ONE,
+			BigDecimal.ONE, new BigDecimal("100"),
+			WheelControlMode.PING_KEY_ONLY, true);
 		assertEquals(InventoryInteractionMode.FULL_MAPPING, canonical.inventoryInteractionMode());
-	}
-
-	@Test
-	void inventorySelectionStayOpenDefaultsClosedAndFreezesIntoTheNextSnapshot() {
-		var defaults = new SpatialSelectorSettings();
-		assertFalse(defaults.isInventorySelectionStayOpenEnabled());
-		assertFalse(defaults.snapshot().inventorySelectionStayOpenEnabled());
-
-		for (String json : List.of("{}", "{\"inventorySelectionStayOpenEnabled\":null}")) {
-			var settings = new Gson().fromJson(json, SpatialSelectorSettings.class);
-			settings.validate();
-			assertFalse(settings.isInventorySelectionStayOpenEnabled(), json);
-			assertFalse(settings.snapshot().inventorySelectionStayOpenEnabled(), json);
-		}
-
-		var settings = new SpatialSelectorSettings();
-		var frozen = settings.snapshot();
-		settings.setInventorySelectionStayOpenEnabled(true);
-		assertTrue(settings.isInventorySelectionStayOpenEnabled());
-		assertFalse(frozen.inventorySelectionStayOpenEnabled(), "an existing hold keeps its frozen choice");
-		assertTrue(settings.snapshot().inventorySelectionStayOpenEnabled());
-
-		var canonical = new SpatialSelectorSettings.Snapshot(18, 50, 180, 55,
-			false, 500, true, false, 25, new BigDecimal("2"), 64, 25, true, true, 100,
-			new BigDecimal("0.475"), new BigDecimal("0.825"), true);
-		assertTrue(canonical.inventorySelectionStayOpenEnabled());
 	}
 
 	private static SpatialSelectorSettings explicitSettings() {

@@ -100,7 +100,7 @@ touches them.
 | Change target-selection toggles, block or fluid modes, or the entity-selection blacklist | [Selection policy](architecture/picking/selection_policy.md) | [Capture](architecture/picking/capture.md), Create raycast |
 | Change exact entity picking or geometry ownership | [Local geometry picking](architecture/picking/local_geometry.md) | Create raycast integration and D0006 |
 | Change client capture distance, the range of optional traces or server range acceptance | [Range](architecture/picking/range.md) | [Capture](architecture/picking/capture.md), [Target validation](architecture/authority/target_validation.md), server configuration and the affected integration |
-| Change selection or cancellation in an open wheel | [Wheel](architecture/picking/wheel.md) | Capture, client config and validation |
+| Change how an open wheel handles Ping, clicks, hover or cancellation | [Wheel controls](architecture/picking/wheel.md#opening-and-selection) | [Inventory buttons](architecture/picking/wheel.md#inventory-buttons), [binding conflicts](UI/ping-feedback.md#wheel-binding-conflict), capture, client config and validation |
 
 ### Authority, network, feedback and diagnostics
 

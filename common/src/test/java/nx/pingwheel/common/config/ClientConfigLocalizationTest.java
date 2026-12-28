@@ -306,24 +306,26 @@ class ClientConfigLocalizationTest {
 			"settings.pingforit.spatial_selector.precise_capture_period_ticks");
 		@NotNull @Unmodifiable List<@NotNull String> booleanLabels = List.of(
 			"settings.pingforit.spatial_selector.gesture_skip_hold_enabled",
+			"settings.pingforit.spatial_selector.submenu_hover_enabled",
 			"settings.pingforit.spatial_selector.gesture_awareness_enabled",
 			"settings.pingforit.spatial_selector.back_gesture_awareness_disabled",
 			"settings.pingforit.spatial_selector.show_trail",
 			"settings.pingforit.spatial_selector.reduce_motion",
 			"settings.pingforit.spatial_selector.high_contrast_enabled",
-			"settings.pingforit.spatial_selector.content_intent_enabled",
-			"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled");
-		@NotNull @Unmodifiable List<@NotNull String> enumLabels = List.of(
-			"settings.pingforit.spatial_selector.inventory_interaction_mode");
+			"settings.pingforit.spatial_selector.content_intent_enabled");
+		@NotNull @Unmodifiable Map<@NotNull String, @NotNull @Unmodifiable List<@NotNull String>> enumChoices = Map.of(
+			"settings.pingforit.spatial_selector.wheel_control_mode", List.of("ping_key_only", "ping_key_and_left_click", "left_click_only"),
+			"settings.pingforit.spatial_selector.inventory_interaction_mode", List.of("full_mapping", "free"));
 		@NotNull Set<@NotNull String> expectedKeys = new java.util.HashSet<>();
 		for (@NotNull String key : java.util.stream.Stream.concat(formattedLabels.stream(), booleanLabels.stream()).toList()) {
 			expectedKeys.add(key);
 			expectedKeys.add(key + ".tooltip");
 		}
-		for (@NotNull String key : enumLabels) {
+		for (@NotNull var entry : enumChoices.entrySet()) {
+			@NotNull String key = entry.getKey();
 			expectedKeys.add(key);
 			expectedKeys.add(key + ".tooltip");
-			for (@NotNull String choice : List.of("full_mapping", "free")) {
+			for (@NotNull String choice : entry.getValue()) {
 				expectedKeys.add(key + "." + choice + ".tooltip");
 			}
 		}
@@ -347,15 +349,15 @@ class ClientConfigLocalizationTest {
 			for (@NotNull String key : booleanLabels) {
 				assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale, key).replace("%%", "")).find(), locale + ":" + key);
 			}
-			for (@NotNull String key : enumLabels) {
+			for (@NotNull var entry : enumChoices.entrySet()) {
+				@NotNull String key = entry.getKey();
 				assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale, key).replace("%%", "")).find(), locale + ":" + key);
-				for (@NotNull String choice : List.of("full_mapping", "free")) {
+				for (@NotNull String choice : entry.getValue()) {
 					assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale,
 						key + "." + choice + ".tooltip").replace("%%", "")).find(), locale + ":" + key + "." + choice);
+					assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale,
+						"value.pingforit." + choice).replace("%%", "")).find(), locale + ":" + choice);
 				}
-			}
-			for (@NotNull String key : List.of("value.pingforit.full_mapping", "value.pingforit.free")) {
-				assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale, key).replace("%%", "")).find(), locale + ":" + key);
 			}
 			for (@NotNull String key : List.of("trail_length", "trail_opacity", "show_trail",
 				"inventory_max_width_fraction", "inventory_max_height_fraction")) {
@@ -497,7 +499,23 @@ class ClientConfigLocalizationTest {
 	}
 
 	@Test
-	void doubleClickDangerAndInventoryStayOpenLabelsAreLocalized() throws IOException {
+	void wheelClickBindingAndStandaloneConflictWarningAreLocalizedWithoutArguments() throws IOException {
+		for (@NotNull String locale : BUNDLED_LOCALES) {
+			final @NotNull JsonObject json = readLocaleJson(locale);
+			final @NotNull String binding = nonBlankTranslation(json, locale, "key.pingforit.wheel_left_click");
+			final @NotNull String warning = nonBlankTranslation(json, locale, "pingforit.wheel.key_conflict");
+			assertFalse(ARGUMENT_PLACEHOLDER.matcher(binding).find(), locale);
+			assertFalse(ARGUMENT_PLACEHOLDER.matcher(warning).find(), locale);
+			assertTrue(warning.startsWith("[Ping for It] "), locale);
+			if (locale.equals("zh_cn")) {
+				assertEquals("轮盘左键", binding);
+				assertEquals("[Ping for It] Ping键和轮盘左键被绑定到相同按键。这可能导致意料之外的行为。", warning);
+			}
+		}
+	}
+
+	@Test
+	void doubleClickDangerLabelsAreLocalized() throws IOException {
 		for (String locale : BUNDLED_LOCALES) {
 			JsonObject json = readLocaleJson(locale);
 			for (String key : List.of(
@@ -509,9 +527,7 @@ class ClientConfigLocalizationTest {
 			}
 			for (String key : List.of(
 				"settings.pingforit.double_click_danger_window_millis.tooltip",
-				"settings.pingforit.double_click_danger_angle_degrees.tooltip",
-				"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled",
-				"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip")) {
+				"settings.pingforit.double_click_danger_angle_degrees.tooltip")) {
 				assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale, key).replace("%%", "")).find(), locale + ":" + key);
 			}
 			nonBlankTranslation(json, locale, "value.pingforit.off");

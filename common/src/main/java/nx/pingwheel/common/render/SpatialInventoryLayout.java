@@ -27,6 +27,9 @@ public record SpatialInventoryLayout(double windowStart, int count, double cente
 	static final @NotNull String SCROLL_HINT = "pingforit.spatial.inventory.scroll_hint";
 	static final @NotNull String MOUSE_HINT = "pingforit.spatial.inventory.mouse_hint";
 	static final @NotNull String FORWARD = "pingforit.spatial.inventory.forward";
+	static final @NotNull String BACK = "pingforit.spatial.inventory.back";
+	static final @NotNull String INTENT = "pingforit.spatial.intent";
+	private static final double BUTTON_GAP = SpatialOverlayRenderer.NODE_TEXT_INSET;
 
 	/** Explicit dimensions describe a linear window, independent of any interaction mode. */
 	public SpatialInventoryLayout(double windowStart, int count, double centerX, double centerY,
@@ -44,9 +47,64 @@ public record SpatialInventoryLayout(double windowStart, int count, double cente
 		return view != null && view.free() ? SCROLL_GUTTER : 0;
 	}
 
+	/** Both labels are measured even when there is no Intent candidate, so moving off a row cannot resize the list. */
+	@NotNullByDefault
+	public record ButtonSizes(double backWidth, double intentWidth, double height, double textScale) {
+		/** Standalone input without a font. Native input and paint always use the measured sizes. */
+		public static final @NotNull ButtonSizes DEFAULT = new ButtonSizes(32, 44, 18, 1);
+
+		private static @NotNull ButtonSizes measure(double available, double rowHeight, double textScale,
+			@NotNull ToIntFunction<@NotNull FormattedText> widths) {
+			int back = widths.applyAsInt(Component.translatable(BACK));
+			int intent = widths.applyAsInt(Component.translatable(INTENT));
+			double padding = 2 * SpatialOverlayRenderer.NODE_TEXT_INSET;
+			// Even extents put the half-open hit bounds exactly on the title painter's integer edges.
+			// Only a label wider than the space beside the minimum readable panel needs fitting.
+			double room = Math.max(SpatialOverlayRenderer.MIN_BOX_WIDTH, 2 * Math.floor(available / 2));
+			double scale = Math.min(textScale, (room - padding) / Math.max(1, Math.max(back, intent)));
+			return new ButtonSizes(frameWidth(back * scale + padding), frameWidth(intent * scale + padding),
+				2 * Math.ceil(rowHeight / 2), scale);
+		}
+
+		private static double frameWidth(double width) {
+			return Math.max(SpatialOverlayRenderer.MIN_BOX_WIDTH, 2 * Math.ceil(width / 2));
+		}
+	}
+
+	/** Front frame in the panel's coordinate system. The decorative rear frame never extends the hit area. */
+	@NotNullByDefault
+	public record Button(double centerX, double centerY, double width, double height) {
+		public double left() { return centerX - width / 2; }
+		public double right() { return centerX + width / 2; }
+		public double top() { return centerY - height / 2; }
+		public double bottom() { return centerY + height / 2; }
+		public boolean contains(double x, double y) {
+			return x >= left() && x < right() && y >= top() && y < bottom();
+		}
+	}
+
+	public @NotNull Button backButton(@NotNull ButtonSizes sizes) {
+		return new Button(centerX - (width + sizes.backWidth()) / 2 - BUTTON_GAP, centerY,
+			sizes.backWidth(), sizes.height());
+	}
+
+	/** Center on the exposed part of the global row. A missing row has no hittable rectangle. */
+	public @NotNull Button intentButton(@NotNull ButtonSizes sizes, int rowIndex) {
+		double y = rowCenterY(rowIndex);
+		double half = rowHeight * rowScale(rowIndex) / 2;
+		double visibleCenter = (Math.max(rowsTop(), y - half) + Math.min(rowsBottom(), y + half)) / 2;
+		return new Button(centerX + (width + sizes.intentWidth()) / 2 + BUTTON_GAP, visibleCenter,
+			sizes.intentWidth(), sizes.height());
+	}
+
 	/** Shared unanimated metrics for input, row capacity and paint, in scaled GUI pixels. */
 	@NotNullByDefault
-	public record Metrics(int visibleRows, double width, double headerHeight, double rowHeight, double footerHeight) {
+	public record Metrics(int visibleRows, double width, double headerHeight, double rowHeight, double footerHeight,
+		@NotNull ButtonSizes buttons) {
+		public Metrics(int visibleRows, double width, double headerHeight, double rowHeight, double footerHeight) {
+			this(visibleRows, width, headerHeight, rowHeight, footerHeight, ButtonSizes.DEFAULT);
+		}
+
 		public @NotNull SpatialInventoryLayout layout(@NotNull SpatialInventoryView view, double guiCenterX, double guiCenterY) {
 			return of(window(view), guiCenterX, guiCenterY, width, headerHeight, rowHeight, footerHeight);
 		}
@@ -133,6 +191,7 @@ public record SpatialInventoryLayout(double windowStart, int count, double cente
 		if (attempt != null) attempt.plan(WheelRenderAttempt.Stage.INVENTORY_LAYOUT);
 		double naturalWidth = 0.0;
 		int gutter = reservedGutter(view);
+		boolean buttonMode = view != null && view.buttons() != null;
 		if (view != null) {
 			if (!view.resourceGroups().isEmpty()) naturalWidth = widths.applyAsInt(view.groupSummary()) * textScale + 80;
 			int total = view.rows().size();
@@ -142,10 +201,10 @@ public record SpatialInventoryLayout(double windowStart, int count, double cente
 				naturalWidth = Math.max(naturalWidth, 8.0 + widths.applyAsInt(view.statusMessage()) * textScale);
 			else if (statusKey != null)
 				naturalWidth = Math.max(naturalWidth, 8.0 + widths.applyAsInt(Component.translatable(statusKey)) * textScale);
-			// Reserve both sides even before a second row arrives or a row is selected.
-			int action = widths.applyAsInt(Component.translatable(view.free() ? FORWARD : MOUSE_HINT));
+			// Click navigation has no side-stroke hint, even before the first row arrives.
+			int action = buttonMode ? 0 : widths.applyAsInt(Component.translatable(view.free() ? FORWARD : MOUSE_HINT));
 			int hint = widths.applyAsInt(Component.translatable(SCROLL_HINT));
-			naturalWidth = Math.max(naturalWidth, 12.0 + (action + (double) hint) * textScale);
+			naturalWidth = Math.max(naturalWidth, (buttonMode ? 8.0 : 12.0) + (action + (double) hint) * textScale);
 			if (discovering)
 				naturalWidth = Math.max(naturalWidth, 8.0 + widths.applyAsInt(position(-1, total, true)) * textScale);
 			for (int index = 0; index < total; index++) {
@@ -169,7 +228,7 @@ public record SpatialInventoryLayout(double windowStart, int count, double cente
 		}
 		int groupLines = view == null || view.resourceGroups().isEmpty() ? 2 : 1 + view.resourceGroups().size();
 		return measure(guiWidth, guiHeight, fontLineHeight, textScale, maxWidthFraction, maxHeightFraction, naturalWidth,
-			Math.max(2, groupLines), gutter, view != null && !view.free());
+			Math.max(2, groupLines), gutter, view != null && !view.free(), buttonMode ? widths : null);
 	}
 
 	static @NotNull Component position(int index, int total, boolean discovering) {
@@ -188,10 +247,11 @@ public record SpatialInventoryLayout(double windowStart, int count, double cente
 
 	private static @NotNull Metrics measure(double guiWidth, double guiHeight, int fontLineHeight, double textScale,
 		double maxWidthFraction, double maxHeightFraction, double contentWidth) {
-		return measure(guiWidth, guiHeight, fontLineHeight, textScale, maxWidthFraction, maxHeightFraction, contentWidth, 2, 0, false);
+		return measure(guiWidth, guiHeight, fontLineHeight, textScale, maxWidthFraction, maxHeightFraction, contentWidth, 2, 0, false, null);
 	}
 	private static @NotNull Metrics measure(double guiWidth, double guiHeight, int fontLineHeight, double textScale,
-		double maxWidthFraction, double maxHeightFraction, double contentWidth, int headerLines, int gutter, boolean fullMapping) {
+		double maxWidthFraction, double maxHeightFraction, double contentWidth, int headerLines, int gutter, boolean fullMapping,
+		@Nullable ToIntFunction<@NotNull FormattedText> buttonWidths) {
 		if (!Double.isFinite(guiWidth) || guiWidth < 0 || !Double.isFinite(guiHeight) || guiHeight < 0
 			|| fontLineHeight <= 0 || !Double.isFinite(textScale) || textScale <= 0
 			|| !Double.isFinite(maxWidthFraction) || maxWidthFraction <= 0
@@ -209,7 +269,16 @@ public record SpatialInventoryLayout(double windowStart, int count, double cente
 			: Math.max(readableWidth, Math.min(naturalWidth, wholePixelBudget(guiWidth, maxWidthFraction)));
 		int capacity = guiHeight == 0 ? Integer.MAX_VALUE : Math.max(1,
 			(int) Math.floor((wholePixelBudget(guiHeight, maxHeightFraction) - headerHeight - footerHeight) / rowHeight));
-		return new Metrics(capacity, width, headerHeight, rowHeight, footerHeight);
+		if (buttonWidths == null) return new Metrics(capacity, width, headerHeight, rowHeight, footerHeight);
+		// The panel is centered by the shared pan. Reserve both sides symmetrically, not by shifting just the list.
+		double margin = BUTTON_GAP + WheelBranchTitle.REAR_OFFSET;
+		double available = guiWidth == 0 ? Double.POSITIVE_INFINITY : (guiWidth - readableWidth) / 2 - margin;
+		@NotNull ButtonSizes buttons = ButtonSizes.measure(available, rowHeight, textScale, buttonWidths);
+		if (guiWidth > 0) {
+			double sides = 2 * (Math.max(buttons.backWidth(), buttons.intentWidth()) + margin);
+			width = Math.max(readableWidth, Math.min(width, Math.floor(guiWidth - sides)));
+		}
+		return new Metrics(capacity, width, headerHeight, rowHeight, footerHeight, buttons);
 	}
 
 	private static double wholePixelBudget(double viewport, double fraction) {

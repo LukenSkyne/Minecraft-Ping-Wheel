@@ -15,6 +15,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -51,6 +52,7 @@ import nx.pingwheel.common.chat.PendingContentChatController;
 import nx.pingwheel.common.presentation.PresentationReceiptContent;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.config.InventoryInteractionMode;
+import nx.pingwheel.common.config.WheelControlMode;
 import nx.pingwheel.common.core.GameContext;
 import nx.pingwheel.common.diagnostics.DiagnosticChannel;
 import nx.pingwheel.common.diagnostics.Diagnostics;
@@ -269,11 +271,7 @@ public final class ClientPingRuntime {
 	private final InteractionTimeSource timeSource;
 	private final LongPressCompatibilityController compatibilityController;
 	private final RapidDangerController rapidDangerController;
-	private final InventorySelectionStayController inventorySelectionStay =
-		new InventorySelectionStayController();
 	private final LookInputTracker lookInputTracker = new LookInputTracker();
-	/** One in-flight staying commit must not re-enter the first-release stay boundary. */
-	private boolean committingInventoryStay;
 	private final SelectedLocaleTranslationKeyCache selectedLocaleTranslationKeys =
 		new SelectedLocaleTranslationKeyCache();
 	private String observedDimension;
@@ -349,6 +347,7 @@ public final class ClientPingRuntime {
 		@Nullable CancellationContext cancellation(CapturedRay ray);
 		void syncMouse(PingInteractionPhase phase);
 		void disposeMouse(boolean screenTransition);
+		default void warnWheelClickConflict() {}
 		Optional<NativeSelectorInput.Frame> inputFrame();
 		default @Nullable Font selectorFont() { return SpatialOverlayRenderer.font(); }
 		default Optional<GestureSkipHold.Position> mousePosition() { return Optional.empty(); }
@@ -356,7 +355,7 @@ public final class ClientPingRuntime {
 		default SpatialSelectorSession.ListGeometry listGeometry(SpatialOverlayRenderer.Style style, NativeSelectorInput.Frame frame) {
 			var geometry = listGeometry(style);
 			return new SpatialSelectorSession.ListGeometry(geometry.visibleRows(), geometry.width(), geometry.headerHeight(),
-				geometry.rowHeight(), geometry.footerHeight(), itemMenuClearance(style, frame));
+				geometry.rowHeight(), geometry.footerHeight(), itemMenuClearance(style, frame), geometry.buttons());
 		}
 		default SpatialSelectorSession.ListGeometry listGeometry(SpatialOverlayRenderer.Style style, NativeSelectorInput.Frame frame,
 			nx.pingwheel.common.render.SpatialInventoryView view) { return listGeometry(style, frame); }
@@ -589,7 +588,6 @@ public final class ClientPingRuntime {
 	/** Marker expiry plus periodic Precise capture; ordinary interaction remains event/frame driven. */
 	public void onTick() {
 		observeInteractionLifecycle();
-		checkInventoryStayPath();
 		var lifecycle = interactionAccess.lifecycle();
 		if (lifecycle.level() == null || !lifecycle.player()) { contentChat.clear(); return; }
 
@@ -610,9 +608,15 @@ public final class ClientPingRuntime {
 	public void onPress(long eventTimeMillis) {
 		if (!observeInteractionLifecycle()) return;
 		// An expired compatibility press can release the old virtual wheel and replay the new edge.
-		if (preparingWheel != null && preparingWheel == baselineToken) return;
-		if (handleInventoryStayOpenPress(eventTimeMillis)) return;
-		switch (compatibilityController.observeModeTransition()) {
+		if (resolvingSelector() || preparingWheel != null && preparingWheel == baselineToken) return;
+		LongPressCompatibilityController.@NotNull ModeObservation mode = compatibilityController.observeModeTransition();
+		if (clickOnlyWheelOpen()) {
+			// Only adjacent presses of a virtual hold belong to the original Ping gesture.
+			// A fresh down cancels even when it is the first event after the slice expired.
+			if (!compatibilityController.extendVirtualHold(eventTimeMillis)) abandonWheel();
+			return;
+		}
+		switch (mode) {
 			case ENABLED -> {
 				rapidDangerController.disableForCompatibility();
 				compatibilityController.onPress(eventTimeMillis);
@@ -645,14 +649,9 @@ public final class ClientPingRuntime {
 	 * render frame commits it once the frozen capture arrives.
 	 */
 	public void onRelease() {
-		if (!observeInteractionLifecycle()) return;
+		if (!observeInteractionLifecycle() || resolvingSelector()) return;
 		// A nested release cannot adjudicate a partially measured or not-yet-installed wheel.
-		if (preparingWheel != null && preparingWheel == baselineToken) { abort(); return; }
-		checkInventoryStayPath();
-		if (inventorySelectionStay.consuming()) {
-			releaseInventoryStay(timeSource.nowMillis());
-			return;
-		}
+		if (preparingWheel != null && preparingWheel == baselineToken && !clickOnlyWheelOpen()) { abort(); return; }
 		switch (compatibilityController.observeModeTransition()) {
 			case ENABLED -> {
 				rapidDangerController.disableForCompatibility();
@@ -674,14 +673,8 @@ public final class ClientPingRuntime {
 	 * release/re-grab semantics without duplicate transitions.
 	 */
 	public void onRenderFrame(boolean keyDown) {
-		if (!observeInteractionLifecycle()) return;
+		if (!observeInteractionLifecycle() || resolvingSelector()) return;
 		if (preparingWheel != null && preparingWheel == baselineToken) return;
-		checkInventoryStayPath();
-		if (inventorySelectionStay.consuming()) {
-			presentInventoryStayFrame(keyDown);
-			if (selectorInput != null) synchronizeNativeInput();
-			return;
-		}
 		switch (compatibilityController.observeModeTransition()) {
 			case ENABLED -> {
 				rapidDangerController.disableForCompatibility();
@@ -715,11 +708,15 @@ public final class ClientPingRuntime {
 	}
 
 	private void abort(boolean interruptedWheel) {
-		rapidDangerController.reset();
-		inventorySelectionStay.reset();
-		compatibilityController.abort();
+		abandonWheel();
 		if (interruptedWheel) interactionAccess.interruptInput();
 		else interactionAccess.resetInput();
+	}
+
+	/** Leave any physical Ping claim intact until its matching release, so repeats cannot rearm it. */
+	private void abandonWheel() {
+		rapidDangerController.reset();
+		compatibilityController.abort();
 	}
 
 	/** Raw mouse-look bridge; the runtime owns the accumulator, never a later camera ray. */
@@ -861,20 +858,19 @@ public final class ClientPingRuntime {
 		return RaycastPolicy.from(config.isMarkTransparentBlocks(), config.isMarkBlacklistedTargets(), config.isMarkFluids());
 	}
 
-	private boolean willReleaseKeepInventoryOpen() {
-		return !committingInventoryStay && !inventorySelectionStay.active()
-			&& machine.phase() == PingInteractionPhase.WHEEL_OPEN && selector != null
-			&& baselineToken != null && selectorSettings != null
-			&& selectorSettings.inventorySelectionStayOpenEnabled() && selector.inventoryPathActive();
+	private boolean clickOnlyWheelOpen() {
+		return selectorInput != null && ownsWheel(baselineToken)
+			&& selectorSettings.wheelControlMode() == WheelControlMode.LEFT_CLICK_ONLY;
 	}
 
-	private boolean isFreeInventoryMode() {
-		return selectorSettings != null
-			&& selectorSettings.inventoryInteractionMode() == InventoryInteractionMode.FREE;
+	/** The machine becomes terminal before validation and dispatch, while the wheel still owns its preview. */
+	private boolean resolvingSelector() {
+		return selector != null && machine.phase() == PingInteractionPhase.IDLE;
 	}
 
 	private boolean isFreeInventoryPathActive() {
-		return isFreeInventoryMode() && selector != null && selector.inventoryPathActive();
+		return selector != null && selectorSettings.inventoryInteractionMode() == InventoryInteractionMode.FREE
+			&& selector.inventoryPathActive();
 	}
 
 	private boolean refreshSelectorContent(long now) {
@@ -882,60 +878,48 @@ public final class ClientPingRuntime {
 		return opened != null && navigateWheel(baselineToken, () -> opened.refreshContent(now));
 	}
 
-	private LongPressCompatibilityController.BaselineOutcome baselineRelease() {
+	private LongPressCompatibilityController.@NotNull BaselineOutcome baselineRelease() {
+		// Both a physical release and the end of a virtual hold leave this wheel logically held.
+		if (clickOnlyWheelOpen()) return baselineOutcome(Optional.empty(), ClientPingActionDispatcher.DispatchOutcome.OTHER);
 		@Nullable InteractionToken releasing = baselineToken;
+		if (releasing == null) return noSelection();
+		long now = timeSource.nowMillis();
+		SpatialSelectorSession.@Nullable InventoryInput inventoryInput = selector == null ? null : selector.previewInventoryInput();
+		if (ownsWheel(releasing) && selector != null) {
+			boolean freeInventory = isFreeInventoryPathActive();
+			NativeSelectorInput.@Nullable Frame frame = wheelInputFrame().orElse(null);
+			if (!ownsWheel(releasing) || !prepareSelection(frame, now, freeInventory)) return noSelection();
+			if (freeInventory && !selector.inventoryPathActive()) {
+				// This release revoked the inventory surface. Never submit a parent choice instead.
+				baselineAbort();
+				return noSelection();
+			}
+		}
+		return finishBaseline(releasing, now, inventoryInput);
+	}
+
+	private boolean prepareSelection(NativeSelectorInput.@Nullable Frame frame, long now, boolean freeInventory) {
+		if (frame == null) return !freeInventory || refreshSelectorContent(now);
+		return prepareInventoryGeometry(frame, now, freeInventory) && constrainPreparedSelector(frame, now);
+	}
+
+	/** The only terminal selection path for both Ping release and an admitted wheel click. */
+	private LongPressCompatibilityController.@NotNull BaselineOutcome finishBaseline(@NotNull InteractionToken releasing,
+		long now, SpatialSelectorSession.@Nullable InventoryInput inventoryInput) {
 		baselineHeld = false;
 		gestureSkipHold.reset();
 		if (preciseRefresh != null) preciseRefresh.leave();
-		long now = timeSource.nowMillis();
-		boolean releasePrepared = false;
-		SpatialSelectorSession.@Nullable FreeItemRelease itemRelease = selector == null ? null : selector.previewFreeItemRelease();
-		NativeSelectorInput.@Nullable Frame releaseFrame = null;
-		Optional<PingInteractionAction> action;
-		ClientPingActionDispatcher.DispatchOutcome sent = ClientPingActionDispatcher.DispatchOutcome.OTHER;
+		@NotNull Optional<@NotNull PingInteractionAction> action;
+		ClientPingActionDispatcher.@NotNull DispatchOutcome sent = ClientPingActionDispatcher.DispatchOutcome.OTHER;
 		try {
-			if (isFreeInventoryPathActive()) {
-				@Nullable var opened = selector;
-				var frame = wheelInputFrame();
-				if (selector != opened) return noSelection();
-				if (frame.isPresent()) {
-					if (!prepareInventoryGeometry(frame.get(), now, true)) return noSelection();
-					releaseFrame = frame.get();
-				} else if (!refreshSelectorContent(now)) return noSelection();
-				if (baselineToken != releasing || !activeInteraction.isCurrent(releasing) || selector == null)
-					return noSelection();
-				if (!selector.inventoryPathActive()) {
-					// The refresh revoked the inventory path on this same release event.
-					// End the interaction without releasing a parent or root choice.
-					cancelInventoryStay();
-					return noSelection();
-				}
-				releasePrepared = true;
-			}
-			if (willReleaseKeepInventoryOpen()) {
-				// First release on the inventory list or an item submenu only
-				// stays. The terminal selector release API is deliberately not
-				// called, so token, session, preview and native ownership remain.
-				inventorySelectionStay.begin(machine.longPressMillis());
-				baselineMenuOpened = true;
-				return new LongPressCompatibilityController.BaselineOutcome(Optional.empty(),
-					LongPressCompatibilityController.DispatchOutcome.NOT_SENT, true);
-			}
-			if (machine.phase() == PingInteractionPhase.WHEEL_OPEN && selector != null && releasing != null) {
-				var opened = selector;
-				if (!releasePrepared) {
-					var frame = wheelInputFrame();
-					if (!ownsWheel(releasing) || opened != selector
-						|| frame.isPresent() && !constrainSelector(frame.get(), now)) return noSelection();
-				} else if (releaseFrame != null) {
-					if (!ownsWheel(releasing) || opened != selector
-						|| !constrainPreparedSelector(releaseFrame, now)) return noSelection();
-				} else if (!ownsWheel(releasing) || opened != selector) return noSelection();
+			if (machine.phase() == PingInteractionPhase.WHEEL_OPEN && selector != null) {
+				@NotNull SpatialSelectorSession<ClientInventory.@NotNull PreviewEntryReference> opened = selector;
+				if (!ownsWheel(releasing)) return noSelection();
 				var releaseContexts = new LinkedHashMap<>(selectorContexts);
 				opened.presentedPrecise().ifPresent(painted -> releaseContexts.putAll(painted.contexts()));
 				@Unmodifiable Map<String, CapturedPingContext> candidates = Map.copyOf(releaseContexts);
 				@Nullable NativeSelectorContent content = selectorContent;
-				@NotNull var result = machine.releaseSelectorAt(releasing, now, () -> proposal(opened.releaseIntent(now, itemRelease)),
+				@NotNull var result = machine.releaseSelectorAt(releasing, now, () -> proposal(opened.releaseIntent(now, inventoryInput)),
 					id -> Optional.ofNullable(candidates.get(id)));
 				action = result.action();
 				if (baselineToken != releasing || !activeInteraction.isCurrent(releasing)) {
@@ -1029,110 +1013,6 @@ public final class ClientPingRuntime {
 			+ " route=selector action=false admitted=false");
 	}
 
-	private boolean handleInventoryStayOpenPress(long now) {
-		if (checkInventoryStayPath()) return true;
-		if (!inventorySelectionStay.press(now)) return false;
-		if (isFreeInventoryMode() && inventorySelectionStay.active()) {
-			if (selector != null && selector.inventoryPathActive()) {
-				@Nullable var opened = selector;
-				var frame = wheelInputFrame();
-				if (selector != opened) return true;
-				long observed = timeSource.nowMillis();
-				boolean refreshed = frame.isPresent()
-					? prepareInventoryGeometry(frame.get(), observed, true)
-					: refreshSelectorContent(observed);
-				if (!refreshed) return true;
-			}
-			checkInventoryStayPath();
-		}
-		return true;
-	}
-
-	private void releaseInventoryStay(long now) {
-		InventorySelectionStayController.ReleaseDecision decision = inventorySelectionStay.release(now);
-		if (decision == InventorySelectionStayController.ReleaseDecision.NONE) return;
-		if (decision == InventorySelectionStayController.ReleaseDecision.CANCEL) {
-			cancelInventoryStay();
-			return;
-		}
-		// Consume the latest authorized content before committing so a revoked
-		// preview or removed row can never submit its stale reference.
-		if (!isFreeInventoryMode() && selector != null && !refreshSelectorContent(now)) return;
-		if (!staySelectorAvailable()) {
-			cancelInventoryStay();
-			return;
-		}
-		@Nullable InteractionToken committing = baselineToken;
-		committingInventoryStay = true;
-		try {
-			baselineRelease();
-		} finally {
-			if (baselineToken == committing) {
-				committingInventoryStay = false;
-				inventorySelectionStay.close();
-			}
-		}
-	}
-
-	private void presentInventoryStayFrame(boolean keyDown) {
-		if (!inventorySelectionStay.active()) return;
-		long now = timeSource.nowMillis();
-		if (inventorySelectionStay.cancelOnFrame(now)) {
-			cancelInventoryStay();
-			return;
-		}
-		// The staying tap never drives the selector as a held wheel gesture; the
-		// selector still receives its ordinary frame tick and paint timing.
-		baselinePresentFrame(false, now);
-		checkInventoryStayPath();
-	}
-
-	private void refreshInventoryStayPath(long now) {
-		if (!inventorySelectionStay.active()) return;
-		if (isFreeInventoryMode()) {
-			// Apply packets and reloads before the next release can use an outdated
-			// row or permission. Only an interaction frame advances edge scrolling.
-			@Nullable var opened = selector;
-			if (opened != null && opened.inventoryPathActive()) {
-				var frame = wheelInputFrame();
-				if (selector != opened) return;
-				if (frame.isPresent()) {
-					if (!prepareInventoryGeometry(frame.get(), now, true)) return;
-				} else if (!refreshSelectorContent(now)) return;
-			}
-		} else if (selector != null && !refreshSelectorContent(now)) return;
-		checkInventoryStayPath();
-	}
-
-	/** @return true when an active staying selector was just closed by a path exit */
-	private boolean checkInventoryStayPath() {
-		if (!inventorySelectionStay.active()) return false;
-		if (selector == null || !selector.inventoryPathActive()) {
-			inventorySelectionStay.closeForPathExit();
-			cancelInventoryStay();
-			return true;
-		}
-		return false;
-	}
-
-	private boolean staySelectorAvailable() {
-		return selector != null && baselineToken != null && activeInteraction.isCurrent(baselineToken)
-			&& machine.phase() == PingInteractionPhase.WHEEL_OPEN && selector.inventoryPathActive();
-	}
-
-	/** Closes a staying selector without a create, a Cancel Marker or a Content return. */
-	private void cancelInventoryStay() {
-		InteractionToken cancelled = baselineToken;
-		machine.abort();
-		if (cancelled != null) activeInteraction.invalidate(cancelled);
-		baselineToken = null;
-		baselineHeld = false;
-		baselineMenuOpened = false;
-		finishSelector(true);
-		interactionAccess.syncMouse(machine.phase());
-		synchronizeNativeInput();
-	}
-
 	private LongPressCompatibilityController.BaselineOutcome baselinePresentFrame(boolean keyDown) {
 		return baselinePresentFrame(keyDown, timeSource.nowMillis());
 	}
@@ -1179,7 +1059,7 @@ public final class ClientPingRuntime {
 				if (!prepareInventoryGeometry(frame, frameTimeMillis, freeInventory)
 					|| !projectSelector(frame, frameTimeMillis, false)) return noSelection();
 				if (freeInventory && selector != null && selector.inventoryPathActive()) {
-					// A stay-open or virtual hold need not have a physical key down.
+					// A click-only wheel or virtual hold need not have a physical key down.
 					// Only ownership of the current window admits timed list motion.
 					boolean owned = selectorInput != null && selectorInput.ownsInput() && ownsPointer(frame);
 					if (!tickSelectorAfterContent(frameTimeMillis, owned)) return noSelection();
@@ -1188,9 +1068,8 @@ public final class ClientPingRuntime {
 			}
 			synchronizePreciseBranch();
 		}
-		// Raw release edges own wheel commit/cancellation.  A stale false key
-		// state on a later frame must not commit the wheel; keep it logically
-		// held until release. A pressed interaction still uses false here so an
+		// Only an explicit release or click can end the wheel. A stale false key
+		// state on a later frame must not commit it. A pressed interaction still uses false here so an
 		// asynchronous capture that completes after release can commit its one
 		// short action on this frame.
 		boolean actionKeyDown = keyDown || machine.phase() == PingInteractionPhase.WHEEL_OPEN;
@@ -1394,6 +1273,8 @@ public final class ClientPingRuntime {
 		if (selector != opened || context.token() != baselineToken || !activeInteraction.isCurrent(context.token())) return;
 		selectorInput = new NativeSelectorInput(opened);
 		selectorInput.open();
+		if (clickOnlyWheelOpen()) rapidDangerController.reset();
+		if (selectorSettings.wheelControlMode().usesWheelClick()) interactionAccess.warnWheelClickConflict();
 	}
 
 	private SelectorReleaseProposal<SelectorIntent<ClientInventory.PreviewEntryReference>> proposal(
@@ -1419,8 +1300,6 @@ public final class ClientPingRuntime {
 	private void finishSelector(boolean hard, CapturedPingContext closingCapture) {
 		long closingToken = closingCapture == null ? 0L : closingCapture.token().sequence();
 		PingInteractionPhase closingPhase = machine.phase();
-		inventorySelectionStay.close();
-		committingInventoryStay = false;
 		gestureSkipHold.reset();
 		if (preciseRefresh != null) preciseRefresh.end();
 		preciseRefresh = null;
@@ -1482,15 +1361,21 @@ public final class ClientPingRuntime {
 		} finally { preparingWheel = previous; }
 	}
 
-	/** A stored measurement callback can run again inside navigation, including stay-open packet updates. */
-	private boolean navigateWheel(@Nullable InteractionToken token, Runnable navigation) {
-		if (!ownsWheel(token) || preparingWheel == token) return false;
+	/** A stored measurement callback can run again inside navigation. */
+	private boolean navigateWheel(@Nullable InteractionToken token, @NotNull Runnable navigation) {
+		return navigateWheelResult(token, () -> { navigation.run(); return true; }) != null;
+	}
+
+	private <T> @Nullable T navigateWheelResult(@Nullable InteractionToken token, @NotNull Supplier<@NotNull T> navigation) {
+		if (!ownsWheel(token) || preparingWheel == token) return null;
 		@Nullable InteractionToken previous = preparingWheel;
 		preparingWheel = token;
-		try { navigation.run(); }
-		catch (WheelLayoutFailure failure) { wheelFailed(token, failure); return false; }
+		try {
+			@NotNull T result = navigation.get();
+			return ownsWheel(token) ? result : null;
+		}
+		catch (@NotNull WheelLayoutFailure failure) { wheelFailed(token, failure); return null; }
 		finally { preparingWheel = previous; }
-		return ownsWheel(token);
 	}
 
 	private boolean tickSelector(long now) {
@@ -1822,7 +1707,6 @@ public final class ClientPingRuntime {
 	}
 	public void onMouseMove(long window, double x, double y) {
 		if (!observeInteractionLifecycle()) return;
-		checkInventoryStayPath();
 		if (selectorInput == null) {
 			if (!baselineHeld || baselineToken == null || !activeInteraction.isCurrent(baselineToken)
 				|| machine.phase() != PingInteractionPhase.PRESSED || ClientConfig.HANDLER.getConfig().isLongPressCompatibilityMode()) {
@@ -1850,20 +1734,66 @@ public final class ClientPingRuntime {
 			}
 		}
 		synchronizePreciseBranch();
-		checkInventoryStayPath();
 	}
+
+	/** Claims the physical down edge only for an installed wheel that owns this window. */
+	public boolean onWheelClick(long window) {
+		@Nullable InteractionToken token = baselineToken;
+		@Nullable NativeSelectorInput input = selectorInput;
+		@Nullable SpatialSelectorSession<ClientInventory.@NotNull PreviewEntryReference> opened = selector;
+		if (token == null || input == null || !input.ownsInput() || opened == null || !ownsWheel(token)
+			|| !selectorSettings.wheelControlMode().usesWheelClick() || !observeInteractionLifecycle()) return false;
+		NativeSelectorInput.@Nullable Frame previous = lastSelectorFrame;
+		// A nested edge or a failed window read must neither navigate nor leak to the game.
+		if (preparingWheel == token) return previous != null && ownsWindow(previous, window);
+		NativeSelectorInput.@Nullable Frame frame = wheelInputFrame().orElse(null);
+		if (frame == null) return selectorInput != input && previous != null && ownsWindow(previous, window);
+		if (!ownsWindow(frame, window)) return false;
+		if (compatibilityController.observeModeTransition() == LongPressCompatibilityController.ModeObservation.JUST_DISABLED) {
+			rapidDangerController.reset();
+			return true;
+		}
+		if (!ownsWheel(token) || selector != opened) return true;
+
+		long now = timeSource.nowMillis();
+		// Adjudicate the surface at virtual release, not the child this click could open.
+		compatibilityController.expireVirtualHoldBeforeClick(now);
+		if (!ownsWheel(token) || selector != opened) return true;
+		boolean freeInventory = isFreeInventoryPathActive();
+		SpatialSelectorSession.@Nullable InventoryInput inventoryInput = opened.previewInventoryInput();
+		boolean itemMenu = inventoryInput instanceof SpatialSelectorSession.FreeItemRelease;
+		// Preserve the pressed region before any relayout. Row references and button
+		// permissions are live; a row menu resolves its focus before its own refresh.
+		if (!itemMenu && (!prepareSelection(frame, now, freeInventory)
+			|| freeInventory && !opened.inventoryPathActive())) return true;
+		SpatialController.@Nullable PrimaryPress press = navigateWheelResult(token, () -> opened.pressPrimary(now, inventoryInput));
+		if (press == null) return true;
+		switch (press) {
+			case IGNORED -> {}
+			case NAVIGATED -> synchronizePreciseBranch();
+			case ABANDON -> abandonWheel();
+			case CONFIRM -> {
+				if (itemMenu && (!prepareSelection(frame, now, true) || !opened.isItemActive())) return true;
+				// This release bypasses the Ping controllers. Neither may replay the old hold.
+				compatibilityController.reset();
+				rapidDangerController.reset();
+				finishBaseline(token, now, inventoryInput);
+			}
+		}
+		return true;
+	}
+
 	public boolean onMouseScroll(long window, double horizontal, double vertical) {
 		if (!observeInteractionLifecycle()) return false;
-		checkInventoryStayPath();
 		if (selectorInput == null || machine.phase() != PingInteractionPhase.WHEEL_OPEN) return false;
 		var input = selectorInput;
 		NativeSelectorInput.@Nullable Frame previous = lastSelectorFrame;
 		// A nested callback cannot sample or navigate while its owner is preparing this frame.
-		if (preparingWheel != null && preparingWheel == baselineToken) return previous != null && ownsScroll(previous, window);
+		if (preparingWheel != null && preparingWheel == baselineToken) return previous != null && ownsWindow(previous, window);
 		var frame = wheelInputFrame();
 		if (frame.isEmpty()) {
 			// A failed read disposed the owner. A merely absent viewport still passes through as before.
-			if (selectorInput != input) return previous != null && ownsScroll(previous, window);
+			if (selectorInput != input) return previous != null && ownsWindow(previous, window);
 			input.rePrime();
 			return false;
 		}
@@ -1872,18 +1802,17 @@ public final class ClientPingRuntime {
 		boolean freeInventory = isFreeInventoryPathActive();
 		if (selectorInput != input || !prepareInventoryGeometry(current, now, freeInventory)) {
 			// This callback belonged to the old wheel. Do not leak an owned scroll to the hotbar.
-			return ownsScroll(current, window);
+			return ownsWindow(current, window);
 		}
 		if (freeInventory && (selector == null || !selector.inventoryPathActive())) {
 			input.rePrime();
-			checkInventoryStayPath();
-			return ownsScroll(current, window);
+			return ownsWindow(current, window);
 		}
-		if (!constrainPreparedSelector(current, now)) return ownsScroll(current, window);
+		if (!constrainPreparedSelector(current, now)) return ownsWindow(current, window);
 		return input.onScroll(window, horizontal, vertical, current, now);
 	}
 
-	private static boolean ownsScroll(NativeSelectorInput.@NotNull Frame frame, long window) {
+	private static boolean ownsWindow(NativeSelectorInput.@NotNull Frame frame, long window) {
 		return window == frame.window() && ownsPointer(frame);
 	}
 
@@ -1906,14 +1835,6 @@ public final class ClientPingRuntime {
 		@Override
 		public Optional<FrozenPingPress> captureWheelPress() {
 			return ClientPingRuntime.this.captureWheelPress();
-		}
-
-		@Override public boolean willReleaseKeepInventoryOpen() {
-			return ClientPingRuntime.this.willReleaseKeepInventoryOpen();
-		}
-
-		@Override public boolean handleInventoryStayOpenPress(long rawPressTimestamp) {
-			return ClientPingRuntime.this.handleInventoryStayOpenPress(rawPressTimestamp);
 		}
 
 		@Override
@@ -2037,6 +1958,12 @@ public final class ClientPingRuntime {
 			wheelMouseCapture.sync(phase, Game, mouseInputTransition);
 		}
 		public void disposeMouse(boolean screenTransition) { wheelMouseCapture.close(Game, screenTransition, mouseInputTransition); rePrimeSelectorInput(); }
+		@Override public void warnWheelClickConflict() {
+			@Nullable LocalPlayer player = Game == null ? null : Game.player;
+			if (player != null && InputUtils.wheelClickConflictsWithPing()) {
+				player.displayClientMessage(Component.translatable("pingforit.wheel.key_conflict").withStyle(ChatFormatting.RED), false);
+			}
+		}
 		public Optional<NativeSelectorInput.Frame> inputFrame() {
 			if (Game == null) return Optional.empty();
 			var window = Game.getWindow();
@@ -2534,7 +2461,6 @@ public final class ClientPingRuntime {
 					handleRejected(packet.requestId(), packet.requestKind(), packet.rejectReason());
 			}
 		}
-		if (inventorySelectionStay.active()) refreshInventoryStayPath(timeSource.nowMillis());
 	}
 
 	/** Read-only UI entry point; negotiation and raw values remain runtime-private. */
@@ -2587,7 +2513,6 @@ public final class ClientPingRuntime {
 		// The packet can have been rejected: only the post-accept stores supply data.
 		if (packet != null && packet.markerId() != null) attemptContentReceipt(packet.markerId());
 		else reconcileContentReceipts();
-		if (inventorySelectionStay.active()) refreshInventoryStayPath(timeSource.nowMillis());
 	}
 
 	/** Caller supplies already-observed typed values; this method never samples the world. */

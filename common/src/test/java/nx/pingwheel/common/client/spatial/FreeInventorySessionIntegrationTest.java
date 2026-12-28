@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
@@ -20,6 +21,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import nx.pingwheel.common.client.spatial.SpatialController.MenuView;
 import nx.pingwheel.common.client.spatial.SpatialController.Point;
+import nx.pingwheel.common.client.spatial.SpatialController.PrimaryPress;
 import nx.pingwheel.common.client.spatial.SpatialController.Viewport;
 import nx.pingwheel.common.client.spatial.SpatialSelectorSession.CapturedTarget;
 import nx.pingwheel.common.client.spatial.SpatialSelectorSession.ContentFence;
@@ -31,6 +33,7 @@ import nx.pingwheel.common.client.spatial.SpatialSelectorSession.ListGeometry;
 import nx.pingwheel.common.client.spatial.SpatialSelectorSession.Property;
 import nx.pingwheel.common.config.InventoryInteractionMode;
 import nx.pingwheel.common.config.SpatialSelectorSettings;
+import nx.pingwheel.common.config.WheelControlMode;
 import nx.pingwheel.common.domain.BlockFace;
 import nx.pingwheel.common.domain.PingType;
 import nx.pingwheel.common.domain.PingTypeCatalog;
@@ -42,12 +45,14 @@ import nx.pingwheel.common.presentation.PresentationValue;
 import nx.pingwheel.common.presentation.inventory.InventoryFailureReason;
 import nx.pingwheel.common.presentation.inventory.InventoryResourceKind;
 import nx.pingwheel.common.render.SpatialInventoryLayout;
+import nx.pingwheel.common.render.SpatialInventoryLayout.Button;
 import nx.pingwheel.common.render.SpatialInventoryView;
+import nx.pingwheel.common.render.SpatialInventoryView.Buttons;
 import nx.pingwheel.common.render.SpatialInventoryView.Status;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Issue #52: exercise one real selector pointer through Details, list, row menu and release. */
+/** Exercise one real selector pointer through Details, list, row menu and confirmation. */
 @NotNullByDefault
 class FreeInventorySessionIntegrationTest {
 	private static final @NotNull CapturedTarget TARGET = new CapturedTarget("ordinary", new ResolvedTarget(
@@ -169,6 +174,337 @@ class FreeInventorySessionIntegrationTest {
 		assertEquals(new SelectorIntent.SelectInventory<>(TARGET, FENCE, reference,
 			TARGET.resolvedTarget().targetType().defaultPingType(), type), session.releaseIntent(now));
 		assertInstanceOf(SelectorIntent.None.class, session.releaseIntent(now + 1));
+	}
+
+	private static @NotNull SpatialSelectorSession<@NotNull String> buttons(int count, @NotNull WheelControlMode mode,
+		boolean hover, boolean contentIntent) {
+		@NotNull SpatialSelectorSettings settings = preferences();
+		settings.setInventoryInteractionMode(InventoryInteractionMode.FULL_MAPPING);
+		settings.setWheelControlMode(mode);
+		settings.setGestureAwarenessEnabled(true);
+		settings.setSubmenuHoverEnabled(hover);
+		settings.setContentIntentEnabled(contentIntent);
+		@NotNull SpatialSelectorSession<@NotNull String> session = new SpatialSelectorSession<>(TARGET, Map.of(),
+			settings.snapshot(), FENCE, (target, fence) -> null, PANEL);
+		assertTrue(session.open(0));
+		session.constrainPointer(VIEW, 1);
+		assertTrue(session.updateContent(batch(1, false, items(count)), 2));
+		session.moveGui(80, -80, 10);
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(11));
+		// A parent on the right would normally put Back on the right. Even the empty list has a left button.
+		if (count == 0) session.moveGui(-10, -65, 20);
+		else session.moveGui(160, 80, 20);
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(21));
+		assertTrue(session.inventoryPathActive());
+		assertEquals(InventoryInteractionMode.FREE, session.snapshot().inventoryView().interactionMode());
+		assertTrue(session.snapshot().inventoryView().backLeft());
+		return session;
+	}
+
+	private static @NotNull Buttons buttons(@NotNull SpatialSelectorSession<@NotNull String> session) {
+		return Objects.requireNonNull(session.snapshot().inventoryView().buttons());
+	}
+
+	private static @NotNull Button intent(@NotNull SpatialSelectorSession<@NotNull String> session, int row) {
+		return PANEL.layout(session.snapshot().inventoryView()).intentButton(PANEL.buttons(), row);
+	}
+
+	private static void point(@NotNull SpatialSelectorSession<@NotNull String> session, @NotNull Button button, long now) {
+		@NotNull Point pointer = Objects.requireNonNull(session.radialSnapshot().pointer());
+		session.moveGui(button.centerX() - pointer.x(), button.centerY() - pointer.y(), now);
+	}
+
+	@ParameterizedTest @CsvSource({"PING_KEY_AND_LEFT_CLICK, IGNORED", "LEFT_CLICK_ONLY, CONFIRM"})
+	void directRowsUseFreeWheelBoundariesAndOnlyClickOnlyRequestsConfirmation(
+		@NotNull WheelControlMode mode, @NotNull PrimaryPress expected) {
+		@NotNull SpatialSelectorSession<@NotNull String> session = buttons(12, mode, false, true);
+		session.scrollRows(0.5, 30);
+		assertRow(session, 2, 0.5, "k2");
+		session.scrollRows(0.25, 31);
+		assertRow(session, 3, 0.75, "k3"); // Its inclusive upper edge is now under the pointer.
+		assertEquals(3, buttons(session).intentIndex());
+		assertEquals(expected, session.pressPrimary(32));
+		assertTrue(session.inventoryPathActive());
+		assertRelease(session, 33, "ref:k3", REQUEST);
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(35));
+	}
+
+	@ParameterizedTest @CsvSource({"PING_KEY_AND_LEFT_CLICK, false, true", "LEFT_CLICK_ONLY, true, false"})
+	void measuredIntentCanBeReachedDirectlyOrAcrossTheGutterAndBothBackPressesReturnOneLevel(
+		@NotNull WheelControlMode mode, boolean hover, boolean split) {
+		@NotNull SpatialSelectorSession<@NotNull String> session = buttons(12, mode, hover, true);
+		@NotNull var sizes = new SpatialInventoryLayout.ButtonSizes(96, 110, 18, 1);
+		@NotNull var metrics = new SpatialInventoryLayout.Metrics(5, 160, 20, 20, 10, sizes);
+		session.prepareInventoryGeometry(view -> {
+			assertNotNull(view.buttons(), "button geometry is needed before measurement, even with a row menu open");
+			return ListGeometry.fromMetrics(metrics, 60);
+		}, row -> null, 30);
+		@NotNull SpatialInventoryLayout panel = metrics.layout(session.snapshot().inventoryView(), 0, 0);
+		if (split) {
+			session.moveGui(panel.rowRight() - panel.centerX(), 0, 31);
+			assertNoHit(session);
+			assertEquals(2, buttons(session).intentIndex());
+			assertFalse(buttons(session).intentFocused());
+			assertEquals(PrimaryPress.IGNORED, session.pressPrimary(32));
+		}
+		@NotNull Button intent = panel.intentButton(sizes, 2);
+		// Well past the old Forward stroke and outside the fallback font's narrower frame.
+		session.moveGui(intent.right() - 1 - Objects.requireNonNull(session.radialSnapshot().pointer()).x(), 0, 33);
+		assertNoHit(session);
+		assertTrue(buttons(session).intentFocused());
+		assertNull(buttons(session).intentDwell());
+		session.tick(500);
+		assertFalse(session.isItemActive());
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(501));
+		assertEquals("k2", session.snapshot().inventoryView().retainedRowKey());
+		assertEquals(-1, buttons(session).intentIndex());
+		assertNull(menu(session).focusId());
+		session.moveGui(-30, -12, 502); // Back on the row menu inside the stroke.
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(503));
+		assertRow(session, 2, 0, "k2");
+		@NotNull Button back = metrics.layout(session.snapshot().inventoryView(), 0, 0).backButton(sizes);
+		@NotNull Point pointer = Objects.requireNonNull(session.radialSnapshot().pointer());
+		session.moveGui(back.left() + 1 - pointer.x(), back.centerY() - pointer.y(), 504);
+		assertTrue(session.snapshot().inventoryView().backAffordance().focused());
+		assertNull(session.radialSnapshot().dwellWindow());
+		session.tick(1000);
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(1001));
+		assertTrue(menu(session).menuId().endsWith(":content"));
+		assertFalse(session.inventoryPathActive());
+		assertEquals(menu(session).origin(), session.radialSnapshot().pointer());
+	}
+
+	@Test void emptyListHasOnlyFixedLeftBackEvenWithItsParentOnTheRight() {
+		@NotNull SpatialSelectorSession<@NotNull String> session = buttons(0, WheelControlMode.LEFT_CLICK_ONLY, false, true);
+		assertTrue(menu(session).parentOrigin().x() > menu(session).origin().x());
+		assertEquals(-1, buttons(session).intentIndex());
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(30));
+		point(session, PANEL.layout(session.snapshot().inventoryView()).backButton(PANEL.buttons()), 31);
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(32));
+		assertTrue(menu(session).menuId().endsWith(":content"));
+	}
+
+	@ParameterizedTest @ValueSource(doubles = {-1, 0.5})
+	void crossingEitherEdgeDoesNotEngageGesturesAndBackHoverRestartsAfterWheelInput(double delta) {
+		@NotNull SpatialSelectorSession<@NotNull String> session = buttons(12, WheelControlMode.PING_KEY_AND_LEFT_CLICK, true, true);
+		session.moveGui(-170, -30, 30);
+		session.moveGui(5, 20, 90); // The side gesture's vertical cone and Y lock must both be absent.
+		assertEquals(new Point(75, -10), session.radialSnapshot().pointer());
+		assertFalse(session.snapshot().inventoryView().backAffordance().focused());
+		session.tick(500);
+		session.moveGui(165, 10, 501);
+		session.moveGui(165, 30, 502);
+		assertEquals(new Point(405, 30), session.radialSnapshot().pointer());
+		assertNoHit(session);
+		session.tick(900);
+		assertTrue(menu(session).menuId().endsWith(":inventory"));
+		point(session, PANEL.layout(session.snapshot().inventoryView()).backButton(PANEL.buttons()), 901);
+		assertEquals(901, Objects.requireNonNull(session.radialSnapshot().dwellWindow()).startMillis());
+		session.scrollRows(delta, 1100);
+		assertWindow(session, Math.max(0, delta));
+		assertNoHit(session);
+		assertTrue(session.snapshot().inventoryView().backAffordance().focused());
+		assertNull(session.radialSnapshot().dwellWindow());
+		session.tick(1101);
+		assertEquals(1101, Objects.requireNonNull(session.radialSnapshot().dwellWindow()).startMillis());
+		session.tick(1350);
+		assertTrue(session.inventoryPathActive());
+		session.tick(1351);
+		assertTrue(menu(session).menuId().endsWith(":content"));
+	}
+
+	@Test void edgeScrollingOverBackRestartsItsDwellAndFreshHoverStillReturnsAfterScrollingStops() {
+		@NotNull BigDecimal cap = new BigDecimal("0.30");
+		@NotNull SpatialSelectorSettings settings = preferences();
+		settings.setWheelControlMode(WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		settings.setSubmenuHoverEnabled(true);
+		settings.setContentIntentEnabled(true);
+		settings.setGestureAwarenessEnabled(true);
+		settings.setInventoryMaxWidthFraction(cap);
+		settings.setInventoryMaxHeightFraction(cap);
+		@NotNull SpatialInventoryLayout.Metrics metrics = SpatialInventoryLayout.measure(640, 240, 9, 1.0,
+			cap.doubleValue(), cap.doubleValue());
+		assertEquals(1, metrics.visibleRows());
+		@NotNull ListGeometry geometry = ListGeometry.fromMetrics(metrics, 60);
+		@NotNull Viewport viewport = new Viewport(640, 240, -240, 0);
+		@NotNull SpatialSelectorSession<@NotNull String> session = new SpatialSelectorSession<>(TARGET, Map.of(),
+			settings.snapshot(), FENCE, (target, fence) -> null, geometry);
+		assertTrue(session.open(0));
+		session.constrainPointer(viewport, 1);
+		assertTrue(session.updateContent(batch(1, false, items(30)), 2));
+		session.moveGui(80, -80, 10);
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(11));
+		session.moveGui(160, 80, 20);
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(21));
+		assertTrue(session.inventoryPathActive());
+		assertEquals(InventoryInteractionMode.FREE, session.snapshot().inventoryView().interactionMode());
+
+		session.scrollRows(5, 25);
+		assertRow(session, 5, 5, "k5");
+		@NotNull SpatialInventoryLayout panel = geometry.layout(session.snapshot().inventoryView());
+		@NotNull Button back = panel.backButton(geometry.buttons());
+		double targetY = back.centerY() - 9.0;
+		assertTrue(back.contains(back.centerX(), targetY));
+		assertTrue(targetY < panel.rowsTop(), "the Back button extends into the top edge-scroll band");
+		@NotNull Point pointer = Objects.requireNonNull(session.radialSnapshot().pointer());
+		session.moveGui(back.centerX() - pointer.x(), targetY - pointer.y(), 30);
+		assertTrue(session.snapshot().inventoryView().backAffordance().focused());
+		assertEquals(30, Objects.requireNonNull(session.radialSnapshot().dwellWindow()).startMillis());
+		assertEquals(250, Objects.requireNonNull(session.radialSnapshot().dwellWindow()).durationMillis());
+
+		session.tick(80);
+		assertWindow(session, 4.85);
+		assertTrue(session.snapshot().inventory().open());
+		assertTrue(session.snapshot().inventoryView().backAffordance().focused());
+		assertNull(session.radialSnapshot().dwellWindow());
+		for (long now = 130; now <= 280; now += 50) {
+			session.tick(now);
+			assertTrue(session.inventoryPathActive(), "the old Back dwell must not complete while edge scrolling at " + now);
+			assertTrue(session.snapshot().inventoryView().backAffordance().focused());
+			assertNull(session.radialSnapshot().dwellWindow());
+		}
+		assertWindow(session, 4.25);
+
+		session.moveGui(0, 9, 281); // Still over Back, but within the row-height band so scrolling stops.
+		assertTrue(session.snapshot().inventoryView().backAffordance().focused());
+		assertEquals(281, Objects.requireNonNull(session.radialSnapshot().dwellWindow()).startMillis());
+		session.tick(530);
+		assertTrue(session.inventoryPathActive(), "the fresh Back dwell keeps running until its full interval");
+		assertEquals(281, Objects.requireNonNull(session.radialSnapshot().dwellWindow()).startMillis());
+		assertWindow(session, 4.25);
+		session.tick(531);
+		assertFalse(session.inventoryPathActive());
+		assertFalse(session.snapshot().inventory().open());
+		assertTrue(menu(session).menuId().endsWith(":content"));
+	}
+
+	@Test void edgeScrollingUnderAClippedIntentButtonRequiresFreshRowContactBeforeClickOrHover() {
+		@NotNull SpatialSelectorSession<@NotNull String> session = buttons(12, WheelControlMode.PING_KEY_AND_LEFT_CLICK, true, true);
+		session.scrollRows(0.75, 30);
+		session.moveGui(0, -43, 31);
+		assertRow(session, 0, 0.75, "k0");
+		@NotNull Button button = intent(session, 0);
+		session.moveGui(button.centerX() - 240, 0, 32);
+		session.moveGui(0, -3, 33); // Above the row area, but still inside the button.
+		assertEquals(32, Objects.requireNonNull(buttons(session).intentDwell()).startMillis());
+		session.tick(52);
+		assertTrue(session.snapshot().inventory().windowStart() < 0.75);
+		assertTrue(intent(session, 0).contains(button.centerX(), -46), "geometry alone still hits the old button");
+		assertEquals(-1, buttons(session).intentIndex());
+		assertFalse(buttons(session).intentFocused());
+		assertNull(buttons(session).intentDwell());
+		for (long now = 72; now <= 152; now += 20) session.tick(now);
+		assertFalse(session.isItemActive());
+		assertNoHit(session);
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(153));
+		session.moveGui(0, 3, 154);
+		assertEquals(-1, buttons(session).intentIndex(), "returning to row height outside the rows is not a hit");
+		session.moveGui(240 - button.centerX(), 0, 155);
+		assertEquals(0, buttons(session).intentIndex());
+		point(session, intent(session, 0), 156);
+		session.tick(275);
+		assertFalse(session.isItemActive());
+		session.tick(276);
+		assertEquals("k0", session.snapshot().inventoryView().retainedRowKey());
+	}
+
+	@ParameterizedTest @ValueSource(doubles = {-1, 0.25})
+	void wheelOnIntentRequiresFreshRowContactEvenAtAnEndpointAndOnlyFreshHoverCanEnter(double delta) {
+		@NotNull SpatialSelectorSession<@NotNull String> session = buttons(12, WheelControlMode.PING_KEY_AND_LEFT_CLICK, true, true);
+		@NotNull Button button = intent(session, 2);
+		point(session, button, 30);
+		assertEquals(30, Objects.requireNonNull(buttons(session).intentDwell()).startMillis());
+		session.scrollRows(delta, 145);
+		assertWindow(session, Math.max(0, delta));
+		assertNoHit(session);
+		assertEquals(-1, buttons(session).intentIndex());
+		assertNull(buttons(session).intentDwell());
+		session.tick(500);
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(501));
+		@NotNull SpatialInventoryLayout panel = PANEL.layout(session.snapshot().inventoryView());
+		session.moveGui(panel.rowRight() - button.centerX(), 0, 502);
+		point(session, button, 503);
+		assertEquals(-1, buttons(session).intentIndex());
+		session.moveGui(panel.centerX() - button.centerX(), 0, 504);
+		assertEquals(2, buttons(session).intentIndex());
+		point(session, intent(session, 2), 505);
+		assertEquals(505, Objects.requireNonNull(buttons(session).intentDwell()).startMillis());
+		assertTrue(session.updateContent(policy(2, List.of(ATTENTION)), 600));
+		session.tick(624);
+		assertFalse(session.isItemActive());
+		session.tick(625);
+		assertTrue(session.isItemActive());
+		session.moveGui(100, 50, 626);
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(627));
+		assertRelease(session, 628, "renewed:2", ATTENTION);
+	}
+
+	@Test void intentIsNeverADirectReleaseAndRestoringPermissionDoesNotRestoreItsHover() {
+		@NotNull SpatialSelectorSession<@NotNull String> session = buttons(12, WheelControlMode.PING_KEY_AND_LEFT_CLICK, true, true);
+		point(session, intent(session, 2), 30);
+		assertNotNull(buttons(session).intentDwell());
+		assertTrue(session.updateContent(policy(2, List.of()), 100));
+		assertEquals(-1, buttons(session).intentIndex());
+		assertNull(buttons(session).intentDwell());
+		assertTrue(session.updateContent(policy(3, TYPES), 101));
+		session.tick(200);
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(201));
+		session.moveGui(PANEL.layout(session.snapshot().inventoryView()).centerX() - intent(session, 2).centerX(), 0, 202);
+		point(session, intent(session, 2), 203);
+		assertTrue(buttons(session).intentFocused());
+		assertInstanceOf(SelectorIntent.None.class, session.releaseIntent(204));
+	}
+
+	@Test void disabledContentIntentHasNoButtonAndClickConfirmsOnlyAuthorizedAttention() {
+		@NotNull SpatialSelectorSession<@NotNull String> session = buttons(12, WheelControlMode.LEFT_CLICK_ONLY, true, false);
+		assertEquals(-1, buttons(session).intentIndex());
+		@NotNull Button absent = intent(session, 2);
+		point(session, absent, 30);
+		assertNoHit(session);
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(31));
+		session.moveGui(PANEL.layout(session.snapshot().inventoryView()).centerX() - absent.centerX(), 0, 32);
+		assertTrue(session.updateContent(policy(2, List.of(REQUEST)), 33));
+		assertEquals(PrimaryPress.IGNORED, session.pressPrimary(34));
+		assertTrue(session.updateContent(policy(3, TYPES), 35));
+		assertEquals(-1, buttons(session).intentIndex());
+		assertEquals(PrimaryPress.CONFIRM, session.pressPrimary(36));
+		assertRelease(session, 36, "renewed:3", ATTENTION);
+	}
+
+	@Test void clickingBesideAClippedRowExposesItWithoutSelectingTheAdjacentRow() {
+		@NotNull SpatialSelectorSession<@NotNull String> session = buttons(12, WheelControlMode.LEFT_CLICK_ONLY, true, true);
+		session.scrollRows(0.75, 30);
+		session.moveGui(0, -43, 31);
+		assertRow(session, 0, 0.75, "k0");
+		@NotNull Button button = intent(session, 0);
+		// The bottom of the button is below the tiny visible fragment of k0.
+		session.moveGui(button.centerX() - 240, button.bottom() - 1 + 43, 32);
+		assertNoHit(session);
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(33));
+		assertEquals("k0", session.snapshot().inventoryView().retainedRowKey());
+		assertWindow(session, 0);
+		assertEquals(new Point(240, -35), menu(session).parentOrigin());
+	}
+
+	@ParameterizedTest @ValueSource(booleans = {false, true})
+	void clickingATypeRevalidatesThatChoiceRatherThanTheLeafUnderThePointerAfterRefresh(boolean revoke) {
+		@NotNull SpatialSelectorSession<@NotNull String> session = buttons(12, WheelControlMode.LEFT_CLICK_ONLY, true, true);
+		point(session, intent(session, 2), 30);
+		assertEquals(PrimaryPress.NAVIGATED, session.pressPrimary(31));
+		SpatialController.@NotNull ChoiceView request = menu(session).choices().stream()
+			.filter(choice -> REQUEST.displayKey().equals(choice.label())).findFirst().orElseThrow();
+		double angle = Math.toRadians(request.startDegrees() + request.spanDegrees() / 2);
+		session.moveGui(30 * Math.sin(angle), -30 * Math.cos(angle), 32);
+		SpatialSelectorSession.@NotNull FreeItemRelease clicked = Objects.requireNonNull(session.previewFreeItemRelease());
+		assertEquals(PrimaryPress.CONFIRM, session.pressPrimary(33));
+		assertTrue(session.updateContent(policy(2, revoke ? List.of(ATTENTION) : TYPES), 33));
+		session.updateListGeometry(new ListGeometry(5, 360, 20, 20, 10, 60), 33);
+		assertNotEquals(request.id(), menu(session).focusId());
+		@NotNull SelectorIntent<@NotNull String> result = session.releaseIntent(33, clicked);
+		if (revoke) assertInstanceOf(SelectorIntent.None.class, result);
+		else assertEquals(new SelectorIntent.SelectInventory<>(TARGET, FENCE, "renewed:2",
+			TARGET.resolvedTarget().targetType().defaultPingType(), REQUEST), result);
+		assertInstanceOf(SelectorIntent.None.class, session.releaseIntent(34, clicked));
 	}
 
 	@ParameterizedTest @CsvSource({"1, 0", "4, 1", "5, 2", "6, 2", "300, 2"})

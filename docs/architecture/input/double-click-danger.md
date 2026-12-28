@@ -69,7 +69,7 @@ it.
 
 ## Short release, wheel and pending first capture
 
-If a qualifying press opens a wheel, that wheel alone handles the release.
+If a qualifying press opens a wheel, that wheel alone handles the selection.
 It uses the later press's own time, ray and Cancel Marker choice under
 [ordinary capture](../picking/capture.md#ordinary-and-asynchronous-capture).
 The client never replays that press. If no wheel opens, the release counts
@@ -99,10 +99,10 @@ stays at zero while compatibility is enabled. See
 and [configuration revisioning](../config/revisioning.md#same-version-shape-normalization).
 
 Interaction lifecycle aborts still take precedence over every sequence state.
-While an [inventory selection stay-open](../picking/wheel.md#inventory-selection-stay-open)
-session is active, it owns subsequent presses instead of this gesture.
+The Ping press that cancels an open [Left Click Only wheel](../picking/wheel.md#opening-and-selection)
+does not start or extend a tap sequence.
 
 ## Verification boundary
 
-See the [Double-click Danger and inventory stay-open tests](../../testing/verification/interaction.md#double-click-danger-and-inventory-stay-open)
-and [configuration tests](../../testing/verification/configuration-ui.md#double-click-danger-and-inventory-stay-open-configuration).
+See the [Double-click Danger tests](../../testing/verification/interaction.md#double-click-danger)
+and [configuration tests](../../testing/verification/configuration-ui.md#double-click-danger-configuration).

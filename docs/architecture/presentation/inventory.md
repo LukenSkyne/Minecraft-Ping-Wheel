@@ -442,9 +442,11 @@ reopening the lane or returning it to updating. A necessary `INVALID` still
 retires the retained prefix. The client can still process a terminal
 `UNSUPPORTED` control for that lane.
 
-**When the handle ends.** Cancellation, a target or selection change, selection
-release, a true presentation epoch change or disconnect immediately stops the
-handle. The client discards any queued retry and opens no later attempt. The
+**When the handle ends.** Cancellation, a target or selection change,
+confirmation, a true presentation epoch change or disconnect immediately
+stops the handle. The client discards any queued retry and opens no later
+attempt. Releasing Ping while the [wheel remains open](../picking/wheel.md#opening-and-selection)
+does not end Preview. The
 [network protocol](../network/protocol.md#inventory-previewtracking-route-inventory-v2)
 defines `CLOSE` and the same-request cancellation exception.
 
@@ -453,7 +455,7 @@ defines `CLOSE` and the same-request cancellation exception.
 A submitted selection asks the server to track one resource at the authorized
 source. The server creates a new Ping synchronously on acceptance. It never
 stages multiple resources for one Ping. The [wheel](../picking/wheel.md#inventory-list)
-defines when release or stay-open interaction submits the selection.
+defines how the player confirms a row or its annotation.
 
 The player selects an identity, not a slot. For example, a hopper can empty
 the observed slot before selection without invalidating the source, binding or
@@ -1673,8 +1675,8 @@ Tracking quantity.
 
 **When the list is loading.** An open list needs a present `updating` request
 to keep loading. If the request never opened, has closed or was purged, it
-is absent, not an empty updating Preview. The [wheel](../picking/wheel.md#inventory-selection-stay-open)
-defines cancellation and close behavior when the request disappears.
+is absent, not an empty updating Preview. See [returning from inventory](../picking/wheel.md#returning-from-inventory)
+for automatic navigation when the inventory path becomes unavailable.
 
 ## Limit and failure diagnostics
 

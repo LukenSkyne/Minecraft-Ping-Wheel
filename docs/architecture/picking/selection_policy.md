@@ -72,7 +72,6 @@ block. Neither list affects target selection. Conversely,
 
 ## Selector settings branch
 
-Release on one of the three entries to toggle the same in-memory setting a
-key press would change. The next capture reads it. The current hold keeps its
-policy. See [wheel](wheel.md#headless-spatial-menu-model) for presentation
-and release behavior.
+Confirm one of the [three entries](wheel.md#target-selection-settings) to
+toggle the same in-memory setting a key press would change. The next capture
+reads it. The current hold keeps its policy.

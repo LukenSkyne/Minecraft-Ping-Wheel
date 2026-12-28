@@ -31,12 +31,23 @@ class GestureSelectionModeConfigTest {
 		}
 	}
 
-	@Test void previousFullSnapshotConstructorDefaultsTheModeOff() {
+	@Test void previousSnapshotConstructorDefaultsTheModeOffAndNewControls() {
 		var previous = new SpatialSelectorSettings.Snapshot(24, 50, 180, 55, false, 500, true, false, 1,
 			new BigDecimal("1.5"), 130, 50, true, true, 75,
-			new BigDecimal("0.3"), new BigDecimal("0.7"), false, BigDecimal.ONE, true);
-		assertTrue(previous.highContrastEnabled());
+			new BigDecimal("0.3"), new BigDecimal("0.7"));
+		assertFalse(previous.highContrastEnabled());
 		assertFalse(previous.gestureAwarenessEnabled());
+		assertEquals(WheelControlMode.PING_KEY_ONLY, previous.wheelControlMode());
+		assertTrue(previous.submenuHoverEnabled());
+		assertTrue(previous.hoverAllowed());
+
+		var canonical = new SpatialSelectorSettings.Snapshot(24, 50, 180, 55, false, 500, true, false, 1,
+			new BigDecimal("1.5"), 130, 50, true, true, 75, new BigDecimal("0.3"), new BigDecimal("0.7"),
+			BigDecimal.TEN, true, true, InventoryInteractionMode.FREE, BigDecimal.ONE, BigDecimal.ONE,
+			BigDecimal.ONE, WheelControlMode.PING_KEY_AND_LEFT_CLICK, false);
+		assertTrue(canonical.highContrastEnabled());
+		assertTrue(canonical.gestureAwarenessEnabled());
+		assertFalse(canonical.hoverAllowed());
 	}
 
 	@Test void missingMembersLoadWithoutRewriteAndExplicitChoicesPersistIndependently(@TempDir Path directory)

@@ -75,6 +75,8 @@
 	"pingforit.inventory.tracking_failed": "[pingforit] Nie udało się utworzyć celu śledzenia: %s",
 	"key.category.pingforit.name": "Ping For It",
 	"key.pingforit.ping_location": "Lokalizacja pingu",
+	"key.pingforit.wheel_left_click": "Lewy przycisk na kole",
+	"pingforit.wheel.key_conflict": "[Ping for It] Do akcji Ping i „Lewy przycisk na kole” przypisano ten sam klawisz. Może to spowodować nieoczekiwane działanie.",
 	"key.pingforit.toggle_mark_transparent_blocks": "Przełącz oznaczanie przezroczystych bloków",
 	"key.pingforit.toggle_mark_blacklisted_targets": "Oznaczanie celów z czarnej listy",
 	"key.pingforit.toggle_mark_fluids": "Oznaczanie płynów",
@@ -181,6 +183,9 @@
 	"value.pingforit.voxel_shape_only": "Tylko VoxelShape",
 	"value.pingforit.full_mapping": "Pełne mapowanie",
 	"value.pingforit.free": "Swobodny",
+	"value.pingforit.ping_key_only": "Tylko klawisz Ping",
+	"value.pingforit.ping_key_and_left_click": "Ping + lewy przycisk",
+	"value.pingforit.left_click_only": "Tylko lewy przycisk",
 	"value.pingforit.hidden": "Ukryty",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -395,6 +400,13 @@
   ,"presentation.pingforit.yes": "Tak"
   ,"presentation.pingforit.no": "Nie"
   ,"settings.pingforit.group.spatial_selector": "Gesty selektora przestrzennego"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode": "Sterowanie kołem"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.tooltip": "Przytrzymaj Ping, aby otworzyć koło. Wybierz sposób nawigacji i zatwierdzania. Przypisanie akcji „Lewy przycisk na kole” możesz zmienić w ustawieniach sterowania.\nOba tryby z klikaniem włączają swobodne przeglądanie ekwipunku. Zmiana trybu na poprzedni nie przywróci pełnego mapowania."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Zatrzymaj kursor na opcji, aby wejść do podmenu lub wrócić. Możesz też włączyć gesty. Puść Ping, aby zatwierdzić."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "Lewy przycisk na kole służy tylko do otwierania podmenu i powrotu. Puść Ping, aby zatwierdzić."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Lewym przyciskiem nawigujesz i zatwierdzasz wybór, nawet gdy trzymasz Ping. Po puszczeniu klawisza Ping koło pozostaje otwarte. Aby anulować, ponownie naciśnij Ping lub kliknij środek koła."
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Otwieraj podmenu po najechaniu"
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled.tooltip": "Wyłączone: kliknij, aby otworzyć podmenu lub wrócić.\nWłączone: możesz też zatrzymać kursor na zewnętrznym okręgu lub poza nim albo na przycisku „Wstecz” lub „Zamiar” w ekwipunku."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled": "Gest pomija długie naciśnięcie"
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled.tooltip": "Przytrzymaj Ping i porusz, aby otworzyć menu przed końcem zwykłego przytrzymania; tryb zgodności wyłącza tę opcję.\nWyłączone: otwieraj zwykłym przytrzymaniem.\nWłączone: po minimalnym przytrzymaniu porusz, aby otworzyć wcześniej."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_millis": "Minimalny czas gestu: %s"
@@ -402,9 +414,9 @@
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity": "Czułość wirtualnego wskaźnika: %s"
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity.tooltip": "Jak daleko wskaźnik selektora przesuwa się wraz z ruchem myszy.\nZmniejsz: precyzyjniejsze ustawianie pozycji.\nZwiększ: dalszy ruch przy krótszym ruchu myszy."
   ,"settings.pingforit.spatial_selector.deadzone": "Martwa strefa środka: %s"
-  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "Środkowy obszar anulowania i odległość ruchu w bok na liście ekwipunku.\nZmniejsz: mniejszy obszar anulowania; ruch w bok uruchamia się szybciej.\nZwiększ: większy obszar anulowania; ruch w bok wymaga więcej odległości."
+  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "W środku koła żadna opcja nie jest zaznaczona. W trybie „Tylko klawisz Ping” taka sama martwa strefa działa po bokach listy ekwipunku.\nZmniejsz: wystarczy krótszy ruch, aby wybrać opcję.\nZwiększ: łatwiej uniknąć przypadkowego wyboru."
   ,"settings.pingforit.spatial_selector.stroke": "Długość gestu wejścia: %s"
-  ,"settings.pingforit.spatial_selector.stroke.tooltip": "Jak daleko przesunąć, aby wejść do podmenu lub przejść w bok po liście ekwipunku. Ta długość to także próg rozpoczęcia czasu najechania na Wstecz; cofnięcie poniżej niego zeruje ten czas.\nZmniejsz: szybsze wejście lub nawigacja.\nZwiększ: wymaga więcej ruchu."
+  ,"settings.pingforit.spatial_selector.stroke.tooltip": "Ustawia promień zewnętrznego okręgu do nawigacji przez najechanie, a w trybie „Tylko klawisz Ping” także długość gestów w bok w ekwipunku.\nW trybie „Tylko lewy przycisk”, gdy opcja ma też podmenu, kliknij między okręgami, aby wykonać akcję, lub na zewnętrznym okręgu albo dalej, aby otworzyć podmenu.\nZmniejsz: szybciej dotrzesz do okręgu.\nZwiększ: więcej miejsca między okręgami."
   ,"settings.pingforit.spatial_selector.dwell_millis": "Pauza wejścia: %s"
   ,"settings.pingforit.spatial_selector.dwell_millis.tooltip": "Jak długo zatrzymać się na opcji, zanim otworzy się jej podmenu.\nZmniejsz: szybsze otwarcie.\nZwiększ: wymaga dłuższego zatrzymania."
   ,"settings.pingforit.spatial_selector.gesture_awareness_enabled": "Wykrywanie gestów"
@@ -420,7 +432,7 @@
   ,"settings.pingforit.spatial_selector.back_gesture_awareness_disabled": "Powrót ignoruje wykrywanie gestów"
   ,"settings.pingforit.spatial_selector.back_gesture_awareness_disabled.tooltip": "Czy powrót korzysta z wykrywania gestów.\nWyłączone: gest może wywołać powrót przed końcem czasu najechania.\nWłączone: powrót nadal wymaga ustawionego czasu najechania."
   ,"settings.pingforit.spatial_selector.hover_millis": "Opóźnienie powrotu przez najechanie: %s"
-  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "Jak długo najeżdżać na Wstecz przed powrotem. Czas najechania na Wstecz zaczyna się dopiero od długości gestu wejścia; cofnięcie poniżej zeruje ten czas.\nZmniejsz: szybszy powrót.\nZwiększ: wymaga dłuższego najeżdżania.\nWartość „Użyj ustawienia pauzy wejścia” korzysta z bieżącej pauzy wejścia."
+  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "Jak długo trzymać kursor na opcji „Wstecz”, aby wrócić. Na kole odliczanie zaczyna się przy zewnętrznym okręgu i zeruje po powrocie do środka.\nZmniejsz: szybszy powrót.\nZwiększ: dłuższe oczekiwanie.\n„Użyj ustawienia pauzy wejścia” korzysta z bieżącej pauzy wejścia."
   ,"settings.pingforit.spatial_selector.show_trail": "Pokaż ślad gestu"
   ,"settings.pingforit.spatial_selector.show_trail.tooltip": "Pokazuj ślad podążający za wskaźnikiem i wybraną opcją.\nWyłączone: ukryj ślad.\nWłączone: pokazuj ślad."
   ,"settings.pingforit.spatial_selector.reduce_motion": "Ogranicz ruch selektora"
@@ -565,8 +577,6 @@
   ,"settings.pingforit.double_click_danger_window_millis.tooltip": "Najdłuższa przerwa między kliknięciami przy powtarzanym pingu Niebezpieczeństwo.\nZmniejsz: klikaj szybciej.\nZwiększ: pozwala klikać wolniej."
   ,"settings.pingforit.double_click_danger_angle_degrees": "Kąt zagrożenia podwójnego kliknięcia: %s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "Jak bardzo mysz może się obrócić między kliknięciami przy powtarzanym Niebezpieczeństwie; 0 wyłącza ten gest.\nZmniejsz: wymaga stabilniejszego celowania.\nZwiększ: pozwala na większy obrót myszą."
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "Zostaw wybór ekwipunku otwarty"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Po puszczeniu klawisza Ping lista ekwipunku lub menu oznaczeń pozostaje otwarte. Naciśnij Ping ponownie, aby oznaczyć wybraną pozycję. Przytrzymaj klawisz, aby anulować."
   ,"settings.pingforit.ping_volume.tooltip": "Głośność dźwięku pingu.\nZmniejsz: ciszej; 0 wycisza.\nZwiększ: głośniej."
   ,"settings.pingforit.ping_distance.tooltip": "Największa odległość, na jaką można oznaczyć cel.\nZmniejsz: wybieraj bliższe cele.\nZwiększ: oznaczaj dalsze cele."
   ,"settings.pingforit.item_icon_visible.tooltip": "Ikony przedmiotów na znacznikach.\nWyłączone: używaj zwykłej ikony pingu.\nWłączone: pokazuj ikonę przedmiotu, gdy jest dostępna."

@@ -75,6 +75,8 @@
 	"pingforit.inventory.tracking_failed": "[pingforit] Tracking-Ziel konnte nicht erstellt werden: %s",
 	"key.category.pingforit.name": "Ping For It",
 	"key.pingforit.ping_location": "Standort pingen",
+	"key.pingforit.wheel_left_click": "Linksklick im Radialmenü",
+	"pingforit.wheel.key_conflict": "[Ping for It] Ping und „Linksklick im Radialmenü“ sind derselben Taste zugewiesen. Das kann zu unerwartetem Verhalten führen.",
 	"key.pingforit.toggle_mark_transparent_blocks": "Markieren transparenter Blöcke umschalten",
 	"key.pingforit.toggle_mark_blacklisted_targets": "Blacklist-Ziele markieren",
 	"key.pingforit.toggle_mark_fluids": "Flüssigkeiten markieren",
@@ -222,6 +224,9 @@
 	"value.pingforit.voxel_shape_only": "Nur VoxelShape",
 	"value.pingforit.full_mapping": "Vollständige Zuordnung",
 	"value.pingforit.free": "Frei",
+	"value.pingforit.ping_key_only": "Nur Ping-Taste",
+	"value.pingforit.ping_key_and_left_click": "Ping-Taste + Linksklick",
+	"value.pingforit.left_click_only": "Nur Linksklick",
 	"value.pingforit.hidden": "Versteckt",
 	"value.pingforit.infinite": "∞",
 	"unit.pingforit.meters": "%sm",
@@ -444,6 +449,13 @@
   ,"presentation.pingforit.yes": "Ja"
   ,"presentation.pingforit.no": "Nein"
   ,"settings.pingforit.group.spatial_selector": "Gesten der räumlichen Auswahl"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode": "Radialmenü-Steuerung"
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.tooltip": "Halte Ping gedrückt, um das Radialmenü zu öffnen. Wähle hier, wie du darin navigierst und bestätigst. „Linksklick im Radialmenü“ lässt sich in der Steuerung neu belegen.\nBeide Klickmodi stellen die Inventarliste auf „Frei“. Beim Zurückwechseln bleibt sie so eingestellt."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Verweile auf einer Option, um ein Untermenü zu öffnen oder zurückzugehen. Du kannst auch Gesten aktivieren. Lass Ping zum Bestätigen los."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "Mit einem Linksklick im Radialmenü öffnest du nur ein Untermenü oder gehst zurück. Lass Ping zum Bestätigen los."
+  ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Navigiere und bestätige per Linksklick, auch während du Ping gedrückt hältst. Beim Loslassen bleibt das Radialmenü offen. Drücke erneut Ping oder klicke zum Abbrechen in die Mitte."
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Untermenüs durch Verweilen öffnen"
+  ,"settings.pingforit.spatial_selector.submenu_hover_enabled.tooltip": "Aus: Klicke, um ein Untermenü zu öffnen oder zurückzugehen.\nAn: Du kannst auch auf oder außerhalb des äußeren Rings oder im Inventar auf „Zurück“ und „Absicht“ verweilen."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled": "Geste überspringt Langdruck"
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_enabled.tooltip": "Ping gedrückt halten und bewegen, um das Menü vor dem Ende der üblichen Haltezeit zu öffnen; der Kompatibilitätsmodus schaltet dies aus.\nAus: mit der normalen Haltezeit öffnen.\nAn: nach der Mindesthaltezeit bewegen, um früher zu öffnen."
   ,"settings.pingforit.spatial_selector.gesture_skip_hold_millis": "Minimale Gesten-Haltezeit: %s"
@@ -451,9 +463,9 @@
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity": "Empfindlichkeit des virtuellen Zeigers: %s"
   ,"settings.pingforit.spatial_selector.virtual_pointer_sensitivity.tooltip": "Wie weit sich der Zeiger im Auswahlmenü mit deiner Mausbewegung fortbewegt.\nVerringern: Positionen feinfühliger anpassen.\nErhöhen: mit kürzerer Mausbewegung weiter kommen."
   ,"settings.pingforit.spatial_selector.deadzone": "Totzone in der Mitte: %s"
-  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "Mittlerer Bereich, in dem Bewegen abbricht, und wie weit man sich in der Inventarliste zur Seite bewegen muss.\nVerringern: kleinerer Abbruchbereich; Seitenbewegung löst früher aus.\nErhöhen: größerer Abbruchbereich; Seitenbewegung braucht mehr Weg."
+  ,"settings.pingforit.spatial_selector.deadzone.tooltip": "Im mittleren Kreis ist keine Option ausgewählt. Bei „Nur Ping-Taste“ gilt die Totzone auch an den Seiten der Inventarliste.\nVerringern: Optionen mit weniger Bewegung erreichen.\nErhöhen: versehentliche Auswahl vermeiden."
   ,"settings.pingforit.spatial_selector.stroke": "Länge der Eintrittsgeste: %s"
-  ,"settings.pingforit.spatial_selector.stroke.tooltip": "Wie weit man sich bewegen muss, um ein Untermenü zu öffnen oder in der Inventarliste zur Seite zu wechseln. Ab dieser Länge beginnt auch die Zurück-Hover-Verweildauer; unterhalb wird sie zurückgesetzt.\nVerringern: früher öffnen oder wechseln.\nErhöhen: mehr Bewegung erfordern."
+  ,"settings.pingforit.spatial_selector.stroke.tooltip": "Legt den äußeren Ring für das Verweilen fest und bei „Nur Ping-Taste“ auch den Weg für seitliche Gesten im Inventar.\nBei „Nur Linksklick“ und Optionen mit Aktion und Untermenü gilt: Klicke zwischen die Ringe für die Aktion oder auf den äußeren Ring oder darüber hinaus für das Untermenü.\nVerringern: den Ring schneller erreichen.\nErhöhen: mehr Platz zwischen den Ringen."
   ,"settings.pingforit.spatial_selector.dwell_millis": "Pause zum Öffnen: %s"
   ,"settings.pingforit.spatial_selector.dwell_millis.tooltip": "Wie lange auf einer Option verweilt werden muss, bevor ihr Untermenü öffnet.\nVerringern: früher öffnen.\nErhöhen: längeres Verweilen erfordern."
   ,"settings.pingforit.spatial_selector.gesture_awareness_enabled": "Gestenwahrnehmung"
@@ -469,7 +481,7 @@
   ,"settings.pingforit.spatial_selector.back_gesture_awareness_disabled": "Zurück ignoriert Gestenwahrnehmung"
   ,"settings.pingforit.spatial_selector.back_gesture_awareness_disabled.tooltip": "Ob die Zurück-Option die Gestenwahrnehmung nutzt.\nAus: eine Geste kann vor dem Ende der Verweildauer zurückführen.\nAn: Zurück erfordert weiterhin die eingestellte Verweildauer."
   ,"settings.pingforit.spatial_selector.hover_millis": "Zurück-Hover-Verweildauer: %s"
-  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "Wie lange auf Zurück verweilt werden muss, bevor zurückgekehrt wird. Die Zurück-Hover-Verweildauer beginnt erst ab der Länge der Eintrittsgeste; unterhalb wird sie zurückgesetzt.\nVerringern: früher zurückkehren.\nErhöhen: längeres Verweilen erfordern.\nDer Wert „Einstellung der Pause zum Öffnen folgen“ nutzt die aktuelle Pause zum Öffnen."
+  ,"settings.pingforit.spatial_selector.hover_millis.tooltip": "Wie lange du auf „Zurück“ verweilen musst. Im Radialmenü beginnt die Zeit am äußeren Ring und wird beim Zurückbewegen ins Innere zurückgesetzt.\nVerringern: früher zurückkehren.\nErhöhen: längeres Verweilen erfordern.\n„Einstellung der Pause zum Öffnen folgen“ nutzt die aktuelle Pause zum Öffnen."
   ,"settings.pingforit.spatial_selector.show_trail": "Gestenspur anzeigen"
   ,"settings.pingforit.spatial_selector.show_trail.tooltip": "Eine Spur anzeigen, die deinem Zeiger und der ausgewählten Option folgt.\nAus: die Spur ausblenden.\nAn: die Spur anzeigen."
   ,"settings.pingforit.spatial_selector.reduce_motion": "Auswahlbewegung reduzieren"
@@ -614,8 +626,6 @@
   ,"settings.pingforit.double_click_danger_window_millis.tooltip": "Längster Abstand zwischen Klicks bei wiederholter Gefahr.\nVerringern: schneller klicken.\nErhöhen: langsamere Klicks erlauben."
   ,"settings.pingforit.double_click_danger_angle_degrees": "Doppelklick-Gefahrenwinkel: %s"
   ,"settings.pingforit.double_click_danger_angle_degrees.tooltip": "Wie weit sich die Maus bei wiederholter Gefahr zwischen den Klicks drehen darf; 0 schaltet die Geste aus.\nVerringern: ruhiger zielen.\nErhöhen: mehr Mausdrehung erlauben."
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled": "Inventarauswahl offen halten"
-  ,"settings.pingforit.spatial_selector.inventory_selection_stay_open_enabled.tooltip": "Die Inventarliste oder das Ping-Menü bleibt offen, wenn du die Ping-Taste loslässt. Drücke sie kurz, um deine Auswahl zu markieren. Halte sie gedrückt, um abzubrechen."
   ,"settings.pingforit.scope.client.tooltip": "Einstellungen dieses Clients bearbeiten."
   ,"settings.pingforit.scope.server.tooltip": "Servereinstellungen ansehen; Bearbeiten erfordert Berechtigungsstufe 3."
   ,"settings.pingforit.navigation.back.tooltip": "Zur Übersicht dieses Bereichs zurückkehren."
