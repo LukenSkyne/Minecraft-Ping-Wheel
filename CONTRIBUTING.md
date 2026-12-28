@@ -19,25 +19,29 @@ To ensure a smooth process, please follow these guidelines.
 
 ---
 
-## 🤖 AI rules and helps
+## 🤖 AI Guidelines & Resources
 
-### About PR
+### Pull Requests (PRs)
 
-We're happy with how AI encourages more people to contribute to the modding community.
-However, to reduce the pressure on developers and avoid overly low-quality PRs, we have the following rules:
+We're happy with how AI encourages more people to contribute to the modding community. To keep our review process manageable for maintainers and ensure high quality, we kindly ask you follow these guidelines when using AI:
 
-- No **purely** AI PRs. That means, you should at least:
-  - Understand architecture related to your changes.
-  - Reviewed your PR.
-  - Know what you changed, and what these changes mean.
-  - **(MUST)** PR messages should not be fully written by AI. (Translations are OK)
-  - **(MUST)** Be honest about AI usage. If you use AI in your PR, briefly describe where and how in the PR details.
+- **No purely AI-generated PRs.** You are welcome to use AI to assist with coding, as long as you:
+  - Understand the architecture and code related to your changes. 
+  - **(Required)** Write your PR description in your own words. (Using AI for translation is totally fine!)
+  - **(Required)** Be transparent about AI usage. If you used AI, please briefly mention where and how in your PR description, or have visible AI users in the commit history.
+- **Keep AI-assisted PRs ready for review.** Before submitting, please make sure you:
+  - Compile and test your changes yourself to confirm everything works as expected.
+  - Explain why the PR is needed (for example, by linking to an existing issue or briefly describing the problem it solves).
 
-PRs that violate the rules above may be **directly closed**. Violating rules with a `(MUST)` may lead to **being blocked** from opening more PRs.
+PRs that don't follow these guidelines may be closed without review. Repeatedly ignoring the **(Required)** rules may result in a temporary or permanent restriction from opening new PRs.
 
-### About documentation
+> **Short on time or energy?** If you don't have the bandwidth to dive into the codebase right now, that's completely okay! Feel free to **open a new issue** or **comment on an already opened one** with your idea, bug report, or feedback. Even without writing code, your input is valuable and always appreciated!
 
-We've put an `AGENTS.md` in documentation folder, and included structions to help user understand the mod's code or help user changing the documentation.
+### Documentation & AI Assistants
+
+We've included an `AGENTS.md` file in the documentation folder with instructions to help both you and your AI tools understand the mod's codebase and update the docs. 
+
+It also outlines our preferred documentation style & workflow for AI agents. Please make sure your tool follow those guidelines when making changes to the documentation.
 
 ---
 
