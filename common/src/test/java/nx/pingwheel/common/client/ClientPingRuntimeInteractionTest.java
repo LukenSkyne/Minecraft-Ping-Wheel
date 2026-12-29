@@ -120,6 +120,7 @@ class ClientPingRuntimeInteractionTest {
 	private double oldDangerAngle;
 	private @NotNull WheelControlMode oldControlMode = WheelControlMode.PING_KEY_ONLY;
 	private boolean oldUseSystemCursor;
+	private boolean oldEscapeCancelsWheel;
 	private boolean oldSubmenuHover;
 	private boolean oldContentIntent;
 	private @NotNull InventoryInteractionMode oldInventoryMode = InventoryInteractionMode.FREE;
@@ -145,6 +146,7 @@ class ClientPingRuntimeInteractionTest {
 		oldDangerAngle = config.getDoubleClickDangerAngleDegrees();
 		oldControlMode = config.getSpatialSelector().getWheelControlMode();
 		oldUseSystemCursor = config.getSpatialSelector().isUseSystemCursor();
+		oldEscapeCancelsWheel = config.getSpatialSelector().isEscapeCancelsWheel();
 		oldSubmenuHover = config.getSpatialSelector().isSubmenuHoverEnabled();
 		oldContentIntent = config.getSpatialSelector().isContentIntentEnabled();
 		oldInventoryMode = config.getSpatialSelector().getInventoryInteractionMode();
@@ -162,6 +164,7 @@ class ClientPingRuntimeInteractionTest {
 		config.setDoubleClickDangerWindowMs(100); config.setDoubleClickDangerAngleDegrees(3.5);
 		config.getSpatialSelector().setWheelControlMode(WheelControlMode.PING_KEY_ONLY);
 		config.getSpatialSelector().setUseSystemCursor(false);
+		config.getSpatialSelector().setEscapeCancelsWheel(true);
 		config.getSpatialSelector().setInventoryInteractionMode(InventoryInteractionMode.FREE);
 		config.getSpatialSelector().setVirtualPointerSensitivity(BigDecimal.ONE);
 		config.getSpatialSelector().setInventoryWheelSensitivity(BigDecimal.ONE);
@@ -186,6 +189,7 @@ class ClientPingRuntimeInteractionTest {
 		config.setDoubleClickDangerAngleDegrees(oldDangerAngle);
 		config.getSpatialSelector().setWheelControlMode(oldControlMode);
 		config.getSpatialSelector().setUseSystemCursor(oldUseSystemCursor);
+		config.getSpatialSelector().setEscapeCancelsWheel(oldEscapeCancelsWheel);
 		config.getSpatialSelector().setSubmenuHoverEnabled(oldSubmenuHover);
 		config.getSpatialSelector().setContentIntentEnabled(oldContentIntent);
 		config.getSpatialSelector().setInventoryInteractionMode(oldInventoryMode);
@@ -844,6 +848,113 @@ class ClientPingRuntimeInteractionTest {
 		assertNotEquals(painted.viewX(), f.snapshot().viewport().viewX());
 		f.click(280);
 		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase(), "the displayed submenu center cancels");
+		assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
+	}
+
+	@Test void escapePassesThroughBeforeOpeningAfterConfirmationAndForAnotherWindow() {
+		@NotNull Fixture f = new Fixture();
+		long window = f.access.frame.window();
+		assertFalse(f.runtime.onWheelEscape(window));
+		f.access.pending = true;
+		f.press(0); f.frame(250, true);
+		assertFalse(f.runtime.onWheelEscape(window), "capture is still pending");
+		f.access.completions.getFirst().run();
+		assertFalse(f.runtime.onWheelEscape(window), "a ready hold still needs an opening frame");
+
+		f.frame(260, true); f.prime(); f.focus("danger", 270);
+		assertFalse(f.runtime.onWheelEscape(window + 1));
+		assertEquals("danger", f.menu().focusId());
+		f.release(280);
+		assertEquals(1, f.creates().size());
+		assertEquals("danger", f.creates().getFirst().pingType());
+		assertFalse(f.runtime.onWheelEscape(window));
+	}
+
+	@Test void escapeCancelsFocusedDangerAndOnlyAFreshPingCanActAgain() {
+		@NotNull Fixture f = new Fixture();
+		@NotNull ClaimedInputState<@NotNull String> claim = f.access.rawClaim;
+		assertTrue(claim.tryArm("ping"));
+		f.press(0); f.frame(250, true); f.prime(); f.focus("danger", 260);
+		assertEquals("danger", f.menu().focusId());
+		long request = f.request();
+		assertTrue(f.runtime.onWheelEscape(f.access.frame.window()));
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
+		assertFalse(claim.tryArm("ping"), "the original Ping is still physically down");
+		if (claim.observe("ping", false)) f.release(270);
+		f.frame(280, false);
+		f.assertInventoryExit(request, null);
+		assertEquals(1, f.access.captures, "neither cancellation nor the old release starts a new capture");
+		assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
+
+		f.access.snapshot = STONE;
+		assertTrue(claim.tryArm("ping")); f.press(300);
+		assertTrue(claim.observe("ping", false)); f.release(310);
+		assertEquals(1, f.creates().size());
+		assertEquals(STONE.target(), f.creates().getFirst().target());
+		assertEquals("attention", f.creates().getFirst().pingType(), "the fresh tap must not inherit Danger");
+	}
+
+	@Test void mixedWheelFreezesEscapeAtCaptureStartAndUsesTheEditOnTheNextHold() {
+		@NotNull SpatialSelectorSettings settings = ClientConfig.HANDLER.getConfig().getSpatialSelector();
+		settings.setWheelControlMode(WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		@NotNull Fixture f = new Fixture();
+		long window = f.access.frame.window();
+		f.access.pending = true;
+		f.press(0);
+		settings.setEscapeCancelsWheel(false);
+		f.access.completions.getFirst().run();
+		f.frame(250, true); f.prime(); f.focus("cancel-marker", 260);
+		assertEquals("cancel-marker", f.menu().focusId());
+		long request = f.request();
+		assertTrue(f.runtime.onWheelEscape(window));
+		f.assertInventoryExit(request, null);
+		f.release(270);
+
+		f.access.pending = false;
+		f.press(500); f.frame(750, true); f.prime(); f.focus("cancel-marker", 760);
+		assertFalse(f.runtime.onWheelEscape(window));
+		settings.setEscapeCancelsWheel(true);
+		assertFalse(f.runtime.onWheelEscape(window), "re-enabling Escape cannot change this hold");
+		assertTrue(removals(f).isEmpty());
+		f.release(770);
+		assertEquals(List.of(MARKER_A), removals(f));
+		assertTrue(f.creates().isEmpty());
+	}
+
+	@ParameterizedTest @ValueSource(booleans = {true, false})
+	void escapeClosesTheReleasedClickOnlyWheelWithoutPollingTheSystemCursor(boolean validFrame) {
+		@NotNull Fixture f = openSystemCursorList();
+		long request = f.request();
+		assertTrue(f.snapshot().inventoryView().selectedRowCommittable());
+		int reads = f.access.cursorReads;
+		f.access.cursor = null;
+		f.access.validFrame = validFrame;
+		assertTrue(f.runtime.onWheelEscape(f.access.frame.window()));
+		assertEquals(reads, f.access.cursorReads);
+		f.assertInventoryExit(request, null);
+		assertFalse(f.access.systemCursor);
+		assertFalse(f.runtime.onWheelClick(f.access.frame.window()));
+		assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
+	}
+
+	@Test void latePreciseLocationCannotReviveTheWheelAfterEscape() {
+		@NotNull Fixture f = new Fixture();
+		f.press(0); f.frame(250, true); f.prime();
+		long request = f.request();
+		f.access.snapshot = TargetSnapshotFactory.location(DIMENSION, 1, 2, 3);
+		f.access.distantPending = true;
+		f.enter("precise", 260); f.focus("precise:location", 460);
+		assertTrue(disabled(f, "precise:location"));
+		// Build a successful reply for the pending ray without adding a scan to the runtime's recording.
+		PreciseCaptureRefresh.@NotNull Outcome late = new Access().capturePrecise(f.access.liveRequests.getFirst()).location();
+		assertTrue(late.candidate().isPresent());
+
+		assertTrue(f.runtime.onWheelEscape(f.access.frame.window()));
+		assertEquals(PingInteractionPhase.IDLE, f.runtime.phase());
+		f.access.distantCompletions.getFirst().accept(late);
+		f.frame(470, true);
+		f.assertInventoryExit(request, null);
+		f.release(480);
 		assertTrue(f.creates().isEmpty()); assertTrue(f.validations.isEmpty());
 	}
 
@@ -3456,6 +3567,19 @@ class ClientPingRuntimeInteractionTest {
 		f.press(460); f.release(461);
 		f.assertInventoryExit(request, null);
 		assertEquals(1, f.creates().size()); assertEquals(2, f.access.captures);
+	}
+
+	@Test void escapeCancelsAnOverdueVirtualWheelBeforeExpiryCanConfirmDanger() {
+		@NotNull Fixture f = openVirtualWheel(WheelControlMode.PING_KEY_AND_LEFT_CLICK);
+		long request = f.request();
+		assertEquals("danger", f.menu().focusId());
+		f.clock(356); // First event past the slice, without a frame or click to resolve the hold.
+		assertTrue(f.runtime.onWheelEscape(f.access.frame.window()));
+		assertFalse(f.runtime.hasCompatibilityState());
+		f.assertInventoryExit(request, null);
+		f.frame(357, false);
+		assertEquals(1, f.creates().size(), "only the original tap may dispatch");
+		assertEquals(1, f.validations.size());
 	}
 
 	@Test void overdueMixedClickStillConfirmsThePreviouslyFocusedLeafExactlyOnce() {

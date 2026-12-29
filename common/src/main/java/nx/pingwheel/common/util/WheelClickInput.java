@@ -31,6 +31,7 @@ public final class WheelClickInput {
 
 	private final @NotNull Predicate<InputConstants.@NotNull Key> matches;
 	private final @NotNull LongPredicate click;
+	private final @NotNull LongPredicate escape;
 	private final @NotNull Claims claims;
 
 	public WheelClickInput(@NotNull Predicate<InputConstants.@NotNull Key> matches, @NotNull LongPredicate click) {
@@ -39,14 +40,29 @@ public final class WheelClickInput {
 
 	public WheelClickInput(@NotNull Claims claims, @NotNull Predicate<InputConstants.@NotNull Key> matches,
 		@NotNull LongPredicate click) {
+		this(claims, matches, click, window -> false);
+	}
+
+	public WheelClickInput(@NotNull Claims claims, @NotNull Predicate<InputConstants.@NotNull Key> matches,
+		@NotNull LongPredicate click, @NotNull LongPredicate escape) {
 		this.claims = claims;
 		this.matches = matches;
 		this.click = click;
+		this.escape = escape;
 	}
 
 	public boolean keyboard(long window, int key, int scanCode, int action) {
+		return keyboard(window, key, scanCode, action, false);
+	}
+
+	public boolean keyboard(long window, int key, int scanCode, int action, boolean vanillaF3Down) {
 		InputConstants.@NotNull Key physical = InputConstants.getKey(key, scanCode);
-		return handle(new Press(window, physical.getType(), physical.getValue()), physical, action);
+		return handle(new Press(window, physical.getType(), physical.getValue()), physical, action, vanillaF3Down);
+	}
+
+	/** Reset claims still mask polls and late releases, but cannot own a fresh press. */
+	public boolean hasActiveKeyClaim(long window, int key) {
+		return Boolean.TRUE.equals(claims.consumed.get(new Press(window, InputConstants.Type.KEYSYM, key)));
 	}
 
 	/** Filter the callback argument before either the wheel or vanilla normalizes a macOS click. */
@@ -76,26 +92,32 @@ public final class WheelClickInput {
 		boolean right = macControlClick(button, effectiveModifiers, macOS);
 		InputConstants.@NotNull Key physical = InputConstants.Type.MOUSE.getOrCreate(button);
 		return handle(new Press(window, InputConstants.Type.MOUSE, button),
-			right ? InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_RIGHT) : physical, action);
+			right ? InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_RIGHT) : physical, action, false);
 	}
 
-	private boolean handle(@NotNull Press press, InputConstants.@NotNull Key mapped, int action) {
+	private boolean handle(@NotNull Press press, InputConstants.@NotNull Key mapped, int action, boolean vanillaF3Down) {
 		@NotNull Map<@NotNull Press, @NotNull Boolean> consumed = claims.consumed;
 		if (action == GLFW.GLFW_RELEASE) return consumed.remove(press) != null;
 		@Nullable Boolean down = consumed.get(press);
 		if (action != GLFW.GLFW_PRESS) return down != null;
 		if (Boolean.TRUE.equals(down)) return true;
 		if (down != null) consumed.remove(press);
-		if (!matches.test(mapped)) return false;
+		if (press.type() == InputConstants.Type.KEYSYM && press.value() == GLFW.GLFW_KEY_ESCAPE) {
+			if (vanillaF3Down) return false;
+			if (claim(press, escape)) return true;
+		}
+		return matches.test(mapped) && claim(press, click);
+	}
 
-		// Confirming can synchronously grab the mouse and poll held keys via KeyMapping.setAll.
-		consumed.put(press, true);
+	private boolean claim(@NotNull Press press, @NotNull LongPredicate callback) {
+		// Closing the wheel can synchronously grab the mouse and poll held keys via KeyMapping.setAll.
+		claims.consumed.put(press, true);
 		boolean claimed = false;
 		try {
-			claimed = click.test(press.window());
+			claimed = callback.test(press.window());
 			return claimed;
 		} finally {
-			if (!claimed) consumed.remove(press);
+			if (!claimed) claims.consumed.remove(press);
 		}
 	}
 

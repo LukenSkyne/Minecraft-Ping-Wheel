@@ -91,7 +91,8 @@ public class CommonClient {
 	private static @Nullable ClientPingRuntime pingRuntime;
 	public final @NotNull WheelClickInput wheelClicks = new WheelClickInput(WheelClickInput.Claims.CLIENT,
 		key -> pingRuntime != null && InputUtils.KEY_BINDING_WHEEL_LEFT_CLICK.matchesWheelClick(key),
-		window -> pingRuntime != null && pingRuntime.onWheelClick(window));
+		window -> pingRuntime != null && pingRuntime.onWheelClick(window),
+		window -> pingRuntime != null && pingRuntime.onWheelEscape(window));
 	private static ClientRateLimitPolicy storedRateLimitPolicy = ClientRateLimitPolicy.DEFAULT;
 	private static final InteractionTimeSource INTERACTION_TIME_SOURCE = InteractionTimeSource.system();
 	private static final ServerPresentationPolicyState SERVER_PRESENTATION_POLICY_STATE =

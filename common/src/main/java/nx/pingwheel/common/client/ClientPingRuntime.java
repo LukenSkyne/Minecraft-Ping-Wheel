@@ -1863,6 +1863,16 @@ public final class ClientPingRuntime {
 			&& applySystemCursor(frame, painted, now, opened.pageGeneration());
 	}
 
+	/** Cancel the installed wheel without sampling the pointer or resolving an expired virtual hold. */
+	public boolean onWheelEscape(long window) {
+		@Nullable NativeSelectorInput input = selectorInput;
+		if (window == 0 || selector == null || input == null || !input.ownsInput() || !ownsWheel(baselineToken)
+			|| !selectorSettings.escapeCancelsWheel() || !interactionAccess.matchesMouseWindow(window, false)
+			|| !observeInteractionLifecycle() || selectorInput != input) return false;
+		abandonWheel();
+		return true;
+	}
+
 	/** Claims the physical down edge only for an installed wheel that owns this window. */
 	public boolean onWheelClick(long window) {
 		@Nullable InteractionToken token = baselineToken;

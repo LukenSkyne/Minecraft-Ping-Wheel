@@ -6,8 +6,10 @@ import net.minecraft.client.Minecraft;
 import nx.pingwheel.common.CommonClient;
 import nx.pingwheel.common.util.InputUtils;
 import nx.pingwheel.common.util.ToggleInputState;
+import nx.pingwheel.common.util.WheelClickInput;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,9 +29,12 @@ public abstract class KeyboardHandlerMixin {
 	@Inject(method = "keyPress(JIIII)V", at = @At("HEAD"), cancellable = true)
 	private void pingforit$beginInput(long window, int key, int scancode, int action, int modifiers,
 		@NotNull CallbackInfo callback) {
-		pingforit$toggleInput.beginCallback(action,
-			window == minecraft.getWindow().getWindow() && minecraft.isWindowActive(), minecraft.screen != null);
-		if (CommonClient.INSTANCE.wheelClicks.keyboard(window, key, scancode, action)) callback.cancel();
+		boolean activeWindow = window == minecraft.getWindow().getWindow() && minecraft.isWindowActive();
+		pingforit$toggleInput.beginCallback(action, activeWindow, minecraft.screen != null);
+		@NotNull WheelClickInput wheelClicks = CommonClient.INSTANCE.wheelClicks;
+		boolean vanillaF3Down = activeWindow && window != 0 && action == GLFW.GLFW_PRESS && key == GLFW.GLFW_KEY_ESCAPE
+			&& !wheelClicks.hasActiveKeyClaim(window, key) && InputConstants.isKeyDown(window, GLFW.GLFW_KEY_F3);
+		if (wheelClicks.keyboard(window, key, scancode, action, vanillaF3Down)) callback.cancel();
 	}
 
 	@ModifyArg(method = "keyPress(JIIII)V", at = @At(value = "INVOKE",

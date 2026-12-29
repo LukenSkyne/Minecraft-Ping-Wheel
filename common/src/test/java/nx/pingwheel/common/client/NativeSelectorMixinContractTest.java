@@ -307,7 +307,7 @@ class NativeSelectorMixinContractTest {
 		if (mouse) assertMouseModifierOrder(bridge, callback, begin);
 		else assertEquals("HEAD", atValue(begin), "the origin must be observed before any UI or loader consumes the event");
 		assertTrue(calls(begin).stream().anyMatch(call -> call.owner.equals("nx/pingwheel/common/util/WheelClickInput")
-			&& call.name.equals(mouse ? "mouse" : "keyboard") && call.desc.equals(mouse ? "(JIIIZ)Z" : "(JIII)Z")),
+			&& call.name.equals(mouse ? "mouse" : "keyboard") && call.desc.equals("(JIIIZ)Z")),
 			"only the wheel can claim a native sequence before the mapping sees it");
 		assertTrue(calls(begin).stream().anyMatch(call -> call.owner.equals("org/spongepowered/asm/mixin/injection/callback/CallbackInfo")
 			&& call.name.equals("cancel") && call.desc.equals("()V")));

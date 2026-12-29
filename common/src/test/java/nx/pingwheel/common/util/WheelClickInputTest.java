@@ -25,6 +25,7 @@ public class WheelClickInputTest {
 	}
 
 	private static final long WINDOW = 37;
+	private static final int ESCAPE_SCAN_CODE = 1;
 	private final @NotNull WheelClickKeyMapping mapping = new WheelClickKeyMapping("test.wheel", "test.category");
 	private final @NotNull WheelClickInput input = new WheelClickInput(mapping::matchesWheelClick, this::press);
 	private boolean ownsWheel;
@@ -35,6 +36,33 @@ public class WheelClickInputTest {
 		attempts++;
 		polledDuringClick = input.suppressKeyPoll(window, GLFW_KEY_W);
 		return window == WINDOW && ownsWheel;
+	}
+
+	@NotNullByDefault
+	private final class EscapeFixture {
+		final @NotNull WheelClickInput.Claims claims = new WheelClickInput.Claims();
+		final @NotNull WheelClickInput bridge;
+		boolean allowed;
+		boolean fail;
+		int calls;
+
+		EscapeFixture() {
+			bridge = new WheelClickInput(claims, mapping::matchesWheelClick, WheelClickInputTest.this::press, this::onEscape);
+		}
+
+		boolean escape(int action, boolean f3Down) {
+			return bridge.keyboard(WINDOW, GLFW_KEY_ESCAPE, ESCAPE_SCAN_CODE, action, f3Down);
+		}
+
+		private boolean onEscape(long window) {
+			calls++;
+			assertEquals(WINDOW, window);
+			assertTrue(bridge.suppressKeyPoll(window, GLFW_KEY_ESCAPE), "Escape is masked while its callback runs");
+			assertFalse(bridge.suppressKeyPoll(window, GLFW_KEY_W));
+			assertFalse(bridge.suppressKeyPoll(window + 1, GLFW_KEY_ESCAPE));
+			if (fail) throw new IllegalStateException("escape callback failure");
+			return allowed;
+		}
 	}
 
 	@Test void attackAndMouseBoundPingReleaseStayNativeUntilTheirOwnPressWasClaimed() {
@@ -117,6 +145,119 @@ public class WheelClickInputTest {
 			bridge.keyboard(WINDOW, GLFW_KEY_LEFT_SHIFT, 42, GLFW_RELEASE);
 			bridge.keyboard(WINDOW, GLFW_KEY_F3, 61, GLFW_RELEASE);
 		}
+	}
+
+	@Test void onlyAFreshKeysymEscapeStartsTheMaskedEscapeCallback() {
+		@NotNull EscapeFixture fixture = new EscapeFixture();
+		fixture.allowed = true;
+		assertFalse(fixture.bridge.keyboard(WINDOW, GLFW_KEY_W, 17, GLFW_PRESS, false));
+		assertFalse(fixture.bridge.keyboard(WINDOW, GLFW_KEY_UNKNOWN, GLFW_KEY_ESCAPE, GLFW_PRESS, false),
+			"a scan-code Escape is not the KEYSYM Escape");
+		assertFalse(fixture.escape(GLFW_REPEAT, false));
+		assertFalse(fixture.escape(GLFW_RELEASE, false));
+		assertEquals(0, fixture.calls);
+		assertFalse(fixture.claims.suppressKeyPoll(WINDOW, GLFW_KEY_ESCAPE));
+
+		assertTrue(fixture.escape(GLFW_PRESS, false));
+		assertEquals(1, fixture.calls);
+		assertTrue(fixture.claims.suppressKeyPoll(WINDOW, GLFW_KEY_ESCAPE));
+	}
+
+	@Test void acceptedEscapeSwallowsItsSequenceAcrossF3OrWheelChangesAndRejudgesTheNextPress() {
+		@NotNull EscapeFixture fixture = new EscapeFixture();
+		fixture.allowed = true;
+		assertTrue(fixture.escape(GLFW_PRESS, false));
+		assertFalse(fixture.bridge.keyboard(WINDOW + 1, GLFW_KEY_ESCAPE, ESCAPE_SCAN_CODE, GLFW_REPEAT, false));
+		assertFalse(fixture.bridge.keyboard(WINDOW + 1, GLFW_KEY_ESCAPE, ESCAPE_SCAN_CODE, GLFW_RELEASE, false),
+			"another window cannot consume this Escape sequence");
+
+		fixture.allowed = false;
+		assertTrue(fixture.escape(GLFW_REPEAT, true), "a changed F3 state must not release an accepted Escape sequence");
+		assertTrue(fixture.escape(GLFW_RELEASE, true));
+		assertEquals(1, fixture.calls);
+		assertFalse(fixture.claims.suppressKeyPoll(WINDOW, GLFW_KEY_ESCAPE));
+
+		assertFalse(fixture.escape(GLFW_PRESS, false), "the next independent press re-evaluates the current wheel state");
+		assertEquals(2, fixture.calls);
+		assertFalse(fixture.claims.suppressKeyPoll(WINDOW, GLFW_KEY_ESCAPE));
+	}
+
+	@Test void escapeWithF3DownPassesThroughWithoutTheSameKeyBindingOrStartingOnRepeat() {
+		mapping.setKey(InputConstants.getKey(GLFW_KEY_ESCAPE, ESCAPE_SCAN_CODE));
+		ownsWheel = true;
+		@NotNull EscapeFixture fixture = new EscapeFixture();
+		fixture.allowed = true;
+		assertFalse(fixture.escape(GLFW_PRESS, true), "F3 + Escape keeps vanilla behavior");
+		assertFalse(fixture.escape(GLFW_REPEAT, false),
+			"a repeat without a claimed press cannot start cancellation when F3 comes up");
+		assertFalse(fixture.escape(GLFW_RELEASE, false));
+		assertEquals(0, fixture.calls);
+		assertEquals(0, attempts, "F3 pass-through must not reach the same-key wheel binding");
+		assertFalse(fixture.claims.suppressKeyPoll(WINDOW, GLFW_KEY_ESCAPE));
+
+		assertTrue(fixture.escape(GLFW_PRESS, false));
+		assertEquals(1, fixture.calls);
+	}
+
+	@Test void rejectedEscapeRollsBackAndFallsBackToTheSameKeyBindingOnceWithoutDoubleTrigger() {
+		mapping.setKey(InputConstants.getKey(GLFW_KEY_ESCAPE, ESCAPE_SCAN_CODE));
+		@NotNull EscapeFixture fixture = new EscapeFixture();
+		ownsWheel = false;
+		assertFalse(fixture.escape(GLFW_PRESS, false));
+		assertEquals(1, fixture.calls);
+		assertEquals(1, attempts, "the rejected Escape continues into the ordinary binding path");
+		assertFalse(fixture.claims.suppressKeyPoll(WINDOW, GLFW_KEY_ESCAPE),
+			"a rejected Escape rolls back its provisional claim");
+
+		ownsWheel = true;
+		assertTrue(fixture.escape(GLFW_PRESS, false));
+		assertEquals(2, fixture.calls);
+		assertEquals(2, attempts, "the same-key binding is tried once per rejected press");
+		assertTrue(fixture.escape(GLFW_REPEAT, false));
+		assertTrue(fixture.escape(GLFW_RELEASE, false));
+
+		fixture.allowed = true;
+		assertTrue(fixture.escape(GLFW_PRESS, false));
+		assertEquals(3, fixture.calls);
+		assertEquals(2, attempts, "an accepted Escape does not also trigger the same-key binding");
+	}
+
+	@Test void focusLossResetSwallowsLateEscapeEdgesButAllowsAFreshEvaluation() {
+		@NotNull EscapeFixture fixture = new EscapeFixture();
+		fixture.allowed = true;
+		assertTrue(fixture.escape(GLFW_PRESS, false));
+		fixture.allowed = false;
+		fixture.bridge.reset();
+		assertTrue(fixture.escape(GLFW_REPEAT, false));
+		assertTrue(fixture.escape(GLFW_RELEASE, false));
+		assertEquals(1, fixture.calls);
+		assertFalse(fixture.claims.suppressKeyPoll(WINDOW, GLFW_KEY_ESCAPE));
+		assertFalse(fixture.escape(GLFW_PRESS, false));
+		assertEquals(2, fixture.calls);
+
+		fixture.allowed = true;
+		assertTrue(fixture.escape(GLFW_PRESS, false));
+		fixture.allowed = false;
+		fixture.bridge.reset();
+		assertFalse(fixture.escape(GLFW_PRESS, false),
+			"a missed release followed by focus loss must not strand the next press");
+		assertEquals(4, fixture.calls);
+		assertFalse(fixture.claims.suppressKeyPoll(WINDOW, GLFW_KEY_ESCAPE));
+	}
+
+	@Test void escapeCallbackFailureRollsBackItsProvisionalClaim() {
+		@NotNull EscapeFixture fixture = new EscapeFixture();
+		fixture.allowed = true;
+		fixture.fail = true;
+		assertThrows(IllegalStateException.class, () -> fixture.escape(GLFW_PRESS, false));
+		assertEquals(1, fixture.calls);
+		assertFalse(fixture.claims.suppressKeyPoll(WINDOW, GLFW_KEY_ESCAPE));
+		assertFalse(fixture.escape(GLFW_RELEASE, false));
+
+		fixture.fail = false;
+		assertTrue(fixture.escape(GLFW_PRESS, false));
+		assertTrue(fixture.escape(GLFW_RELEASE, false));
+		assertEquals(2, fixture.calls);
 	}
 
 	@Test void macControlClickMatchesRightButOwnsOnlyThePhysicalLeftButton() {
