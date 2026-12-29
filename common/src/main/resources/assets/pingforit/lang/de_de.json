@@ -454,6 +454,8 @@
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Verweile auf einer Option, um ein Untermenü zu öffnen oder zurückzugehen. Du kannst auch Gesten aktivieren. Lass Ping zum Bestätigen los."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "Mit einem Linksklick im Radialmenü öffnest du nur ein Untermenü oder gehst zurück. Lass Ping zum Bestätigen los."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Navigiere und bestätige per Linksklick, auch während du Ping gedrückt hältst. Beim Loslassen bleibt das Radialmenü offen. Drücke erneut Ping oder klicke zum Abbrechen in die Mitte."
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel": "Esc bricht das Radialmenü ab"
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel.tooltip": "Aus: Esc verhält sich wie gewohnt.\nAn: Auf jeder Ebene eines geöffneten Radialmenüs bricht Esc das gesamte Radialmenü ab, kehrt ins Spiel zurück und öffnet nicht das Pausenmenü. F3 + Esc funktioniert wie gewohnt."
   ,"settings.pingforit.spatial_selector.use_system_cursor": "Systemzeiger verwenden"
   ,"settings.pingforit.spatial_selector.use_system_cursor.tooltip": "Aus: virtuellen Auswahlzeiger und seine Empfindlichkeitseinstellung verwenden.\nAn: Systemzeiger mit deiner normalen Mausgeschwindigkeit verwenden."
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Untermenüs durch Verweilen öffnen"

@@ -405,6 +405,8 @@
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Alt menü açmak veya geri dönmek için işaretçiyi seçeneğin üzerinde bekletin. İsterseniz hareket kısayollarını açabilirsiniz. Onaylamak için Ping tuşunu bırakın."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "Çarkta Sol Tık yalnızca alt menü açar veya geri döner. Onaylamak için Ping tuşunu bırakın."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Ping tuşu basılıyken bile sol tıklayarak gezinebilir veya seçiminizi onaylayabilirsiniz. Ping tuşunu bırakınca çark açık kalır. İptal etmek için tekrar Ping tuşuna basın veya merkeze tıklayın."
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel": "Esc ile çarkı iptal etmeye izin ver"
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel.tooltip": "Kapalı: Esc normal davranışını korur.\nAçık: açık bir çarkın herhangi bir düzeyinde Esc tuşuna basmak tüm çarkı iptal eder, duraklatma menüsünü açmadan oyuna döner. F3 + Esc her zamanki gibi çalışır."
   ,"settings.pingforit.spatial_selector.use_system_cursor": "Sistem imlecini kullan"
   ,"settings.pingforit.spatial_selector.use_system_cursor.tooltip": "Kapalı: sanal seçici işaretçisini ve hassasiyet ayarını kullanır.\nAçık: sistem imlecini normal fare hızınızla kullanır."
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Üzerinde Bekleyerek Alt Menü Aç"

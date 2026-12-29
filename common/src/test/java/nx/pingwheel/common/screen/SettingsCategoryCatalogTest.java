@@ -492,6 +492,7 @@ class SettingsCategoryCatalogTest {
 				row(Setting.CANCEL_HALF_CONE_ANGLE_DEGREES)),
 			section(SPATIAL_SELECTOR_HEADING,
 				row(Setting.SPATIAL_WHEEL_CONTROL_MODE),
+				row(Setting.SPATIAL_ESCAPE_CANCELS_WHEEL),
 				row(Setting.SPATIAL_USE_SYSTEM_CURSOR),
 				row(Setting.SPATIAL_SUBMENU_HOVER_ENABLED),
 				row(Setting.SPATIAL_VIRTUAL_POINTER_SENSITIVITY),

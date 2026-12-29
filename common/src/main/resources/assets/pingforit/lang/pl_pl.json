@@ -405,6 +405,8 @@
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Zatrzymaj kursor na opcji, aby wejść do podmenu lub wrócić. Możesz też włączyć gesty. Puść Ping, aby zatwierdzić."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "Lewy przycisk na kole służy tylko do otwierania podmenu i powrotu. Puść Ping, aby zatwierdzić."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Lewym przyciskiem nawigujesz i zatwierdzasz wybór, nawet gdy trzymasz Ping. Po puszczeniu klawisza Ping koło pozostaje otwarte. Aby anulować, ponownie naciśnij Ping lub kliknij środek koła."
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel": "Anuluj koło klawiszem Esc"
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel.tooltip": "Wyłączone: Esc działa normalnie.\nWłączone: naciśnij Esc na dowolnym poziomie, aby anulować całe koło i wrócić do gry bez otwierania menu pauzy. F3 + Esc działa jak zwykle."
   ,"settings.pingforit.spatial_selector.use_system_cursor": "Użyj kursora systemowego"
   ,"settings.pingforit.spatial_selector.use_system_cursor.tooltip": "Wyłączone: używaj wirtualnego wskaźnika i jego ustawienia czułości.\nWłączone: używaj kursora systemowego z normalną prędkością myszy."
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Otwieraj podmenu po najechaniu"

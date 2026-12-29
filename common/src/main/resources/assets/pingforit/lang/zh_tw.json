@@ -407,6 +407,8 @@
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "停留在選項上以進入子選單或返回，也可啟用手勢快捷操作。放開 Ping 鍵確認選擇。"
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "按下輪盤左鍵只會進入子選單或返回，不會確認選擇。放開 Ping 鍵確認。"
   ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "按下輪盤左鍵切換選單或確認選擇，不必先放開 Ping 鍵。放開 Ping 鍵後輪盤仍會保持開啟。再次按下 Ping 鍵或點選中心死區即可取消。"
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel": "允許 Escape 鍵打斷輪盤"
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel.tooltip": "關閉：Escape 維持原版行為。\n開啟：在輪盤任意層級按 Escape 都會取消整個輪盤，直接返回遊戲，不開啟暫停選單。F3 + Escape 維持原版行為。"
   ,"settings.pingforit.spatial_selector.use_system_cursor": "使用系統游標"
   ,"settings.pingforit.spatial_selector.use_system_cursor.tooltip": "關閉：使用虛擬指標及其靈敏度設定。\n開啟：使用系統游標，移動速度與桌面滑鼠一致。"
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "允許透過游標停留進入子選單"

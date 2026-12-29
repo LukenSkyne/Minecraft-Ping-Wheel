@@ -307,6 +307,7 @@ class ClientConfigLocalizationTest {
 		@NotNull @Unmodifiable List<@NotNull String> booleanLabels = List.of(
 			"settings.pingforit.spatial_selector.gesture_skip_hold_enabled",
 			"settings.pingforit.spatial_selector.use_system_cursor",
+			"settings.pingforit.spatial_selector.escape_cancels_wheel",
 			"settings.pingforit.spatial_selector.submenu_hover_enabled",
 			"settings.pingforit.spatial_selector.gesture_awareness_enabled",
 			"settings.pingforit.spatial_selector.back_gesture_awareness_disabled",
@@ -361,7 +362,7 @@ class ClientConfigLocalizationTest {
 				}
 			}
 			for (@NotNull String key : List.of("trail_length", "trail_opacity", "show_trail",
-				"inventory_max_width_fraction", "inventory_max_height_fraction")) {
+				"inventory_max_width_fraction", "inventory_max_height_fraction", "escape_cancels_wheel")) {
 				assertFalse(ARGUMENT_PLACEHOLDER.matcher(nonBlankTranslation(json, locale,
 					"settings.pingforit.spatial_selector." + key + ".tooltip").replace("%%", "")).find(), locale + ":" + key);
 			}

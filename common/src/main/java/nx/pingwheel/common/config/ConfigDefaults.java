@@ -115,6 +115,8 @@ public final class ConfigDefaults {
 			public static final @NotNull WheelControlMode WHEEL_CONTROL_MODE = WheelControlMode.PING_KEY_ONLY;
 			/** Optional system cursor in Left Click Only; stored choice is retained in other modes. */
 			public static final boolean USE_SYSTEM_CURSOR = false;
+			/** Escape cancels an open wheel by default. */
+			public static final boolean ESCAPE_CANCELS_WHEEL = true;
 			/** Controls hover-driven branch entry and return in the mixed mode. */
 			public static final boolean SUBMENU_HOVER_ENABLED = true;
 			public static final boolean GESTURE_SKIP_HOLD_ENABLED = false;

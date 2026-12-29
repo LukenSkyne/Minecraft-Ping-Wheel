@@ -1232,6 +1232,7 @@ public class SettingsScreen extends OptionsSubScreen {
 			case CANCEL_HALF_CONE_ANGLE_DEGREES -> this.getCancelHalfConeAngleDegreesOption();
 			case DOUBLE_CLICK_DANGER_WINDOW -> this.getDoubleClickDangerWindowMsOption();
 			case DOUBLE_CLICK_DANGER_ANGLE -> this.getDoubleClickDangerAngleDegreesOption();
+			case SPATIAL_ESCAPE_CANCELS_WHEEL -> this.getSpatialEscapeCancelsWheelOption();
 			case SPATIAL_USE_SYSTEM_CURSOR -> this.getUseSystemCursorOption();
 			case SPATIAL_SUBMENU_HOVER_ENABLED -> this.getSubmenuHoverEnabledOption();
 			case SPATIAL_VIRTUAL_POINTER_SENSITIVITY -> this.getSpatialVirtualPointerSensitivityOption();
@@ -3704,6 +3705,13 @@ public class SettingsScreen extends OptionsSubScreen {
 				selector.setWheelControlMode(mode);
 				this.inputActions.runAfterDispatch(() -> this.rebuildPage(true));
 			});
+	}
+
+	private @NotNull OptionInstance<@NotNull Boolean> getSpatialEscapeCancelsWheelOption() {
+		final @NotNull LanguageUtils text = LanguageUtils.settings(Setting.SPATIAL_ESCAPE_CANCELS_WHEEL.id());
+		final @NotNull SpatialSelectorSettings selector = this.spatialSelector();
+		return OptionUtils.ofBool(text.getKey(), selector::isEscapeCancelsWheel,
+			selector::setEscapeCancelsWheel, () -> text.path("tooltip").get());
 	}
 
 	private @NotNull OptionInstance<@NotNull Boolean> getUseSystemCursorOption() {

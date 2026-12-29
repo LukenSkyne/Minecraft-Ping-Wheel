@@ -459,6 +459,8 @@
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Dejá el cursor sobre una opción para entrar en un submenú o volver. También podés activar los gestos. Soltá Ping para confirmar."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "El clic izquierdo en la rueda solo sirve para entrar en un submenú o volver. Soltá Ping para confirmar."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Hacé clic izquierdo para navegar o confirmar, incluso mientras mantenés Ping. Al soltar Ping, la rueda sigue abierta. Volvé a pulsar Ping o hacé clic en el centro para cancelar."
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel": "Permitir que Esc cancele la rueda"
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel.tooltip": "Desactivado: Esc mantiene su comportamiento normal.\nActivado: presioná Esc en cualquier nivel para cancelar toda la rueda y volver al juego sin abrir el menú de pausa. F3 + Esc sigue funcionando como de costumbre."
   ,"settings.pingforit.spatial_selector.use_system_cursor": "Usar el cursor del sistema"
   ,"settings.pingforit.spatial_selector.use_system_cursor.tooltip": "Desactivado: usar el puntero virtual y su ajuste de sensibilidad.\nActivado: usar el cursor del sistema a la velocidad normal del mouse."
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Abrir submenús al dejar el cursor encima"

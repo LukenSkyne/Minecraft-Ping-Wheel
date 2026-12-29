@@ -127,6 +127,7 @@ class SettingsScreenInputLayoutTest {
 		TARGET_TEXT_SCALE_ID, ICON_SCALE_ID, DISTANCE_TEXT_SCALE_ID, EXTRA_TEXT_SCALE_ID, AUTHOR_LABEL_SCALE_ID);
 	private static final String HIGH_CONTRAST_ID = "spatial_selector.high_contrast_enabled";
 	private static final @NotNull String SUBMENU_HOVER_ID = "spatial_selector.submenu_hover_enabled";
+	private static final @NotNull String ESCAPE_CANCELS_WHEEL_ID = "spatial_selector.escape_cancels_wheel";
 	private static final @NotNull String USE_SYSTEM_CURSOR_ID = "spatial_selector.use_system_cursor";
 	private static final String GESTURE_AWARENESS_ID = "spatial_selector.gesture_awareness_enabled";
 	private static final String BACK_GESTURE_EXCEPTION_ID = "spatial_selector.back_gesture_awareness_disabled";
@@ -1868,6 +1869,88 @@ class SettingsScreenInputLayoutTest {
 			assertDwellCaption(pageWidget(screen, ENTRY_DWELL_ID, AbstractSliderButton.class), "950ms");
 			assertDwellCaption(pageWidget(screen, BACK_DWELL_ID, AbstractSliderButton.class), BACK_DWELL_ID, "650ms");
 			assertEquals(4, fixture.options().saves, "remounting the sliders must not rewrite off-stop values");
+		});
+	}
+
+	@Test
+	void mountedEscapeCancelsWheelStaysAnIndependentRowInEveryWheelControlMode() throws Exception {
+		withScreen((@NotNull Fixture fixture) -> {
+			final @NotNull var screen = fixture.screen();
+			final @NotNull var selector = Objects.requireNonNull(fixture.config().getSpatialSelector());
+			assertTrue(selector.isEscapeCancelsWheel(), "Escape cancels the open wheel by default");
+			keyboardOpenCategory(screen, Category.INPUT_INTERACTION);
+			final @NotNull var list = optionsList(screen);
+
+			for (@NotNull WheelControlMode mode : WheelControlMode.values()) {
+				if (selector.getWheelControlMode() != mode) {
+					keyboardFocus(screen, dropdown(screen, selector.getWheelControlMode()));
+					selectByKey(screen, mode);
+				}
+				final @NotNull var wheelMode = dropdown(screen, mode);
+				final @NotNull var escape = keyedWidget(screen, ESCAPE_CANCELS_WHEEL_ID, CycleButton.class);
+				assertTrue(escape.visible && escape.active, mode + " keeps Escape cancellation editable");
+				assertEquals(Boolean.TRUE, escape.getValue(), mode.toString());
+				assertEquals(List.of(escape), entryFor(screen, escape).children(),
+					"Escape cancellation occupies its own full-width row");
+				assertEquals(list.getRowWidth(), escape.getWidth(), mode.toString());
+
+				final @NotNull @Unmodifiable List<@NotNull ContainerEventHandler> rows = entries(screen);
+				final int wheelModeRow = rows.indexOf(entryFor(screen, wheelMode));
+				final int escapeRow = rows.indexOf(entryFor(screen, escape));
+				assertEquals(wheelModeRow + 1, escapeRow, "Escape cancellation follows Wheel Controls in " + mode);
+				if (mode == WheelControlMode.LEFT_CLICK_ONLY) {
+					final @NotNull var systemCursor = keyedWidget(screen, USE_SYSTEM_CURSOR_ID, CycleButton.class);
+					assertEquals(escapeRow + 1, rows.indexOf(entryFor(screen, systemCursor)),
+						"Use System Cursor follows Escape cancellation in Left Click Only");
+				} else {
+					assertFalse(hasKeyedWidget(screen, USE_SYSTEM_CURSOR_ID),
+						"Use System Cursor remains hidden in " + mode);
+				}
+			}
+		});
+	}
+
+	@Test
+	void mountedEscapeCancelsWheelToggleEditsPreferenceWithoutRebuildingThePage() throws Exception {
+		withScreen((@NotNull Fixture fixture) -> {
+			final @NotNull var screen = fixture.screen();
+			final @NotNull var selector = Objects.requireNonNull(fixture.config().getSpatialSelector());
+			keyboardOpenCategory(screen, Category.INPUT_INTERACTION);
+			final @NotNull var list = optionsList(screen);
+			final @NotNull var toggle = keyedWidget(screen, ESCAPE_CANCELS_WHEEL_ID, CycleButton.class);
+			assertEquals(Boolean.TRUE, toggle.getValue(), "Escape cancellation starts on");
+			assertEquals(Component.translatable(SETTINGS_KEY_PREFIX + ESCAPE_CANCELS_WHEEL_ID + ".tooltip"),
+				buttonHint(toggle));
+			assertTrue(toggle.visible && toggle.active);
+			final @NotNull var frozen = selector.snapshot();
+			assertTrue(frozen.escapeCancelsWheel());
+
+			keyboardFocus(screen, toggle);
+			final @NotNull var entry = entryFor(screen, toggle);
+			final double scroll = list.getScrollAmount();
+			final @NotNull @Unmodifiable List<@NotNull ContainerEventHandler> rows = entries(screen);
+
+			pressKey(screen, GLFW_KEY_SPACE);
+			assertFalse(selector.isEscapeCancelsWheel());
+			assertEquals(Boolean.FALSE, toggle.getValue());
+			assertFocused(screen, toggle);
+			assertSame(toggle, keyedWidget(screen, ESCAPE_CANCELS_WHEEL_ID, CycleButton.class),
+				"toggling must reuse the mounted switch instead of rebuilding the page");
+			assertSame(entry, entryFor(screen, toggle));
+			assertSame(list, optionsList(screen));
+			assertEquals(rows, entries(screen));
+			assertEquals(scroll, list.getScrollAmount(), "toggling must not move the retained viewport");
+			assertEquals(1, fixture.options().saves, "the native cycle action saves once");
+			assertTrue(frozen.escapeCancelsWheel(), "a held snapshot keeps its press-time cancellation choice");
+			assertFalse(selector.snapshot().escapeCancelsWheel());
+
+			click(screen, toggle);
+			assertTrue(selector.isEscapeCancelsWheel());
+			assertEquals(Boolean.TRUE, toggle.getValue());
+			assertSame(toggle, keyedWidget(screen, ESCAPE_CANCELS_WHEEL_ID, CycleButton.class));
+			assertEquals(rows, entries(screen));
+			assertEquals(scroll, list.getScrollAmount());
+			assertEquals(2, fixture.options().saves, "the mouse click saves once more without a rebuild");
 		});
 	}
 

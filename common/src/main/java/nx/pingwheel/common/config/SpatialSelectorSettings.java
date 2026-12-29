@@ -163,6 +163,8 @@ public final class SpatialSelectorSettings {
 	private boolean submenuHoverEnabled = ConfigDefaults.Client.SpatialSelector.SUBMENU_HOVER_ENABLED;
 	/** Use the system cursor in Left Click Only; retained while another mode is selected. */
 	private boolean useSystemCursor = ConfigDefaults.Client.SpatialSelector.USE_SYSTEM_CURSOR;
+	/** Whether Escape cancels the open wheel; frozen into each held snapshot. */
+	private boolean escapeCancelsWheel = ConfigDefaults.Client.SpatialSelector.ESCAPE_CANCELS_WHEEL;
 	private boolean gestureSkipHoldEnabled = ConfigDefaults.Client.SpatialSelector.GESTURE_SKIP_HOLD_ENABLED;
 	private int gestureSkipHoldMillis = ConfigDefaults.Client.SpatialSelector.GESTURE_SKIP_HOLD_MILLIS;
 	@SerializedName("gestureSelectionModeEnabled")
@@ -438,7 +440,7 @@ public final class SpatialSelectorSettings {
 			clampInventoryEdgeScrollRate(inventoryEdgeScrollRate),
 			clampInventoryWheelSensitivity(inventoryWheelSensitivity),
 			clampInventoryWheelAcceleration(inventoryWheelAcceleration),
-			getWheelControlMode(), submenuHoverEnabled, useSystemCursor);
+			getWheelControlMode(), submenuHoverEnabled, useSystemCursor, escapeCancelsWheel);
 	}
 
 	public record Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,
@@ -455,7 +457,34 @@ public final class SpatialSelectorSettings {
 		@NotNull BigDecimal inventoryWheelAcceleration,
 		@NotNull WheelControlMode wheelControlMode,
 		boolean submenuHoverEnabled,
-		boolean useSystemCursor) {
+		boolean useSystemCursor,
+		boolean escapeCancelsWheel) {
+
+		/** Previous snapshot forms retain the default Escape cancellation choice. */
+		public Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,
+			boolean backGestureAwarenessDisabled, int hoverMillis,
+			boolean showTrail, boolean reduceMotion, int preciseCapturePeriodTicks,
+			@NotNull BigDecimal submenuRadiusScale, int trailLength, int trailOpacity,
+			boolean contentIntentEnabled, boolean gestureSkipHoldEnabled, int gestureSkipHoldMillis,
+			@NotNull BigDecimal inventoryMaxWidthFraction, @NotNull BigDecimal inventoryMaxHeightFraction,
+			@NotNull BigDecimal virtualPointerSensitivity,
+			boolean highContrastEnabled, boolean gestureAwarenessEnabled,
+			@NotNull InventoryInteractionMode inventoryInteractionMode,
+			@NotNull BigDecimal inventoryEdgeScrollRate,
+			@NotNull BigDecimal inventoryWheelSensitivity,
+			@NotNull BigDecimal inventoryWheelAcceleration,
+			@NotNull WheelControlMode wheelControlMode,
+			boolean submenuHoverEnabled,
+			boolean useSystemCursor) {
+			this(deadzone, stroke, dwellMillis, rootDistance, backGestureAwarenessDisabled,
+				hoverMillis, showTrail, reduceMotion, preciseCapturePeriodTicks, submenuRadiusScale,
+				trailLength, trailOpacity, contentIntentEnabled, gestureSkipHoldEnabled, gestureSkipHoldMillis,
+				inventoryMaxWidthFraction, inventoryMaxHeightFraction, virtualPointerSensitivity,
+				highContrastEnabled, gestureAwarenessEnabled, inventoryInteractionMode,
+				inventoryEdgeScrollRate, inventoryWheelSensitivity, inventoryWheelAcceleration,
+				wheelControlMode, submenuHoverEnabled, useSystemCursor,
+				ConfigDefaults.Client.SpatialSelector.ESCAPE_CANCELS_WHEEL);
+		}
 
 		/** Previous snapshot forms retain the stored virtual-cursor default. */
 		public Snapshot(int deadzone, int stroke, int dwellMillis, int rootDistance,

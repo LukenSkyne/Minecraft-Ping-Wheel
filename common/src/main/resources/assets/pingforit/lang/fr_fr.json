@@ -459,6 +459,8 @@
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_only.tooltip": "Survolez une option pour ouvrir un sous-menu ou revenir en arrière. Vous pouvez aussi activer les gestes. Relâchez Ping pour valider."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.ping_key_and_left_click.tooltip": "Le clic gauche dans la roue sert uniquement à ouvrir un sous-menu ou à revenir en arrière. Relâchez Ping pour valider."
   ,"settings.pingforit.spatial_selector.wheel_control_mode.left_click_only.tooltip": "Faites un clic gauche pour naviguer ou valider, même en maintenant Ping. La roue reste ouverte quand vous relâchez Ping. Pour annuler, appuyez à nouveau sur Ping ou cliquez au centre."
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel": "Annuler la roue avec Échap"
+  ,"settings.pingforit.spatial_selector.escape_cancels_wheel.tooltip": "Désactivé : Échap conserve son comportement normal.\nActivé : appuyez sur Échap à n’importe quel niveau pour annuler toute la roue et revenir au jeu sans ouvrir le menu de pause. F3 + Échap fonctionne comme d’habitude."
   ,"settings.pingforit.spatial_selector.use_system_cursor": "Utiliser le curseur du système"
   ,"settings.pingforit.spatial_selector.use_system_cursor.tooltip": "Désactivé : utiliser le pointeur virtuel et son réglage de sensibilité.\nActivé : utiliser le curseur du système à la vitesse normale de la souris."
   ,"settings.pingforit.spatial_selector.submenu_hover_enabled": "Ouvrir les sous-menus au survol"
