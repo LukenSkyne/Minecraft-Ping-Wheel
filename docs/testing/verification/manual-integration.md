@@ -250,8 +250,8 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
      `spatialSelector.virtualPointerSensitivity` to `0.63`, a value between
      slider stops.
   2. Start the client. Under **Controls & Gestures**, select **Left Click
-     Only**. Check that **Use System Cursor** appears just below **Wheel
-     Controls**, defaults to off and has a tooltip.
+     Only**. Check that **Use System Cursor** appears, defaults to off and has
+     a tooltip.
   3. Turn it on. The toggle should stay visible and **Virtual Pointer
      Sensitivity** should disappear. Click **Back** to return to the overview,
      then **Done**. Check the file for `useSystemCursor` set to `true` and
@@ -325,6 +325,14 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   modifier, such as Shift with a key, restart the game, and check whether the
   modifier binding restores. Restoration of modifier bindings across a restart
   under native Forge 52.0.2 remains a known risk and is not verified.
+- [ ] Use a test profile and reset its client settings. Under **Controls &
+  Gestures** → **Spatial selector gestures**, check that **Allow Escape to
+  Cancel the Wheel** sits just below **Wheel Controls**, is on by default and
+  stays visible in all three modes. In **Left Click Only**, **Use System
+  Cursor** should follow it directly. Turn off **Allow Escape to Cancel the
+  Wheel**, click **Back** and **Done**, and restart. It should still be off.
+  Turn it on, click **Back** and **Done**, and restart to confirm that it
+  stays on.
 
 **Three wheel modes, two circles and hover**
 
@@ -424,6 +432,35 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   on Fabric, Forge and NeoForge. Open one **Ping Key + Left Click** and one
   **Left Click Only** wheel on each loader.
 
+**Cancel with Escape**
+
+- [x] With **Allow Escape to Cancel the Wheel** on, open the wheel in **Ping
+  Key Only**, **Ping Key + Left Click** and **Left Click Only**. Press Escape
+  alone at the root, in a nested menu such as **Details** and in an inventory
+  list. The whole wheel should close at once and return to the game without
+  opening the pause screen. On separate openings, focus **Danger** when it is
+  available, **Unping** and a target-selection toggle. For **Unping**, aim at
+  one of your own active markers before pressing Ping. Press Escape alone
+  with each choice focused. Check that no ping, removal or setting change
+  is submitted.
+- [x] Hold Escape through its key repeats. The wheel should cancel once
+  without opening the pause screen or submitting anything. Release Ping after
+  a delay while Escape is still held. The delayed release should change
+  nothing. Then release Escape and press Escape alone again. The pause screen
+  should open normally. Close the pause screen. A new wheel should open only
+  after holding Ping again.
+- [x] With **Allow Escape to Cancel the Wheel** off, open the wheel and press
+  Escape alone. The pause screen should open and the wheel should close
+  without submitting anything.
+- [x] Turn **Allow Escape to Cancel the Wheel** back on. With the default
+  **Wheel Left Click** binding, compare F3 + Escape with the wheel closed and
+  open. Both should produce the same vanilla result, even when that result
+  hides the pause menu. The open wheel should abort normally as the screen
+  changes. Escape should still close or return from the settings screen as
+  usual. During a Ping hold before the wheel opens, Escape should open the
+  pause screen, and releasing Ping afterward should submit nothing. Repeat
+  these Escape cancellation checks on Fabric, Forge and NeoForge.
+
 #### System cursor in Left Click Only
 
 Select **Left Click Only** and turn on **Use System Cursor**. Unless a check
@@ -444,6 +481,9 @@ available, cover Windows, macOS with high DPI, and Linux on X11 and Wayland.
   to start pointing. Repeat this step after each window re-entry.
 - [x] Close the wheel normally. Minecraft should grab the mouse again without
   a camera jump. Repeat with the mouse initially free. It should stay free.
+- [ ] With **Allow Escape to Cancel the Wheel** on, open the wheel, release
+  Ping and press Escape. The wheel should close and restore the mouse as a
+  normal close does, including when the mouse was initially free.
 - [x] On any platform, open the wheel while another component holds the
   cursor in an incompatible mode, such as hidden or captured. The wheel
   should leave the mode and grab untouched. Restore a compatible mode while

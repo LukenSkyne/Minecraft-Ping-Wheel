@@ -290,6 +290,32 @@ Danger candidate uses its own capture. Focus, screen, world and player loss
 prevent a later click from committing. Reentrant measurement and validation
 let only the outer click act, with one validation and create.
 
+`ClientPingRuntimeInteractionTest` calls the runtime directly to check
+[Escape cancellation](../../architecture/picking/wheel.md#escape-cancellation).
+These cases bypass GLFW and keyboard dispatch:
+
+- **Opening and window.** The runtime declines Escape while idle, during
+  capture, before the first opening frame and after confirmation. Escape from
+  another window leaves **Danger** focused. Releasing Ping still confirms it.
+- **Ping Key Only.** Escape on **Danger** closes the wheel and Preview without
+  validation, creation or removal. The held Ping cannot start another capture
+  and releasing it does nothing. A fresh tap creates Attention on a new target.
+- **Ping Key + Left Click.** Turning cancellation off during capture still
+  lets Escape close the wheel with **Unping** focused and the marker intact.
+  The next hold starts with cancellation off.
+  The runtime declines Escape even after the setting is turned back on.
+  Releasing Ping on **Unping** then requests removal without creating a marker.
+- **Left Click Only.** The fixture releases Ping, opens the inventory list,
+  selects a row and makes the cursor position unavailable. With both valid
+  and invalid input frames, Escape closes Preview without `SELECT` or another
+  cursor read. The fixture records a restored mouse grab, cleared system
+  cursor state and an unclaimed subsequent click.
+- **Precise.** A successful Location result arriving after Escape cannot
+  restore the wheel. The next frame and release produce no validation or creation.
+- **Virtual hold.** When Escape is the first event past the time slice, it
+  clears the compatibility state and Preview. Only the original tap produces
+  a validation and a creation.
+
 The runtime fixture also checks [virtual holds](../../architecture/input/long-press-compatibility.md#rapid-click-virtual-hold):
 
 - In **Ping Key + Left Click**, a click exactly at the slice boundary can
@@ -324,9 +350,25 @@ Control key is claimed for a same-window macOS Control-left press.
 When the filter clears the Control modifier, the left click does not match a
 right-button binding.
 
+`WheelClickInputTest` supplies the F3 state as a boolean. Only a fresh Escape
+key symbol invokes the callback. A matching scan code alone does nothing.
+With F3 held, the press passes through even if Escape is bound to Wheel Left
+Click. Repeats after F3 comes up cannot start cancellation.
+
+The callback sees Escape masked only in its own window. An accepted press
+consumes repeats and release even after the wheel closes or F3 changes.
+Another window cannot release it. Rejection removes the mask and lets a
+matching binding act once. Acceptance skips that binding. An exception also
+removes the mask. After a reset, the bridge consumes late repeats and release
+but evaluates a new press even if it missed the previous release.
+
 `NativeSelectorMixinContractTest` checks the client hook targets, the
 non-cancellable `KeyMapping` click and state notifications and the cancellable
 `InputConstants.isKeyDown` mask shared by re-grab, modifier and debug checks.
+The keyboard and mouse hooks must call `WheelClickInput.keyboard` and
+`WheelClickInput.mouse`, respectively. Both calls use the five-argument
+`(JIIIZ)Z` descriptor. The bytecode check does not evaluate the F3 state,
+apply a Mixin transformation or observe live vanilla behavior.
 The Common, Forge and NeoForge manifests each register `InputConstantsMixin`,
 `KeyMappingMixin` and `WindowMixin` once on the client side.
 
@@ -353,8 +395,9 @@ entries survive a matching wheel binding. Both `WheelClickMappingTest`
 fixtures check that the wheel mapping declines ordinary native lookup.
 The Forge fixture exercises the inherited matcher only with the patched
 Forge classpath. The NeoForge fixture checks that different modifiers do not
-hide a primary-key conflict. Live modifier input, debug shortcuts and binding
-restoration on restart remain [manual checks](manual-integration.md#wheel-controls).
+hide a primary-key conflict. Live modifier input, debug shortcuts including
+Escape and F3 + Escape, and binding restoration on restart remain
+[manual checks](manual-integration.md#wheel-controls).
 
 The runtime fixture injects wheel measurement and presentation failures. It
 checks release after interruption, replacement of an interaction during a
@@ -524,8 +567,8 @@ or apply Mixin transformations. For recorded paint and trail checks, see
 [rendering verification](rendering.md#selector-overlay-layout-and-frame-rendering).
 Configuration and persistence coverage is under
 [configuration verification](configuration-ui.md#inventory-and-spatial-selector-configuration).
-The native arrow, ownership, centering, window exit and focus recovery,
-click alignment, Wayland and high-DPI input on macOS remain
+The native arrow, ownership, centering, Escape cancellation, window exit and
+focus recovery, click alignment, Wayland and high-DPI input on macOS remain
 [manual checks](manual-integration.md#system-cursor-in-left-click-only).
 
 ## Inventory list gestures and navigation

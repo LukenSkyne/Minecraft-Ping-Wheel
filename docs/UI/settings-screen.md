@@ -99,10 +99,11 @@ The client scope has eight categories:
   - Double-click Danger: Double-Click Danger Window, then Double-Click Danger
     Angle.
   - Marker cancellation: Cancel Cone Half-Angle.
-  - Spatial selector gestures: Wheel Controls, Use System Cursor, Allow Hover
-    to Open Submenus, Virtual Pointer Sensitivity, then paired Center Deadzone
-    and Entry Stroke Length, followed by Entry Dwell, Gesture Awareness,
-    Return Ignores Gesture Awareness and Back-Hover Dwell.
+  - Spatial selector gestures: Wheel Controls, Allow Escape to Cancel the
+    Wheel, Use System Cursor, Allow Hover to Open Submenus, Virtual Pointer
+    Sensitivity, then paired Center Deadzone and Entry Stroke Length, followed
+    by Entry Dwell, Gesture Awareness, Return Ignores Gesture Awareness and
+    Back-Hover Dwell.
   - Content & inventory selection: Enable Intent Selection for Content,
     Inventory Page Interaction, Inventory Edge Scroll Rate, Wheel Sensitivity
     and Wheel Acceleration.
@@ -297,6 +298,8 @@ stop keep their separate rule under
 
 Use **Wheel Controls** to choose how to navigate and confirm in an
 [open wheel](../architecture/picking/wheel.md#opening-and-selection).
+All three modes show
+[**Allow Escape to Cancel the Wheel**](../architecture/picking/wheel.md#escape-cancellation).
 The page hides controls that do not apply:
 
 | Control | When it appears |

@@ -103,6 +103,14 @@ It switches to **Ping Key + Left Click**, saves and reloads again. The stored
 value is still `true`, but the option is inactive. Resetting changes the
 value to `false` both on disk and in the reloaded settings.
 
+`EscapeCancelsWheelConfigTest` checks that **Allow Escape to Cancel the Wheel**
+starts on in fresh settings and snapshots, including snapshots made with the
+previous constructor. A snapshot keeps its value across later edits. If the
+selector or its Escape field is missing or `null`, loading enables the option
+and saving without edits preserves the original file. An explicit off choice
+survives a reload. Reset restores the enabled default in memory, on disk and
+after another load.
+
 `SpatialSelectorSettingsTest`,
 `GestureSelectionModeConfigTest` and `VirtualPointerSensitivityConfigTest`
 check that previous snapshot constructors supply `PING_KEY_ONLY`, enabled
@@ -429,9 +437,10 @@ menu.
 pointer position entry with its mode-filtered rows. `OFF` adds neither radius nor
 margins. `CROSSHAIR` adds the radius. `SCREEN_EDGE` adds the two paired margin
 rows. The test also checks the order of the controls in **Content & inventory
-selection** and checks that **Wheel Controls**, **Use System Cursor** and
-**Allow Hover to Open Submenus** precede **Virtual Pointer Sensitivity** in the
-spatial-selector section.
+selection**. In the spatial-selector section it checks that **Wheel Controls**,
+**Allow Escape to Cancel the Wheel**, **Use System Cursor** and **Allow Hover
+to Open Submenus** precede **Virtual Pointer Sensitivity**, with Escape
+cancellation on its own row between Wheel Controls and Use System Cursor.
 
 `SettingsEnumOptionTest` exercises client dropdowns, including Inventory Page
 Interaction and **Wheel Controls** under Controls & Gestures. It checks the
@@ -465,7 +474,9 @@ labels and help in all eight locales for:
 
 - **Inventory Page Interaction** and **Wheel Controls**, including the label
   and tooltip for each choice.
-- **Allow Hover to Open Submenus** and **Use System Cursor**.
+- **Allow Hover to Open Submenus**, **Allow Escape to Cancel the Wheel** and
+  **Use System Cursor**. The Escape cancellation tooltip must contain no
+  argument placeholders.
 - **Inventory Edge Scroll Rate**, **Wheel Sensitivity** and **Wheel
   Acceleration**, including the arguments their format strings accept.
 
@@ -509,6 +520,18 @@ native save call. Switching to **Ping Key Only** hides the hover row and shows
 both dwell sliders. Returning to **Ping Key + Left Click** keeps the stored
 off choice and leaves both sliders hidden until hover is enabled, when they
 return with their exact off-stop captions and no extra native save calls.
+
+`SettingsScreenInputLayoutTest` checks the help key for **Allow Escape to
+Cancel the Wheel** and verifies that the toggle starts on. In all three
+modes, the toggle is active and visible on its own full-width row directly
+after **Wheel Controls**. The next row shows **Use System Cursor** in **Left
+Click Only**. The other modes hide that row.
+
+Pressing Space and clicking the toggle each change the in-memory preference
+and trigger one native save call. The list, row and control stay mounted.
+The toggle retains focus after Space, and both edits preserve row order and
+scroll position. After Space, a new snapshot reflects the edit and the
+earlier snapshot keeps its original value.
 
 `SettingsScreenInputLayoutTest` checks which controls the screen builds at
 each step. It starts with **Use System Cursor** off.
@@ -615,8 +638,9 @@ off-screen pointer controls remain unverified. See the
 dropdown rendering, tooltips, spoken narration, GUI scale changes and physical
 Alt or Option input also remain unverified. See the
 [settings scenario](manual-integration.md#settings). The mounted
-**Use System Cursor** cases do not render the row or its help. Live row
-visibility, help and persistence across a restart remain unverified. See the
+**Use System Cursor** and **Allow Escape to Cancel the Wheel** cases do not
+render the rows or their help. Live row visibility, help, Escape cancellation
+and persistence across a restart remain unverified. See the
 [wheel controls scenario](manual-integration.md#wheel-controls).
 
 ## Assembled settings-screen resize

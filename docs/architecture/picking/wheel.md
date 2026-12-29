@@ -6,7 +6,7 @@ move toward a branch and pause at or beyond the outer circle to
 to use it or in the center to exit without acting. To remove a marker,
 choose **Unping** instead.
 
-- [Opening and selection](#opening-and-selection) · [Root choices](#root-choices) · [Releasing Ping](#radial-release-result) · [Clicking a sector](#radial-clicks)
+- [Opening and selection](#opening-and-selection) · [Root choices](#root-choices) · [Releasing Ping](#radial-release-result) · [Clicking a sector](#radial-clicks) · [Escape cancellation](#escape-cancellation)
 - [Entering a submenu](#headless-spatial-menu-model) · [Intent](#intent) · [Precise](#precise) · [Details](#details) · [Target-selection settings](#target-selection-settings)
 - [Inventory list](#inventory-list) · [Back and Intent buttons](#inventory-buttons)
 - [Unping](#cancel-marker-selection) · [Returning with Back](#back-hover-return-state)
@@ -476,6 +476,24 @@ ignores clicks until you move the cursor.
 An ignored click leaves the wheel open. Confirmation uses the same action
 and authorization checks as release, including the [painted version of a
 Precise leaf](#precise).
+
+## Escape cancellation
+
+If **Allow Escape to Cancel the Wheel** was on when capture started, press
+Escape in the focused game window to cancel the entire open wheel without
+pausing. This works in all three modes, even when another component controls
+the native cursor or the cursor position is unreliable.
+
+One press exits from any level, including Precise, the inventory list and
+its item or fluid menus. In **Left Click Only**, this also works after you
+release Ping. Cancellation confirms no choice and removes no marker. Normal
+Preview cleanup runs. Releasing Ping afterward does nothing.
+
+The wheel consumes repeats and the matching Escape release. Each new press
+is independent. If the option is off or no wheel is open, the usual key
+bindings and Minecraft handle Escape. If Minecraft sees F3 as held when you
+press Escape, the combination keeps its vanilla behavior. Opening a screen
+still aborts the interaction.
 
 ## Headless spatial menu model
 
