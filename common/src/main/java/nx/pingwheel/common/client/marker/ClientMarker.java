@@ -5,9 +5,12 @@ import java.util.UUID;
 
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEgg;
+import nx.pingwheel.common.interaction.state.InteractionTimeSource;
 import nx.pingwheel.common.marker.MarkerAnchor;
 import nx.pingwheel.common.marker.MarkerSnapshot;
 import nx.pingwheel.common.marker.TargetKey;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,6 +22,8 @@ import org.jetbrains.annotations.Nullable;
  * <ul>
  *   <li>{@link #receivedAtLocalTick()} — the client tick on which the snapshot
  *       was applied to the local store;</li>
+ *   <li>{@link #easterEggStartedAtMillis()} — monotonic time of first acceptance
+ *       for a selected script, or zero for {@link EasterEgg#NONE};</li>
  *   <li>{@link #fallbackExpiresAtLocalTick()} and {@link #displayExpiresAtLocalTick()}
  *       — the deadlines for a custom local duration (unused in follow-server mode);</li>
  *   <li>{@link #followServerTiming()} — the follow-server timing instead of
@@ -33,20 +38,22 @@ import org.jetbrains.annotations.Nullable;
  */
 @NotNullByDefault
 public record ClientMarker(
-	MarkerId id,
-	UUID owner,
-	Target target,
-	TargetKey targetKey,
-	String targetTypeId,
-	String pingTypeId,
-	MarkerAnchor anchor,
+	@NotNull MarkerId id,
+	@NotNull UUID owner,
+	@NotNull Target target,
+	@NotNull TargetKey targetKey,
+	@NotNull String targetTypeId,
+	@NotNull String pingTypeId,
+	@NotNull MarkerAnchor anchor,
 	long arrivalTick,
 	long expiresAtTick,
 	long receivedAtLocalTick,
 	long fallbackExpiresAtLocalTick,
 	long displayExpiresAtLocalTick,
-	ClientMarkerState state,
-	@Nullable FollowServerTiming followServerTiming
+	@NotNull ClientMarkerState state,
+	@Nullable FollowServerTiming followServerTiming,
+	@NotNull EasterEgg easterEgg,
+	long easterEggStartedAtMillis
 ) {
 	/** The visual origin and span are frozen; each upsert starts a new synchronization fallback. */
 	@NotNullByDefault
@@ -74,6 +81,7 @@ public record ClientMarker(
 		TargetKey.requireCompatible(target, targetKey);
 		Objects.requireNonNull(anchor, "anchor");
 		Objects.requireNonNull(state, "state");
+		Objects.requireNonNull(easterEgg, "easterEgg");
 		requireNonBlankId("targetTypeId", targetTypeId);
 		requireNonBlankId("pingTypeId", pingTypeId);
 
@@ -113,11 +121,26 @@ public record ClientMarker(
 	 * @param graceTicks synchronization fallback grace in client ticks
 	 * @param displayDurationTicks visual lifetime from receipt in client ticks
 	 */
-	public static ClientMarker withLocalDuration(
-		MarkerSnapshot snapshot,
+	public static @NotNull ClientMarker withLocalDuration(
+		@NotNull MarkerSnapshot snapshot,
 		long receivedAtLocalTick,
 		long graceTicks,
 		long displayDurationTicks
+	) {
+		return withLocalDuration(snapshot, receivedAtLocalTick, graceTicks, displayDurationTicks,
+			playbackStartMillis(snapshot, InteractionTimeSource.system()));
+	}
+
+	static long playbackStartMillis(@NotNull MarkerSnapshot snapshot, @NotNull InteractionTimeSource clock) {
+		return snapshot.easterEgg() == EasterEgg.NONE ? 0L : clock.nowMillis();
+	}
+
+	static @NotNull ClientMarker withLocalDuration(
+		@NotNull MarkerSnapshot snapshot,
+		long receivedAtLocalTick,
+		long graceTicks,
+		long displayDurationTicks,
+		long easterEggStartedAtMillis
 	) {
 		Objects.requireNonNull(snapshot, "snapshot");
 
@@ -135,28 +158,30 @@ public record ClientMarker(
 		}
 
 		return from(snapshot, receivedAtLocalTick, localFallbackDeadline(snapshot, receivedAtLocalTick, graceTicks),
-			saturatedAdd(receivedAtLocalTick, displayDurationTicks), null);
+			saturatedAdd(receivedAtLocalTick, displayDurationTicks), null, easterEggStartedAtMillis);
 	}
 
 	/** Uses the same receipt origin for both lifetimes on the first insertion. */
-	static ClientMarker followingServer(MarkerSnapshot snapshot, long localTick, ObservedServerClock.Origin receipt) {
+	static @NotNull ClientMarker followingServer(@NotNull MarkerSnapshot snapshot, long localTick,
+		ObservedServerClock.@NotNull Origin receipt, long easterEggStartedAtMillis) {
 		return from(snapshot, localTick, Long.MAX_VALUE, Long.MAX_VALUE, new FollowServerTiming(
-			serverDurationTicks(snapshot), receipt, receipt, FollowServerTiming.GRACE_NOT_STARTED));
+			serverDurationTicks(snapshot), receipt, receipt, FollowServerTiming.GRACE_NOT_STARTED), easterEggStartedAtMillis);
 	}
 
-	/** Refreshes payload and fallback, never the first insertion's visual deadline or time domain. */
-	ClientMarker refreshed(MarkerSnapshot snapshot, long localTick, long graceTicks, ObservedServerClock clock) {
+	/** Refreshes an admitted payload and fallback, never the visual deadline or script origin. */
+	@NotNull ClientMarker refreshed(@NotNull MarkerSnapshot snapshot, long localTick, long graceTicks,
+		@NotNull ObservedServerClock clock) {
 		if (followServerTiming == null) {
 			return from(snapshot, localTick, localFallbackDeadline(snapshot, localTick, graceTicks),
-				displayExpiresAtLocalTick, null);
+				displayExpiresAtLocalTick, null, easterEggStartedAtMillis);
 		}
 		return from(snapshot, localTick, Long.MAX_VALUE, Long.MAX_VALUE, new FollowServerTiming(
 			followServerTiming.durationTicks(), followServerTiming.visualOrigin(), clock.receiptOrigin(),
-			FollowServerTiming.GRACE_NOT_STARTED));
+			FollowServerTiming.GRACE_NOT_STARTED), easterEggStartedAtMillis);
 	}
 
-	private static ClientMarker from(MarkerSnapshot snapshot, long localTick, long fallbackDeadline,
-		long visualDeadline, @Nullable FollowServerTiming followServerTiming) {
+	private static @NotNull ClientMarker from(@NotNull MarkerSnapshot snapshot, long localTick, long fallbackDeadline,
+		long visualDeadline, @Nullable FollowServerTiming followServerTiming, long easterEggStartedAtMillis) {
 		return new ClientMarker(
 			snapshot.id(),
 			snapshot.owner(),
@@ -171,7 +196,9 @@ public record ClientMarker(
 			fallbackDeadline,
 			visualDeadline,
 			ClientMarkerState.SYNCHRONIZED,
-			followServerTiming);
+			followServerTiming,
+			snapshot.easterEgg(),
+			easterEggStartedAtMillis);
 	}
 
 	private static long localFallbackDeadline(MarkerSnapshot snapshot, long localTick, long graceTicks) {
@@ -237,7 +264,7 @@ public record ClientMarker(
 		return isStale() ? this : copyWith(ClientMarkerState.STALE, followServerTiming);
 	}
 
-	private ClientMarker copyWith(ClientMarkerState nextState, @Nullable FollowServerTiming nextTiming) {
+	private @NotNull ClientMarker copyWith(@NotNull ClientMarkerState nextState, @Nullable FollowServerTiming nextTiming) {
 		return new ClientMarker(
 			id,
 			owner,
@@ -253,7 +280,9 @@ public record ClientMarker(
 			fallbackExpiresAtLocalTick,
 			displayExpiresAtLocalTick,
 			nextState,
-			nextTiming);
+			nextTiming,
+			easterEgg,
+			easterEggStartedAtMillis);
 	}
 
 	/**

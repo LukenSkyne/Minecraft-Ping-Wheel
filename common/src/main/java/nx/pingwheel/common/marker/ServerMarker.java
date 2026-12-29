@@ -8,8 +8,10 @@ import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.PingType;
 import nx.pingwheel.common.domain.Target;
 import nx.pingwheel.common.domain.TargetType;
+import nx.pingwheel.common.easteregg.EasterEgg;
 import nx.pingwheel.common.presentation.PresentationPropertySelection;
 import nx.pingwheel.common.presentation.PresentationCodec;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -21,19 +23,28 @@ import org.jetbrains.annotations.Unmodifiable;
  * logical {@link TargetKey} separately from the original physical target.
  */
 public record ServerMarker(
-	MarkerId id,
-	UUID owner,
-	Target target,
-	TargetKey targetKey,
-	TargetType targetType,
-	PingType pingType,
-	MarkerAnchor anchor,
+	@NotNull MarkerId id,
+	@NotNull UUID owner,
+	@NotNull Target target,
+	@NotNull TargetKey targetKey,
+	@NotNull TargetType targetType,
+	@NotNull PingType pingType,
+	@NotNull MarkerAnchor anchor,
 	long arrivalTick,
 	long expiresAtTick,
-	@Unmodifiable List<UUID> recipients,
-	@Unmodifiable List<PresentationPropertySelection> properties,
-	PingAuthorization authorization
+	@NotNull @Unmodifiable List<@NotNull UUID> recipients,
+	@NotNull @Unmodifiable List<@NotNull PresentationPropertySelection> properties,
+	@NotNull PingAuthorization authorization,
+	@NotNull EasterEgg easterEgg
 ) {
+	public ServerMarker(@NotNull MarkerId id, @NotNull UUID owner, @NotNull Target target, @NotNull TargetKey targetKey,
+		@NotNull TargetType targetType, @NotNull PingType pingType, @NotNull MarkerAnchor anchor,
+		long arrivalTick, long expiresAtTick, @NotNull List<@NotNull UUID> recipients,
+		@NotNull List<@NotNull PresentationPropertySelection> properties, @NotNull PingAuthorization authorization) {
+		this(id, owner, target, targetKey, targetType, pingType, anchor, arrivalTick, expiresAtTick,
+			recipients, properties, authorization, EasterEgg.NONE);
+	}
+
 	public ServerMarker(MarkerId id, UUID owner, Target target, TargetKey targetKey, TargetType targetType, PingType pingType,
 		MarkerAnchor anchor, long arrivalTick, long expiresAtTick, List<UUID> recipients) {
 		this(id, owner, target, targetKey, targetType, pingType, anchor, arrivalTick, expiresAtTick, recipients, List.of());
@@ -62,6 +73,7 @@ public record ServerMarker(
 		Objects.requireNonNull(targetType, "targetType");
 		Objects.requireNonNull(pingType, "pingType");
 		Objects.requireNonNull(anchor, "anchor");
+		Objects.requireNonNull(easterEgg, "easterEgg");
 		// Server markers are committed state; an external C2S candidate has no
 		// stable key until its provider has authoritatively resolved it.
 		TargetKey.requireCompatible(target, targetKey);
@@ -97,6 +109,16 @@ public record ServerMarker(
 		authorization = Objects.requireNonNull(authorization, "authorization");
 		if (!authorization.recipients().keySet().equals(java.util.Set.copyOf(recipients)))
 			throw new IllegalArgumentException("authorization recipients must match marker audience");
+	}
+
+	/** Applied once to a validated create, before the marker enters the store. */
+	@NotNull ServerMarker withEasterEgg(@NotNull EasterEgg selected) {
+		if (selected == EasterEgg.NONE) return this;
+		long durationTicks = selected.durationTicks();
+		long scriptEnd = arrivalTick > Long.MAX_VALUE - durationTicks
+			? Long.MAX_VALUE : arrivalTick + durationTicks;
+		return new ServerMarker(id, owner, target, targetKey, targetType, pingType, anchor, arrivalTick,
+			Math.max(expiresAtTick, scriptEnd), recipients, properties, authorization, selected);
 	}
 
 	/**

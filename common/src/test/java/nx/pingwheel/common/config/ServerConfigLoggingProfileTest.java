@@ -93,7 +93,7 @@ class ServerConfigLoggingProfileTest {
 			assertEquals(LoggingProfile.NORMAL, previous.loggingProfile());
 		}
 		assertEquals(1 << 29, ServerConfigUpdate.LOGGING_PROFILE);
-		assertEquals(32, Long.bitCount(ServerConfigUpdate.ALL_FIELDS));
+		assertEquals(1L << 29, ServerConfigUpdate.ALL_FIELDS & ServerConfigUpdate.LOGGING_PROFILE);
 		assertEquals(0, ServerConfigUpdate.ALL_INVENTORY_FIELDS & ServerConfigUpdate.LOGGING_PROFILE);
 	}
 

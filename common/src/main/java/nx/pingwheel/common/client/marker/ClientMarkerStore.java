@@ -14,9 +14,11 @@ import java.util.UUID;
 
 import nx.pingwheel.common.client.duration.ClientMarkerDisplayDuration;
 import nx.pingwheel.common.domain.MarkerId;
+import nx.pingwheel.common.interaction.state.InteractionTimeSource;
 import nx.pingwheel.common.marker.MarkerRemovalReason;
 import nx.pingwheel.common.marker.MarkerSnapshot;
 import nx.pingwheel.common.marker.TargetKey;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -42,8 +44,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * <p>{@link #onCreated} is an upsert keyed by {@link MarkerId}: a retransmission
  * refreshes the synchronization fallback if the id has not been authoritatively
- * removed. The latest received payload wins, but the display time domain and
- * visual deadline selected on first insertion are retained.
+ * removed. The latest accepted payload wins, but the first insertion fixes the
+ * display time domain, visual deadline, Easter egg and its playback origin.
  * Authoritative removals are tombstoned for this connection, so a delayed
  * create cannot resurrect a removed marker. The replacement does not move the
  * marker within the internal insertion order.
@@ -154,26 +156,37 @@ public final class ClientMarkerStore {
 	 * earlier assignment for this id becomes visible only when the matching
 	 * record is known and visually active.
 	 */
-	public List<ClientMarker> onCreated(MarkerSnapshot snapshot, long localTick) {
+	public @NotNull @Unmodifiable List<@NotNull ClientMarker> onCreated(@NotNull MarkerSnapshot snapshot, long localTick) {
+		return onCreated(snapshot, localTick, InteractionTimeSource.system());
+	}
+
+	/** Check before admitting a replay to the other stores, particularly its Basic revision. */
+	public boolean acceptsCreation(@NotNull MarkerSnapshot snapshot) {
+		return acceptsCreation(snapshot, markers.get(snapshot.id()));
+	}
+
+	private boolean acceptsCreation(@NotNull MarkerSnapshot snapshot, @Nullable ClientMarker existing) {
+		return !authoritativeRemovedIds.contains(snapshot.id())
+			&& (existing == null || existing.easterEgg() == snapshot.easterEgg());
+	}
+
+	/** Only the first accepted receipt of a selected script samples the playback clock. */
+	public @NotNull @Unmodifiable List<@NotNull ClientMarker> onCreated(@NotNull MarkerSnapshot snapshot, long localTick,
+		@NotNull InteractionTimeSource clock) {
 		Objects.requireNonNull(snapshot, "snapshot");
+		Objects.requireNonNull(clock, "clock");
 
 		if (localTick < 0L) {
 			throw new IllegalArgumentException("localTick must be non-negative: " + localTick);
 		}
 
-		observeLocalTick(localTick);
-		if (authoritativeRemovedIds.contains(snapshot.id())) {
-			// Marker ids are never reused within a server session. An authoritative
-			// removal may arrive before its create packet, so a delayed create must
-			// not resurrect that marker or replay its effects.
-			return List.of();
-		}
-
 		@Nullable ClientMarker existing = markers.get(snapshot.id());
-		ClientMarker incoming = existing == null ? firstReceipt(snapshot)
+		if (!acceptsCreation(snapshot, existing)) return List.of();
+		observeLocalTick(localTick);
+		@NotNull ClientMarker incoming = existing == null ? firstReceipt(snapshot, clock)
 			: existing.refreshed(snapshot, currentLocalTick, graceTicks, serverClock);
 
-		List<ClientMarker> removed = new ArrayList<>();
+		@NotNull List<@NotNull ClientMarker> removed = new ArrayList<>();
 		// A fresh synchronized marker for a stable target supersedes every
 		// stale visual for that target before the new payload is exposed.
 		removed.addAll(removeStaleForKey(incoming.targetKey(), incoming.id()));
@@ -184,11 +197,12 @@ public final class ClientMarkerStore {
 			.toList();
 	}
 
-	private ClientMarker firstReceipt(MarkerSnapshot snapshot) {
-		ClientMarkerDisplayDuration duration = displayModePolicy.duration(snapshot);
+	private @NotNull ClientMarker firstReceipt(@NotNull MarkerSnapshot snapshot, @NotNull InteractionTimeSource clock) {
+		@NotNull ClientMarkerDisplayDuration duration = displayModePolicy.duration(snapshot);
+		long startedAtMillis = ClientMarker.playbackStartMillis(snapshot, clock);
 		return duration.followsServer()
-			? ClientMarker.followingServer(snapshot, currentLocalTick, serverClock.receiptOrigin())
-			: ClientMarker.withLocalDuration(snapshot, currentLocalTick, graceTicks, duration.localTicks());
+			? ClientMarker.followingServer(snapshot, currentLocalTick, serverClock.receiptOrigin(), startedAtMillis)
+			: ClientMarker.withLocalDuration(snapshot, currentLocalTick, graceTicks, duration.localTicks(), startedAtMillis);
 	}
 
 	/** Arms local grace at the time of the packet that establishes sufficient server progress. */
@@ -619,10 +633,10 @@ public final class ClientMarkerStore {
 	}
 
 	/** Read-only projection of the stale sibling removal performed by {@link #onCreated}. */
-	public boolean isSupersededByCreation(MarkerId id, MarkerSnapshot incoming) {
+	public boolean isSupersededByCreation(@NotNull MarkerId id, @NotNull MarkerSnapshot incoming) {
 		@Nullable ClientMarker marker = markers.get(id);
-		return !authoritativeRemovedIds.contains(incoming.id()) && marker != null
-			&& isStaleSibling(marker, incoming.targetKey(), incoming.id());
+		return marker != null && isStaleSibling(marker, incoming.targetKey(), incoming.id())
+			&& acceptsCreation(incoming);
 	}
 
 	private static boolean isStaleSibling(ClientMarker marker, TargetKey key, MarkerId exceptId) {

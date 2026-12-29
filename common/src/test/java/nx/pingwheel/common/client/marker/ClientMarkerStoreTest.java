@@ -1,5 +1,6 @@
 package nx.pingwheel.common.client.marker;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Unmodifiable;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import java.util.UUID;
 import nx.pingwheel.common.client.duration.ClientMarkerDisplayDuration;
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEgg;
 import nx.pingwheel.common.marker.MarkerAnchor;
 import nx.pingwheel.common.marker.MarkerRemovalReason;
 import nx.pingwheel.common.marker.MarkerSnapshot;
@@ -25,8 +27,10 @@ import static nx.pingwheel.common.client.marker.ClientMarkerFixtures.localStore;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 @NotNullByDefault
 class ClientMarkerStoreTest {
@@ -110,6 +114,51 @@ class ClientMarkerStoreTest {
 
 		assertEquals(1, store.allMarkers().size());
 		assertEquals(original, store.marker(id).orElseThrow());
+	}
+
+	@Test
+	void ordinaryReceiptDoesNotSampleThePlaybackClock() {
+		@NotNull ClientMarkerStore store = localStore(3, 9);
+		@NotNull MarkerSnapshot ordinary = snapshot(new MarkerId(1), locationTarget(OVERWORLD, 1), 1, 10);
+		store.onCreated(ordinary, 5, () -> fail("NONE has no playback clock"));
+		@NotNull ClientMarker stored = store.marker(ordinary.id()).orElseThrow();
+		assertEquals(EasterEgg.NONE, stored.easterEgg());
+		assertEquals(0L, stored.easterEggStartedAtMillis());
+		assertEquals(ClientMarker.withLocalDuration(ordinary, 5, 3, 9), stored);
+	}
+
+	@Test
+	void staleRecoveryAndAuthoritativeExpiryKeepTheOriginalScriptAndOnlyClearAllowsAReplacement() {
+		@NotNull ClientMarkerStore store = localStore(0, 400);
+		@NotNull MarkerId id = new MarkerId(9);
+		@NotNull Target target = locationTarget(OVERWORLD, 1);
+		@NotNull MarkerSnapshot first = new MarkerSnapshot(id, OWNER, target, TargetKey.from(target),
+			"location", "attention", new MarkerAnchor(1, 0, 0), 0, 200, EasterEgg.NEW_YEAR_LATE);
+		@NotNull MarkerSnapshot conflict = new MarkerSnapshot(id, OWNER, target, first.targetKey(),
+			"location", "attention", first.anchor(), 0, 200, EasterEgg.NEW_YEAR_EARLY);
+		store.onCreated(first, 5, () -> 1234);
+		store.expireFallback(205);
+		@NotNull ClientMarker stale = store.marker(id).orElseThrow();
+		assertTrue(stale.isStale());
+		assertEquals(EasterEgg.NEW_YEAR_LATE, stale.easterEgg());
+		assertEquals(1234, stale.easterEggStartedAtMillis());
+
+		store.onCreated(conflict, 500, () -> fail("rejected replay sampled the clock"));
+		assertSame(stale, store.renderMarkers().getFirst(), "rejection must not advance the store's local tick");
+		store.onCreated(first, 210, () -> fail("recovery restarted playback"));
+		@NotNull ClientMarker restored = store.marker(id).orElseThrow();
+		assertTrue(restored.isSynchronized());
+		assertEquals(410, restored.fallbackExpiresAtLocalTick());
+		assertEquals(405, restored.displayExpiresAtLocalTick());
+		assertEquals(1234, restored.easterEggStartedAtMillis());
+
+		store.onRemoved(id, MarkerRemovalReason.EXPIRED, 211);
+		store.onCreated(first, 212, () -> fail("tombstone allowed a new receipt"));
+		assertEquals(restored.asStale(), store.marker(id).orElseThrow());
+		store.clear();
+		store.onCreated(conflict, 213, () -> 19000);
+		assertEquals(EasterEgg.NEW_YEAR_EARLY, store.marker(id).orElseThrow().easterEgg());
+		assertEquals(19000, store.marker(id).orElseThrow().easterEggStartedAtMillis());
 	}
 
 	@Test

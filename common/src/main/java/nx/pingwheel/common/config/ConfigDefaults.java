@@ -26,6 +26,7 @@ public final class ConfigDefaults {
 		public static final boolean MONITOR_HUD_ENABLED = false;
 		public static final int PING_VOLUME = 100;
 		public static final int PING_DISTANCE = 2048;
+		public static final boolean SHOW_EASTER_EGGS = true;
 		/** Independent default multipliers for marker target presentation. */
 		public static final BigDecimal PING_ICON_SCALE = new BigDecimal("1.5");
 		public static final BigDecimal PING_TARGET_TEXT_SCALE = BigDecimal.TWO;
@@ -138,6 +139,7 @@ public final class ConfigDefaults {
 		public static final LoggingProfile LOGGING_PROFILE = LoggingProfile.NORMAL;
 		public static final boolean PREVIEW_MONITOR_ENABLED = false;
 		public static final boolean TRACKING_MONITOR_ENABLED = false;
+		public static final @NotNull EasterEggFrequency EASTER_EGG_FREQUENCY = EasterEggFrequency.SELDOM;
 		public static final ChannelMode DEFAULT_CHANNEL_MODE = ChannelMode.AUTO;
 		public static final boolean PLAYER_TRACKING_ENABLED = true;
 		public static final boolean BUDGET_DELAY_NOTIFICATIONS_ENABLED = true;

@@ -2,8 +2,8 @@
 
 The server sets the maximum distance at which it accepts a ping and how long
 it keeps each marker active. It also controls send rates, presentation policy,
-and inventory work. [Client settings](client.md) control target selection,
-local capture, and display.
+inventory work, and Easter egg frequency. [Client settings](client.md) control
+target selection, local capture, and display.
 
 See the [configuration UI](../UI/settings-screen.md) for editing settings in
 game and [configuration revisioning](../architecture/config/revisioning.md)
@@ -23,7 +23,7 @@ read-only. See [security](../architecture/security.md) for how the server
 checks permission.
 
 An [ordinary remote update](../architecture/config/changing-server-config.md)
-can change all twenty-three `inventory` administration settings and nine
+can change all twenty-three `inventory` administration settings and ten
 top-level scalar fields. Among the top-level scalars, only `pingDistance`
 requires a file edit.
 
@@ -43,11 +43,12 @@ exposes the remote settings and the presentation policy controls.
 | `playerTrackingEnabled` | boolean | Selects whether a player entity request is tracked as that entity or normalized to the player's authoritative location. | Remote edit. Player normalization behavior: [target validation](../architecture/authority/target_validation.md). |
 | `msToRegenerate` | number, milliseconds | Regeneration interval used by the send-rate policy that the server publishes to clients. | Remote edit. Rate semantics: [rate policy](../architecture/config/rate-limit.md). |
 | `rateLimit` | number | Send-rate allowance used by the server's per-player create limiter and published to clients as a courtesy policy. | Remote edit. Rate semantics: [rate policy](../architecture/config/rate-limit.md). |
-| `syncDuration` | number, seconds | Server-held marker synchronization lifetime used for an accepted create's frozen expiry. | Remote edit. Valid positive duration after validation, with no zero sentinel. Lifetime behavior: [marker lifecycle](../architecture/authority/marker_lifecycle.md). |
+| `syncDuration` | number, seconds | Base lifetime used to set a marker's expiry at creation. | Remote edit. The duration must be positive. For a marker with an Easter egg, the server uses the later of the base expiry and the [minimum expiry for an Easter egg](../architecture/authority/marker_lifecycle.md#easter-egg-lifetime). |
 | `budgetDelayNotificationsEnabled` | boolean | Enables administrator system messages when work is continuously delayed by resources. Disabling it does not disable WARN diagnostics. | Remote edit. Message eligibility, timing, and lifetime: [shared source monitoring](../architecture/presentation/shared_sources.md#budget-delay-monitoring). |
 | `loggingProfile` | string, canonical values `NORMAL`, `DEEP`, `DEBUG` | Server-side disclosure profile for diagnostic reports. | Remote edit. Server default is `NORMAL`. A missing, explicit `null`, or unknown persisted value resolves to `NORMAL` without a same-version rewrite. Disclosure and runtime publication: [diagnostics and logging](../architecture/logging.md). |
 | `previewMonitorEnabled` | boolean, default `false` | Enables bounded server-side Preview performance-monitor collection for its lane. | Remote edit. Mask, merge, and apply: [changing server configuration](../architecture/config/changing-server-config.md). Numeric telemetry authority: [server configuration authority](../architecture/authority/server-config.md). |
 | `trackingMonitorEnabled` | boolean, default `false` | Enables bounded server-side Tracking performance-monitor collection for its lane. | Remote edit. Mask, merge, and apply: [changing server configuration](../architecture/config/changing-server-config.md). Numeric telemetry authority: [server configuration authority](../architecture/authority/server-config.md). |
+| `easterEggFrequency` | string, see [values and chances](#easter-egg-frequency) | Chance that a committed Ping carries an [Easter egg](../architecture/markers/easter-eggs.md#selection). | Remote edit. |
 | `pingDistance` | number, blocks | Server acceptance range measured from the requester's eye to the authoritative target anchor. | Edited only in the file. This is the server acceptance range, not a client advertised capture cap. Capture composition and acceptance: [range](../architecture/picking/range.md). |
 | `presentation` | object | Per-target-type presentation field policy, sampling limits, and permission/interval overrides for the versioned presentation snapshot. | Per-target-type `white`, `black`, and `whitelistOnly` rules use the presentation policy route, and other members are edited only in the file. Projection, authorization, and demand-driven capture: [presentation snapshot](../architecture/presentation/presentation_snapshot.md). Nested shape below. |
 | `inventory` | object | Inventory preview and tracking policy. It covers budgets, caps, independent send-byte multipliers, finite display and frame size scalars, and Tracking pool partition switches. | Remote edit. Budget, unlimited-mode, multiplier, size-scalar, pooling, and tracking-deadline semantics: [inventory preview and tracking](../architecture/presentation/inventory.md). Nested shape below. |
@@ -64,6 +65,25 @@ collection. Enabling a lane collects its bounded values even with no viewer,
 while subscription controls transfer only. The remote selection and merge
 transaction is owned by
 [changing server configuration](../architecture/config/changing-server-config.md).
+
+### Easter egg frequency
+
+| `easterEggFrequency` value | Chance per committed Ping |
+| --- | --- |
+| `OFF` | 0% |
+| `SELDOM` | 0.01% (default) |
+| `MORE_OFTEN` | 0.25% |
+| `REALLY` | 15% |
+| `_DEBUG_FORCE_ALWAYS` | 100% |
+
+A missing, explicit `null`, or unknown persisted value falls back to `SELDOM`.
+That fallback alone does not rewrite a file of the same version.
+
+The selected frequency stays in effect under every `loggingProfile`, including
+when `easterEggFrequency` is `_DEBUG_FORCE_ALWAYS`. See the
+[update mask](../architecture/config/changing-server-config.md#update-surface)
+and [wire encoding](../architecture/network/protocol.md#server-configuration-routes-server-config-request-v6-server-config-update-v6-server-config-snapshot-v6)
+for how remote updates select and carry it.
 
 ## Presentation policy object
 
@@ -286,6 +306,7 @@ Illustrative partial document. The values are examples, not defaults.
   "loggingProfile": "NORMAL",
   "previewMonitorEnabled": false,
   "trackingMonitorEnabled": false,
+  "easterEggFrequency": "SELDOM",
   "pingDistance": 128,
   "presentation": {
     "targetTypes": {

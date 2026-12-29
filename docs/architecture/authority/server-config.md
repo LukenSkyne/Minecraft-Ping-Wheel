@@ -15,9 +15,8 @@ mechanism.
 Changing persisted server configuration requires inherent server permission
 level 3. This eligibility governs whether a snapshot or presentation policy rule
 view may expose editable controls and whether a mutation is allowed. The
-inventory administration values carried by the ordinary snapshot are part of the
-same persisted configuration and use the same gate. No inventory-specific
-permission exists.
+inventory administration values and Easter egg frequency use the same edit
+gate, with no field-specific permission.
 
 Reading server configuration is not an edit and does not require that level.
 Every authenticated player may request the server configuration snapshot and the

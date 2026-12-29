@@ -13,6 +13,7 @@ import nx.pingwheel.common.config.PlayerInfoMode;
 import nx.pingwheel.common.config.TeamColorMode;
 import nx.pingwheel.common.math.ScreenPos;
 import nx.pingwheel.common.render.DrawContext.PingIcon;
+import nx.pingwheel.common.render.MarkerHudFrame.EasterEggRow;
 import nx.pingwheel.common.render.MarkerHudFrame.PropertyRow;
 import nx.pingwheel.common.render.MarkerHudLayout.ItemSource;
 import nx.pingwheel.common.render.MarkerHudLayout.NameLine;
@@ -90,6 +91,12 @@ public class PingLocationRenderer {
 				@NotNull PropertyRow property = properties.get(row);
 				ctx.renderLabel(layout.font, Component.literal(property.property().text()), layout.extraY(row, name),
 					layout.extraTextScale, null, hud.propertyText(property), null);
+			}
+			@Nullable EasterEggRow egg = hud.easterEgg(ping);
+			if (egg != null) {
+				ctx.renderExtraLabel(layout.font, Component.translatable(egg.frame().translationKey()),
+					layout.extraY(egg.row(), name), layout.extraTextScale, WHITE,
+					egg.frame().fireworks() ? RocketTexture.current() : null, egg.frame());
 			}
 
 			final @Nullable Component displayName = author == null ? null : authorLabel(ping, config, author);

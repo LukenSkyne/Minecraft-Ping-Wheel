@@ -2,6 +2,7 @@ package nx.pingwheel.common.screen;
 
 import nx.pingwheel.common.config.ChannelMode;
 import nx.pingwheel.common.config.ConfigDefaults;
+import nx.pingwheel.common.config.EasterEggFrequency;
 import nx.pingwheel.common.config.ServerConfigSnapshot;
 import nx.pingwheel.common.config.ServerConfigUpdate;
 import nx.pingwheel.common.config.InventoryConfigValues;
@@ -9,6 +10,7 @@ import nx.pingwheel.common.config.InventoryConfigValues.Field;
 import nx.pingwheel.common.config.InventoryConfigValues.Value;
 import nx.pingwheel.common.config.InventorySizeScale;
 import nx.pingwheel.common.diagnostics.LoggingProfile;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,6 +41,7 @@ public final class ServerSettingsModel {
 	private LoggingProfile loggingProfile = ConfigDefaults.Server.LOGGING_PROFILE;
 	private boolean previewMonitorEnabled;
 	private boolean trackingMonitorEnabled;
+	private @NotNull EasterEggFrequency easterEggFrequency = ConfigDefaults.Server.EASTER_EGG_FREQUENCY;
 	private String msToRegenerate = "";
 	private String rateLimit = "";
 	private String syncDuration = "";
@@ -162,6 +165,16 @@ public final class ServerSettingsModel {
 	public void setTrackingMonitorEnabled(boolean enabled) {
 		if (!canEdit()) return;
 		trackingMonitorEnabled = enabled && loggingProfile == LoggingProfile.DEBUG;
+		recomputeDirtyFields();
+	}
+
+	public @NotNull EasterEggFrequency easterEggFrequency() {
+		return easterEggFrequency;
+	}
+
+	public void setEasterEggFrequency(@NotNull EasterEggFrequency frequency) {
+		if (!canEdit()) return;
+		easterEggFrequency = java.util.Objects.requireNonNull(frequency, "frequency");
 		recomputeDirtyFields();
 	}
 
@@ -599,7 +612,8 @@ public final class ServerSettingsModel {
 			budgetDelayNotificationsEnabled,
 			loggingProfile,
 			previewMonitorEnabled,
-			trackingMonitorEnabled));
+			trackingMonitorEnabled,
+			easterEggFrequency));
 	}
 
 	public void markClean() {
@@ -614,6 +628,7 @@ public final class ServerSettingsModel {
 			? ConfigDefaults.Server.LOGGING_PROFILE : authoritative.loggingProfile();
 		previewMonitorEnabled = authoritative.previewMonitorEnabled();
 		trackingMonitorEnabled = authoritative.trackingMonitorEnabled();
+		easterEggFrequency = java.util.Objects.requireNonNull(authoritative.easterEggFrequency());
 		msToRegenerate = Integer.toString(authoritative.msToRegenerate());
 		rateLimit = Integer.toString(authoritative.rateLimit());
 		syncDuration = Integer.toString(authoritative.syncDuration());
@@ -632,6 +647,7 @@ public final class ServerSettingsModel {
 		loggingProfile = ConfigDefaults.Server.LOGGING_PROFILE;
 		previewMonitorEnabled = false;
 		trackingMonitorEnabled = false;
+		easterEggFrequency = ConfigDefaults.Server.EASTER_EGG_FREQUENCY;
 		msToRegenerate = "";
 		rateLimit = "";
 		syncDuration = "";
@@ -667,6 +683,9 @@ public final class ServerSettingsModel {
 		}
 		if (trackingMonitorEnabled != authoritative.trackingMonitorEnabled()) {
 			fields |= ServerConfigUpdate.TRACKING_MONITOR_ENABLED;
+		}
+		if (easterEggFrequency != authoritative.easterEggFrequency()) {
+			fields |= ServerConfigUpdate.EASTER_EGG_FREQUENCY;
 		}
 		if (!matchesAuthoritative(msToRegenerate, authoritative.msToRegenerate())) {
 			fields |= ServerConfigUpdate.MS_TO_REGENERATE;

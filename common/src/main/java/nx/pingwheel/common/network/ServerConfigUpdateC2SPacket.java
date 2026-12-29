@@ -4,6 +4,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import nx.pingwheel.common.config.ChannelMode;
 import nx.pingwheel.common.config.ConfigDefaults;
+import nx.pingwheel.common.config.EasterEggFrequency;
 import nx.pingwheel.common.config.ServerConfigUpdate;
 import nx.pingwheel.common.config.InventoryConfigValues;
 import nx.pingwheel.common.diagnostics.LoggingProfile;
@@ -25,11 +26,12 @@ public record ServerConfigUpdateC2SPacket(
 	boolean budgetDelayNotificationsEnabled,
 	@Nullable LoggingProfile loggingProfile,
 	boolean previewMonitorEnabled,
-	boolean trackingMonitorEnabled
+	boolean trackingMonitorEnabled,
+	@Nullable EasterEggFrequency easterEggFrequency
 ) implements IPacket {
 	public static final ResourceLocation PACKET_ID = ResourceLocation.fromNamespaceAndPath(
 		C2S_NAMESPACE,
-		"server-config-update-v5");
+		"server-config-update-v6");
 	public static final Type<ServerConfigUpdateC2SPacket> PACKET_TYPE = new Type<>(PACKET_ID);
 
 	/** Compatibility constructor for callers that do not edit sync duration. */
@@ -43,14 +45,14 @@ public record ServerConfigUpdateC2SPacket(
 			ConfigDefaults.Server.SYNC_DURATION);
 	}
 
-	/** Source compatibility only; v5 wire updates always contain the complete inventory block. */
+	/** Source compatibility only; wire updates always contain the complete inventory block. */
 	public ServerConfigUpdateC2SPacket(long changedFields, @Nullable ChannelMode defaultChannelMode,
 		boolean playerTrackingEnabled, int msToRegenerate, int rateLimit, int syncDuration) {
 		this(changedFields, defaultChannelMode, playerTrackingEnabled, msToRegenerate, rateLimit,
 			syncDuration, InventoryConfigValues.defaults());
 	}
 
-	/** Source compatibility only; the complete v5 wire shape includes the notice flag. */
+	/** Source compatibility only; the complete wire shape includes the notice flag. */
 	public ServerConfigUpdateC2SPacket(long changedFields, @Nullable ChannelMode defaultChannelMode,
 		boolean playerTrackingEnabled, int msToRegenerate, int rateLimit, int syncDuration,
 		@Nullable InventoryConfigValues inventory) {
@@ -58,14 +60,14 @@ public record ServerConfigUpdateC2SPacket(
 			syncDuration, inventory, ConfigDefaults.Server.BUDGET_DELAY_NOTIFICATIONS_ENABLED);
 	}
 
-	public ServerConfigUpdateC2SPacket(ServerConfigUpdate update) {
+	public ServerConfigUpdateC2SPacket(@NotNull ServerConfigUpdate update) {
 		this(update.changedFields(), update.defaultChannelMode(), update.playerTrackingEnabled(),
 			update.msToRegenerate(), update.rateLimit(), update.syncDuration(), update.inventory(),
 			update.budgetDelayNotificationsEnabled(), update.loggingProfile(),
-			update.previewMonitorEnabled(), update.trackingMonitorEnabled());
+			update.previewMonitorEnabled(), update.trackingMonitorEnabled(), update.easterEggFrequency());
 	}
 
-	/** Source compatibility only; the complete v5 wire shape always includes a profile. */
+	/** Source compatibility only; the complete wire shape always includes a profile. */
 	public ServerConfigUpdateC2SPacket(long changedFields, @Nullable ChannelMode defaultChannelMode,
 		boolean playerTrackingEnabled, int msToRegenerate, int rateLimit, int syncDuration,
 		@Nullable InventoryConfigValues inventory, boolean budgetDelayNotificationsEnabled) {
@@ -82,9 +84,10 @@ public record ServerConfigUpdateC2SPacket(
 	public static final int LOGGING_PROFILE = ServerConfigUpdate.LOGGING_PROFILE;
 	public static final long PREVIEW_MONITOR_ENABLED = ServerConfigUpdate.PREVIEW_MONITOR_ENABLED;
 	public static final long TRACKING_MONITOR_ENABLED = ServerConfigUpdate.TRACKING_MONITOR_ENABLED;
+	public static final long EASTER_EGG_FREQUENCY = ServerConfigUpdate.EASTER_EGG_FREQUENCY;
 	public static final long ALL_FIELDS = ServerConfigUpdate.ALL_FIELDS;
 
-	/** Source compatibility only; final v5 wire updates require both monitor flags. */
+	/** Source compatibility only; wire updates require both monitor flags. */
 	public ServerConfigUpdateC2SPacket(long changedFields, @Nullable ChannelMode defaultChannelMode,
 		boolean playerTrackingEnabled, int msToRegenerate, int rateLimit, int syncDuration,
 		@Nullable InventoryConfigValues inventory, boolean budgetDelayNotificationsEnabled,
@@ -93,12 +96,22 @@ public record ServerConfigUpdateC2SPacket(
 			syncDuration, inventory, budgetDelayNotificationsEnabled, loggingProfile, false, false);
 	}
 
+	/** Source compatibility only; wire updates require a frequency tag. */
+	public ServerConfigUpdateC2SPacket(long changedFields, @Nullable ChannelMode defaultChannelMode,
+		boolean playerTrackingEnabled, int msToRegenerate, int rateLimit, int syncDuration,
+		@Nullable InventoryConfigValues inventory, boolean budgetDelayNotificationsEnabled,
+		@Nullable LoggingProfile loggingProfile, boolean previewMonitorEnabled, boolean trackingMonitorEnabled) {
+		this(changedFields, defaultChannelMode, playerTrackingEnabled, msToRegenerate, rateLimit,
+			syncDuration, inventory, budgetDelayNotificationsEnabled, loggingProfile,
+			previewMonitorEnabled, trackingMonitorEnabled, ConfigDefaults.Server.EASTER_EGG_FREQUENCY);
+	}
+
 	/** Invalid values are used only by safe-decoding fallback. */
 	public ServerConfigUpdateC2SPacket() {
 		this(0, null, false, -1, -1, -1, null);
 	}
 
-	public ServerConfigUpdateC2SPacket(FriendlyByteBuf buf) {
+	public ServerConfigUpdateC2SPacket(@NotNull FriendlyByteBuf buf) {
 		this(
 			ServerConfigVarNumbers.readLong(buf),
 			ServerConfigSnapshotS2CPacket.readChannelMode(buf),
@@ -110,11 +123,13 @@ public record ServerConfigUpdateC2SPacket(
 			ServerInventoryConfigCodec.readBoolean(buf),
 			LogProfileCodec.read(buf),
 			ServerInventoryConfigCodec.readBoolean(buf),
-			ServerInventoryConfigCodec.readFinalBoolean(buf));
+			ServerInventoryConfigCodec.readBoolean(buf),
+			EasterEggFrequencyCodec.read(buf));
+		ServerInventoryConfigCodec.requireEnd(buf);
 	}
 
 	@Override
-	public void write(FriendlyByteBuf buf) {
+	public void write(@NotNull FriendlyByteBuf buf) {
 		buf.writeVarLong(changedFields);
 		ServerConfigSnapshotS2CPacket.writeChannelMode(buf, defaultChannelMode);
 		buf.writeBoolean(playerTrackingEnabled);
@@ -126,25 +141,15 @@ public record ServerConfigUpdateC2SPacket(
 		LogProfileCodec.write(buf, loggingProfile);
 		buf.writeBoolean(previewMonitorEnabled);
 		buf.writeBoolean(trackingMonitorEnabled);
+		EasterEggFrequencyCodec.write(buf, easterEggFrequency);
 	}
 
 	@Override
 	public boolean isCorrupt() {
-		return !new ServerConfigUpdate(
-			changedFields,
-			defaultChannelMode,
-			playerTrackingEnabled,
-			msToRegenerate,
-			rateLimit,
-			syncDuration,
-			inventory,
-			budgetDelayNotificationsEnabled,
-			loggingProfile,
-			previewMonitorEnabled,
-			trackingMonitorEnabled).isValid();
+		return !update().isValid();
 	}
 
-	public ServerConfigUpdate update() {
+	public @NotNull ServerConfigUpdate update() {
 		return new ServerConfigUpdate(
 			changedFields,
 			defaultChannelMode,
@@ -156,7 +161,8 @@ public record ServerConfigUpdateC2SPacket(
 			budgetDelayNotificationsEnabled,
 			loggingProfile,
 			previewMonitorEnabled,
-			trackingMonitorEnabled);
+			trackingMonitorEnabled,
+			easterEggFrequency);
 	}
 
 	public long changedMask() {

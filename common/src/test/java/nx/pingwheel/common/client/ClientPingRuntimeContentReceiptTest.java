@@ -31,6 +31,7 @@ import net.minecraft.world.level.Level;
 import nx.pingwheel.common.CommonClient;
 import nx.pingwheel.common.chat.ContentChatComposer;
 import nx.pingwheel.common.chat.ContentChatTemplate;
+import nx.pingwheel.common.client.marker.ClientMarker;
 import nx.pingwheel.common.client.marker.MarkerOverlayState;
 import nx.pingwheel.common.client.marker.MarkerView;
 import nx.pingwheel.common.client.rate.ClientRateLimitPolicy;
@@ -43,6 +44,7 @@ import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.PingType;
 import nx.pingwheel.common.domain.PingTypeCatalog;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEgg;
 import nx.pingwheel.common.interaction.CapturedRay;
 import nx.pingwheel.common.interaction.InteractionToken;
 import nx.pingwheel.common.interaction.cancel.CancellationContext;
@@ -356,6 +358,57 @@ class ClientPingRuntimeContentReceiptTest {
 			assertFalse(text.contains("pingforit."), text);
 			f.assertNoSourceOrNetworkWork();
 		} finally { Language.inject(previous); }
+	}
+
+	@Test void firstAcceptedCreatedStartsPlaybackEvenWhenHiddenAndResetReplayCannotReplaceIt() {
+		@NotNull ClientConfig config = ClientConfig.HANDLER.getConfig();
+		boolean previous = config.isShowEasterEggs();
+		try {
+			config.setShowEasterEggs(false);
+			@NotNull Fixture f = new Fixture(400);
+			@NotNull MarkerSnapshot selected = new MarkerSnapshot(ID, SNAPSHOT.owner(), TARGET, SNAPSHOT.targetKey(),
+				SNAPSHOT.targetTypeId(), SNAPSHOT.pingTypeId(), SNAPSHOT.anchor(), 1, 201, EasterEgg.NEW_YEAR);
+			@NotNull PresentationReceiptContent receipt = inventoryReceipt(5, true, false);
+			f.nowMillis = 100;
+			f.created(1, selected, "Owner", receipt, healthOnly()); // Invalid inventory receipt: missing Basic name.
+			assertTrue(f.runtime.store().marker(ID).isEmpty());
+			f.nowMillis = 1700;
+			f.created(1, selected, "Owner", receipt, basic(false));
+			@NotNull ClientMarker first = f.runtime.store().marker(ID).orElseThrow();
+			assertEquals(EasterEgg.NEW_YEAR, first.easterEgg());
+			assertEquals(1700, first.easterEggStartedAtMillis());
+
+			f.nowMillis = 4800;
+			config.setShowEasterEggs(true);
+			f.created(1, selected, "Duplicate", receipt, basic(true));
+			assertSame(first, f.runtime.store().marker(ID).orElseThrow());
+			f.runtime.onPresentationPacket(wire(PresentationS2CPacket.reset(81, 2, Map.of())));
+			assertEquals(2, f.presentation.sessionView());
+			assertSame(first, f.runtime.store().marker(ID).orElseThrow());
+
+			@NotNull MarkerSnapshot conflict = new MarkerSnapshot(ID, selected.owner(), TARGET, selected.targetKey(),
+				selected.targetTypeId(), selected.pingTypeId(), selected.anchor(), 1, 201, EasterEgg.NONE);
+			@NotNull PresentationSection changed = new PresentationSection(BASIC, 1,
+				Map.of(PresentationBasic.NAME, new PresentationValue.Text("{\"text\":\"Changed\"}")), false);
+			f.created(2, conflict, "Conflict", inventoryReceipt(99, true, false), changed);
+			assertSame(first, f.runtime.store().marker(ID).orElseThrow());
+			assertEquals(basic(false).fields().get(PresentationBasic.NAME), f.presentation.view(ID).property(NAME));
+			assertNull(f.presentation.view(ID).property(HEALTH));
+			assertEquals(receipt.inventorySnapshot(), f.inventory.creationSnapshot(ID));
+
+			f.nowMillis = 12000;
+			f.created(2, selected, "Replay", receipt, basic(true));
+			assertNotNull(f.presentation.view(ID).property(HEALTH), "the conflict must not consume revision 2");
+			@NotNull ClientMarker replayed = f.runtime.store().marker(ID).orElseThrow();
+			assertEquals(EasterEgg.NEW_YEAR, replayed.easterEgg());
+			assertEquals(1700, replayed.easterEggStartedAtMillis());
+			assertNull(replayed.easterEgg().frameAt(f.nowMillis - replayed.easterEggStartedAtMillis()));
+			assertEquals(1, f.feedback.sounds.size());
+			assertEquals(1, f.feedback.content.size());
+			f.assertNoSourceOrNetworkWork();
+		} finally {
+			config.setShowEasterEggs(previous);
+		}
 	}
 
 	@Test void contradictoryCreationLaneRejectsBeforeAnyRuntimeOrBasicMutation() {
@@ -1415,6 +1468,7 @@ class ClientPingRuntimeContentReceiptTest {
   final ClientPresentation presentation = new ClientPresentation(sent::add, List.of(new ExtraAdapter()));
   final ClientInventory inventory = new ClientInventory(sent::add);
   final ClientPingRuntime runtime;
+  long nowMillis;
   Set<String> basicGranted = BASIC_FIELDS;
   Fixture(long visualDuration) { this(visualDuration, null); }
   Fixture(long visualDuration, ContentChatComposer.TemplateSource templates) {
@@ -1423,7 +1477,7 @@ class ClientPingRuntimeContentReceiptTest {
   Fixture(long visualDuration, ContentChatComposer.TemplateSource templates, boolean compatibleInventory) {
    feedback.templates = templates;
    runtime = ClientPingRuntime.createForInteraction((key, color) -> fail("unexpected local error"), sent::add,
-    ClientRateLimitPolicy.DEFAULT, () -> 0, target -> TargetValidation.valid(), access, presentation, inventory, null,
+    ClientRateLimitPolicy.DEFAULT, () -> nowMillis, target -> TargetValidation.valid(), access, presentation, inventory, null,
     localStore(ClientPingRuntime.FALLBACK_EXPIRY_GRACE_TICKS, visualDuration), feedback, PingInteractionLogger.noop());
    presentation.tick(true);
     runtime.onPresentationPacket(PresentationS2CPacket.offer(81, Map.of(BASIC, PresentationBasic.fields(),

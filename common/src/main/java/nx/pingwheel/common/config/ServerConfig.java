@@ -8,6 +8,7 @@ import lombok.ToString;
 import nx.pingwheel.common.core.ServerCore;
 import nx.pingwheel.common.diagnostics.LoggingProfile;
 import nx.pingwheel.common.presentation.PresentationSettings;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 @Getter
@@ -31,6 +32,15 @@ public class ServerConfig implements IConfig {
 	@Nullable LoggingProfile loggingProfile = ConfigDefaults.Server.LOGGING_PROFILE;
 	boolean previewMonitorEnabled = ConfigDefaults.Server.PREVIEW_MONITOR_ENABLED;
 	boolean trackingMonitorEnabled = ConfigDefaults.Server.TRACKING_MONITOR_ENABLED;
+	@Nullable EasterEggFrequency easterEggFrequency = ConfigDefaults.Server.EASTER_EGG_FREQUENCY;
+
+	public @NotNull EasterEggFrequency getEasterEggFrequency() {
+		return easterEggFrequency == null ? ConfigDefaults.Server.EASTER_EGG_FREQUENCY : easterEggFrequency;
+	}
+
+	public void setEasterEggFrequency(@Nullable EasterEggFrequency frequency) {
+		easterEggFrequency = frequency == null ? ConfigDefaults.Server.EASTER_EGG_FREQUENCY : frequency;
+	}
 
 	/** Returns a usable preference even before persisted nulls have been validated. */
 	public LoggingProfile getLoggingProfile() {
@@ -64,6 +74,7 @@ public class ServerConfig implements IConfig {
 
 	@Override
 	public void validate() {
+		easterEggFrequency = getEasterEggFrequency();
 		loggingProfile = getLoggingProfile();
 		normalizeMonitorEnabled();
 		if (presentation == null) presentation = PresentationSettings.serverDefaults();

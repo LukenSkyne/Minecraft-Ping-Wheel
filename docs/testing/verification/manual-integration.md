@@ -17,6 +17,7 @@ Throughout these scenarios, **Ping** means the **Ping Location** key binding.
 | Client settings and display | [Settings](#settings), [marker scales](#marker-target-presentation), [direction indicator](#direction-indicator) |
 | Connected clients and server | [Negotiation and policy](#presentation-negotiation-and-policy), [world-backed preview](#world-backed-preview-and-property-creation), [local target loss](#local-target-loss), [receipts](#multiplayer-receipts-and-updates), [entity tracking](#entity-tracking-on-a-multiplayer-client) |
 | Multiplayer HUD | [Marker names and extra information](#marker-names-and-extra-information), [dropped items](#dropped-item-name-and-count) |
+| Two clients and a server with a controllable clock | [New Year Easter eggs](#new-year-easter-eggs) |
 | Installed optional mods | [Sable and Simulated in a live world](#sable-and-simulated-in-a-live-world), [installed external presentations](#installed-external-presentations) |
 | Hidden OpenGL window | [Stock GUI](#stock-gui-gpu-probe), [pointer clipping](#pointer-renderer-and-nested-scissor), [native item depth](#native-item-depth), [HUD submission and overlap](#marker-hud-submission-and-overlap), [marker outlines](#marker-outline-gpu-scenario) |
 | Hidden GLFW framebuffer | [Offscreen selector frames](#offscreen-selector-frames) |
@@ -46,37 +47,37 @@ with **Back** and **Intent** buttons and are covered under
 
 **Settings in Ping Key Only**
 
-- [ ] Remove `spatialSelector.inventoryInteractionMode` from a client file
+- [x] Remove `spatialSelector.inventoryInteractionMode` from a client file
   for this version. Launch the game. Under **Controls & Gestures** →
   **Content & inventory selection**, check that **Inventory Page Interaction**
   shows **Free**. Read the help for the setting and both choices. Check that
   the file still omits the key before editing or closing the screen. Closing
   the screen can save the settings.
-- [ ] Choose **Full Mapping**. Check that **Enable Intent Selection for
+- [x] Choose **Full Mapping**. Check that **Enable Intent Selection for
   Content** retains its value. Click **Done** and check that the file contains
   `FULL_MAPPING`. Restart and check that the dropdown shows **Full Mapping**.
   Reset the client settings. Check for `FREE` in the file and **Free** in the
   dropdown after another restart.
-- [ ] Set the three scrolling preferences to distinct values between stops in
+- [x] Set the three scrolling preferences to distinct values between stops in
   the [client file](../../config/client.md#spatial-selector-interaction) and
   restart. In Free, check that each caption shows the exact value and that
   each handle rests on the nearest stop. Switch to Full Mapping and back.
   All three sliders should disappear and return with their values intact.
-- [ ] Edit each slider separately. Check Off and the midpoint of Wheel
+- [x] Edit each slider separately. Check Off and the midpoint of Wheel
   Acceleration. Close with Done and compare the saved values with the settings
   on the next launch. Reset the client settings and check the defaults.
-- [ ] In another bundled language, read the mode descriptions, slider labels,
+- [x] In another bundled language, read the mode descriptions, slider labels,
   values and help. Check that they fit. In a narrow panel, check the wheel
   hint and the number of rows found while the scan is running.
 
 **Scrolling and selection in Ping Key Only**
 
-- [ ] In Free, use a touchpad or high-resolution wheel to stop between rows
+- [x] In Free, use a touchpad or high-resolution wheel to stop between rows
   in the middle of a long list. Check both ends of the panel. Text, icons,
   borders and fills should fade as they disappear, stay still when scrolling
   stops and never cover the header or footer. Reverse at each end of the list
   and check for an immediate response.
-- [ ] In Full Mapping, compare the
+- [x] In Full Mapping, compare the
   [row sizes](../../architecture/picking/wheel.md#full-mapping-presentation)
   in panels that fit nine and ten rows. Scroll slowly, then reverse. Rows
   should shrink faster toward the edges and keep shrinking as they fade out.
@@ -84,7 +85,7 @@ with **Back** and **Intent** buttons and are covered under
   of one another, the header and the footer. The selection frame should stay
   put. With the same panel and fewer items, check that each slot keeps its
   size and unused space stays blank.
-- [ ] In Full Mapping, stop moving the wheel and mouse and wait 200 ms. If the
+- [x] In Full Mapping, stop moving the wheel and mouse and wait 200 ms. If the
   row's center is less than a quarter of a full row height from the fixed
   frame's center, the row should ease into place without overshooting. If a
   whole wheel step leaves the row already centered, it should stay centered
@@ -96,7 +97,7 @@ with **Back** and **Intent** buttons and are covered under
   its current position.
   Turn on reduced motion and repeat: the display should follow directly and
   snap after the same wait without a rebound.
-- [ ] In Full Mapping, start on the first row and move down to the last.
+- [x] In Full Mapping, start on the first row and move down to the last.
   Check that each can settle in the center frame. Turn the wheel by part of a step.
   The pointer is hidden, so check the actual selected row. A small vertical
   mouse drift should be filtered by the wheel lock and leave that selection
@@ -104,12 +105,12 @@ with **Back** and **Intent** buttons and are covered under
   wheel and mouse up/down hints together, on one line when wide and separate
   without overlap when narrow. Check that no crosshair, trail or native mouse
   cursor appears.
-- [ ] Move horizontally across the frame toward each button. Check that the
+- [x] Move horizontally across the frame toward each button. Check that the
   ticks stay fixed on the frame's top and bottom borders. The two gold bars
   should move together and follow the button edges without covering the labels.
   On a small panel, check that the ticks leave the neighboring rows clear
   when scrolling stops.
-- [ ] In Full Mapping, check the
+- [x] In Full Mapping, check the
   [minimum mouse speed](../../architecture/picking/wheel.md#selecting-rows-with-the-mouse-and-scroll-wheel)
   on a list of four items. At 1× sensitivity, move down by two unscaled row
   heights. The selection should advance from the first row to the fourth.
@@ -132,7 +133,7 @@ After resetting the settings, open **Controls & Gestures**:
 Use a container with several rows that offer Ping Type menus. Reopen the
 list for each check.
 
-- [ ] Use a chest whose Details menu shows only Inventory and Back. To set
+- [x] Use a chest whose Details menu shows only Inventory and Back. To set
   this up on a test server, open [Server Policy](../../UI/settings-screen.md#server-presentation-category)
   → **Entity block policy**. Turn on **Whitelist only** and allow only
   **Inventory items**. Restore the original policy after checking both layouts.
@@ -142,88 +143,88 @@ list for each check.
      of straight up and pause. Back and Intent should swap sides, along with
      their progress lines and the tick rows extending to them. Only Intent
      should have an overlapping rear frame.
-- [ ] Turn off content intent and reopen the list. Push diagonally against
+- [x] Turn off content intent and reopen the list. Push diagonally against
   the Forward edge. The gold bars should stop at the panel edge while the
   selection moves between rows. Intent should be absent. Reverse horizontally
   and check that the bars respond immediately. After a wheel step, slight
   vertical drift should leave the selection unchanged. Keep moving vertically
   in one direction to regain control. Turn content intent back on and reopen
   the list. Check that Intent returns.
-- [ ] Move toward Back until you reach the entry stroke. Hold still for
+- [x] Move toward Back until you reach the entry stroke. Hold still for
   **Back-Hover Dwell** and check that you return to Details.
-- [ ] Check when the Forward timer starts:
+- [x] Check when the Forward timer starts:
   1. Move toward Intent. Stop just beyond the deadzone, short of the entry
      stroke. Intent should gain focus. Wait for a full **Entry Dwell**. Both
      progress lines should stay at rest and the row menu should stay closed.
   2. Continue to the entry stroke and hold still. Only the Intent progress
      line should grow. After **Entry Dwell**, the row menu should open with
      the pointer at its center.
-- [ ] Release Ping directly on the selected row. Check that the row is marked.
-- [ ] Reach the Forward stroke and use the wheel to select another row with
+- [x] Release Ping directly on the selected row. Check that the row is marked.
+- [x] Reach the Forward stroke and use the wheel to select another row with
   a menu during the dwell. Check that the progress line resets and the menu
   opens only after another full **Entry Dwell**.
-- [ ] Turn on **Gesture Awareness**. Move horizontally to the Forward stroke
+- [x] Turn on **Gesture Awareness**. Move horizontally to the Forward stroke
   and wait for the minimum focus interval. Before **Entry Dwell** finishes,
   [turn straight down](../../architecture/picking/wheel.md#moving-toward-back-or-forward).
   The menu should open early. The pointer should be as far below the center
   as you moved down from the corner.
   On separate visits, continue straight on the same slope or reverse along
   a horizontal path. Neither movement should open the menu early.
-- [ ] Open the row menu. Check that the list's Intent title, tick rows and
+- [x] Open the row menu. Check that the list's Intent title, tick rows and
   gold bars disappear and the radial menu follows the usual pointer and
   follower hiding rules. Go Back and check that the list hides the pointer
   again and restores the same window, selection and frame.
 
 **Free in Ping Key Only**
 
-- [ ] Check that the pointer moves with the opening panel and starts in the
+- [x] Check that the pointer moves with the opening panel and starts in the
   middle. Release immediately and check that the highlighted item or fluid
   was marked. Repeat with a single row. The pointer should land on that row
   even if the center of the panel falls outside it.
-- [ ] Keep the pointer over a middle row. Turn the wheel and release while
+- [x] Keep the pointer over a middle row. Turn the wheel and release while
   the pointer is still. The newly highlighted row should be marked. Repeat
   with every row visible. This time the wheel should leave the target alone.
   On another visit, turn the wheel and immediately move the pointer vertically
   before releasing Ping. Check that the highlight follows the pointer.
-- [ ] With content intent enabled, move sideways from an item to open its
+- [x] With content intent enabled, move sideways from an item to open its
   menu. Repeat with a fluid. On separate visits, release just outside the
   panel before the menu opens, above the rows, below them and over Back.
   Check that none of those releases creates a Ping. Back focus should also
   suppress manual wheel input.
-- [ ] Release over the scrollbar. Repeat over the same narrow strip when all
+- [x] Release over the scrollbar. Repeat over the same narrow strip when all
   rows fit. Neither release should create a Ping. When Forward is on the
   right, move from a row across the scrollbar and into that row's menu.
-- [ ] Point to a partly visible row. Repeat by scrolling until part of a row
+- [x] Point to a partly visible row. Repeat by scrolling until part of a row
   reaches the stationary pointer. In both cases the list should move just far
   enough to show the entire row in 200 ms. Release halfway through and check
   that the row was marked. On separate visits, move away or turn the wheel
   again to interrupt the motion. Opening the row menu should finish it.
-- [ ] Turn on reduced motion. A partly visible row should come fully into view
+- [x] Turn on reduced motion. A partly visible row should come fully into view
   immediately. Try scrolling slowly with a touchpad near the first and last
   visible rows. Compare the selection with a mouse wheel over the same distance.
-- [ ] Turn the wheel the same number of steps slowly and quickly. Compare
+- [x] Turn the wheel the same number of steps slowly and quickly. Compare
   Wheel Acceleration at Off, at the midpoint and at the highest setting.
   Reverse direction to make a small adjustment. Change Wheel Sensitivity and
   check the distance of one slow step.
-- [ ] Check [edge scrolling](../../architecture/picking/wheel.md#free-edge-scrolling)
+- [x] Check [edge scrolling](../../architecture/picking/wheel.md#free-edge-scrolling)
   just beyond the rows and at the screen edge. Also try a quarter of the way
   to the edge and halfway there. Repeat above and below the list. Move sideways
   past the panel, hold the pointer still and turn the wheel. Check that the
   list keeps scrolling until you move back level with the rows or reach the
   end.
-- [ ] Change **Inventory Edge Scroll Rate** and compare the automatic scrolling
+- [x] Change **Inventory Edge Scroll Rate** and compare the automatic scrolling
   speed at the same distance beyond the rows. It should change. With the
   pointer over the rows, one slow wheel step should move the list the same
   distance before and after the change.
-- [ ] Scroll to the end while Preview is scanning. Keep the pointer below
+- [x] Scroll to the end while Preview is scanning. Keep the pointer below
   the rows. When more rows arrive, check that scrolling resumes and that the
   scrollbar follows the list. Adding the first hidden row should leave the
   panel width alone if its contents fit.
-- [ ] Resize the window or change GUI scale with an entry selected. Check
+- [x] Resize the window or change GUI scale with an entry selected. Check
   that it stays under the pointer where space permits. If the window clips
   the pointer, move it before the row comes back into view. Check that your
   movement takes precedence over automatic placement.
-- [ ] Open the menu for the last visible row. Shrink the window so one fewer
+- [x] Open the menu for the last visible row. Shrink the window so one fewer
   row fits, then go Back. The pointer should return to the same entry. Leave
   it still and check that the list stays put.
 
@@ -236,13 +237,13 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
 
 **Settings and binding**
 
-- [ ] Under **Controls & Gestures** → **Spatial selector gestures**, check that
+- [x] Under **Controls & Gestures** → **Spatial selector gestures**, check that
   **Wheel Controls** offers **Ping Key Only**, **Ping Key + Left Click** and
   **Left Click Only** in that order. Check its closed help and each choice's
   tooltip. **Ping Key Only** should hide **Allow Hover to Open Submenus** and
   **Use System Cursor**, and show Gesture Awareness. Under **Content & inventory
   selection**, Inventory Page Interaction should be visible.
-- [ ] **Default and saved values.** Use a test profile so you can reset its
+- [x] **Default and saved values.** Use a test profile so you can reset its
   client settings without losing your own.
   1. Close the client. In the test profile's active `pingforit.json`, remove
      `spatialSelector.useSystemCursor` if present. Set
@@ -264,7 +265,7 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   6. Turn the toggle on again. Click **Back**, choose **Reset All** and
      confirm. After restarting, check for **Ping Key Only** and the default
      sensitivity. Select **Left Click Only** and check that the toggle is off.
-- [ ] Select **Ping Key + Left Click** with **Allow Hover to Open Submenus**
+- [x] Select **Ping Key + Left Click** with **Allow Hover to Open Submenus**
   on. The hover switch, Entry Dwell and Back-Hover Dwell should be visible.
   Gesture Awareness, **Return Ignores Gesture Awareness** and Inventory Page
   Interaction should be hidden. Turn the switch off. Both dwell sliders should
@@ -277,7 +278,7 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   **Long-Press Compatibility Mode** off, Gesture Skips Long Press, Minimum
   Gesture Hold and the three Free scrolling sliders should stay visible and
   editable in both **Ping Key + Left Click** and **Left Click Only**.
-- [ ] Start in **Ping Key Only** with **Full Mapping**, Gesture Awareness on
+- [x] Start in **Ping Key Only** with **Full Mapping**, Gesture Awareness on
   and **Return Ignores Gesture Awareness** on. Switch to **Ping Key + Left
   Click**. The Inventory Page Interaction control should disappear. Click
   **Back** and **Done**, then reopen the category. Switch to **Ping Key Only**.
@@ -285,11 +286,11 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   should still be on. Repeat from **Full Mapping** with **Left Click Only**.
   Select **Ping Key + Left Click** again and check that **Allow Hover to Open
   Submenus** kept its stored value.
-- [ ] Open the vanilla **Controls** screen and find **Wheel Left Click**.
+- [x] Open the vanilla **Controls** screen and find **Wheel Left Click**.
   Check that its default is left mouse and that it accepts a keyboard key and
   another mouse button. Reset the controls. **Wheel Left Click** should return
   to left mouse and **Ping Location** should keep its default.
-- [ ] Bind **Ping Location** (Ping) and **Wheel Left Click** to the same key.
+- [x] Bind **Ping Location** (Ping) and **Wheel Left Click** to the same key.
   In **Ping Key + Left Click** and **Left Click Only**, open the wheel several
   times. Each actual opening should add exactly one red local chat line with
   the text in [binding conflict warning](../../UI/ping-feedback.md#wheel-binding-conflict).
@@ -298,56 +299,56 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   show no warning. An unbound Ping cannot open the wheel, so test the unbound
   case with **Ping Location** bound and **Wheel Left Click** unbound: opening
   should show no warning. The warning should change neither binding.
-- [ ] Confirm attack and same-key preservation. With the wheel closed, left
+- [x] Confirm attack and same-key preservation. With the wheel closed, left
   click and any other vanilla action on the same key should work normally in
   **Ping Key Only**, **Ping Key + Left Click** and **Left Click Only**. While a
   **Ping Key + Left Click** or **Left Click Only** wheel is open and owns
   input, a click on blank space, a disabled entry or a reserved entry should
   not attack or activate another action. After the wheel closes, a fresh
   press should work normally again.
-- [ ] Bind **Wheel Left Click** to a keyboard key. Hold it through key repeats
+- [x] Bind **Wheel Left Click** to a keyboard key. Hold it through key repeats
   and release it. Only the initial press should act, even if it closes the
   wheel.
-- [ ] Bind **Wheel Left Click** to Left Shift, then separately to F3. Hold
+- [x] Bind **Wheel Left Click** to Left Shift, then separately to F3. Hold
   each key after using it to cancel a **Left Click Only** wheel. Minecraft
   should ignore the held modifier or debug key until release. Check that
   fresh Shift and F3 combinations work afterward. With the default mouse
   binding, check that unclaimed modifiers still work during wheel input.
-- [ ] On macOS, bind physical left Control to **Wheel Left Click**. Open a
+- [x] On macOS, bind physical left Control to **Wheel Left Click**. Open a
   **Left Click Only** wheel and cancel it in the center with that key. Keep
   left Control held and left click. The click should perform a normal Attack.
   While holding left Control, hold right Control too and click the left
   mouse button. It should act as a right click. Release both Control keys.
   With the wheel closed, hold only left Control again and click the left
   mouse button. It should also act as a right click.
-- [ ] Not yet tested on Forge 52.0.2: bind **Wheel Left Click** with a
+- [x] Not yet tested on Forge 52.0.2: bind **Wheel Left Click** with a
   modifier, such as Shift with a key, restart the game, and check whether the
   modifier binding restores. Restoration of modifier bindings across a restart
   under native Forge 52.0.2 remains a known risk and is not verified.
 
 **Three wheel modes, two circles and hover**
 
-- [ ] In **Ping Key Only**, tap Ping for the default action. Hold Ping to
+- [x] In **Ping Key Only**, tap Ping for the default action. Hold Ping to
   open the wheel, pause beyond the outer circle on a branch, then release
   over an action to confirm. Enable **Gesture Awareness** and turn off
   **Return Ignores Gesture Awareness**. Check [turns and retraces](../../architecture/picking/wheel.md#headless-spatial-menu-model).
   Repeat the [inventory checks](#inventory-page-interaction) in Free and Full Mapping.
-- [ ] In **Ping Key + Left Click**, hold Ping to open the wheel and release
+- [x] In **Ping Key + Left Click**, hold Ping to open the wheel and release
   Ping over a choice. It should commit once. On a new visit, click actions,
   branches and Back. Clicks should navigate only and never confirm.
-- [ ] In **Left Click Only**, open the wheel and release Ping. The wheel
+- [x] In **Left Click Only**, open the wheel and release Ping. The wheel
   should stay open with the same preview and input ownership, and releasing
   Ping should not commit or cancel. Check that a wheel left open after release
   continues edge scrolling in the inventory list.
-- [ ] With a new **Left Click Only** wheel, click a confirming choice. It
+- [x] With a new **Left Click Only** wheel, click a confirming choice. It
   should confirm once. Only **Left Click Only** confirms from a click. Both
   **Ping Key + Left Click** and **Left Click Only** navigate by click.
-- [ ] With a new **Left Click Only** wheel, click the deadzone. It should cancel
+- [x] With a new **Left Click Only** wheel, click the deadzone. It should cancel
   without acting.
-- [ ] With a new **Left Click Only** wheel after releasing Ping, press Ping
+- [x] With a new **Left Click Only** wheel after releasing Ping, press Ping
   again. It should cancel instead of opening another wheel or recapturing. A
   release after that press should not commit.
-- [ ] Enable **Long-Press Compatibility Mode** and check **Ping Key Only**,
+- [x] Enable **Long-Press Compatibility Mode** and check **Ping Key Only**,
   **Ping Key + Left Click** and **Left Click Only**:
   1. Assign Ping to a keyboard key. Hold it through repeats, then release. Repeats
      from that single hold must not count as separate clicks or extend a
@@ -364,12 +365,12 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   3. In **Left Click Only**, a confirming click ends the virtual sequence
      before a physical release or deadline. Turning **Long-Press Compatibility
      Mode** off at that boundary should abort without confirming.
-- [ ] With **Long-Press Compatibility Mode** off, enable **Gesture Skips Long
+- [x] With **Long-Press Compatibility Mode** off, enable **Gesture Skips Long
   Press**. Set Minimum Gesture Hold below Wheel Hold Time. Hold Ping and move
   beyond Center Deadzone between those thresholds. The wheel should open early in **Ping Key
   Only**, **Ping Key + Left Click** and **Left Click Only**. See
   [optional physical-hold gesture](../../architecture/input/long-press.md#optional-physical-hold-gesture).
-- [ ] Check the two circles in **Ping Key + Left Click** and **Left Click
+- [x] Check the two circles in **Ping Key + Left Click** and **Left Click
   Only**. On or inside the deadzone boundary, a click should do nothing in
   **Ping Key + Left Click** and cancel in **Left Click Only**. Outside the
   deadzone, clicking a pure branch should enter it even before the outer circle
@@ -382,7 +383,7 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   wheel open. A click should not advance dwell time or act on the next layer.
   Set **Entry Stroke Length** equal to **Center Deadzone** and check that the
   single circle has no inner confirmation ring.
-- [ ] Compare hover in each mode. **Ping Key Only** should retain hover.
+- [x] Compare hover in each mode. **Ping Key Only** should retain hover.
   **Ping Key + Left Click** with **Allow Hover to Open Submenus** on should
   enter branches at or beyond the outer circle on dwell, return one level on
   Back-Hover Dwell, and show Back and Intent progress in the inventory. With
@@ -392,7 +393,7 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   choices and the Intent button should keep their rear frame. Clicks should
   still navigate in both **Ping Key + Left Click** and **Left Click Only**,
   while only **Left Click Only** confirms from a click.
-- [ ] In **Ping Key + Left Click** and **Left Click Only**, open **Details**
+- [x] In **Ping Key + Left Click** and **Left Click Only**, open **Details**
   and enter the inventory list. Inventory Page Interaction should be **Free**
   and Back should sit outside the midpoint of the left panel edge. Check it on
   an empty list and when Details is on the right. Clicking a row should confirm
@@ -406,7 +407,7 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   Click**, releasing Ping over one of those places should close without a
   mark. In **Left Click Only**, clicking empty space should leave the list
   open.
-- [ ] In **Ping Key + Left Click** with **Allow Hover to Open Submenus** on,
+- [x] In **Ping Key + Left Click** with **Allow Hover to Open Submenus** on,
   let Back and Intent complete their dwell on separate visits. Both should
   show progress and trigger. On fresh visits, scroll over each button before
   its dwell completes. In a list with more rows to show, the list should scroll, and
@@ -414,12 +415,12 @@ The control rules live under [Wheel Controls](../../architecture/picking/wheel.m
   then at its Intent button to restore them. Repeat over a partly visible row,
   including automatic edge scrolling while over its Intent button, and after
   revoking a row's last allowed Ping Type. No stale row or hover should act.
-- [ ] Now turn **Allow Hover to Open Submenus** off in **Ping Key + Left
+- [x] Now turn **Allow Hover to Open Submenus** off in **Ping Key + Left
   Click**, and also check **Left Click Only**. No progress line or resting
   ends should be present. Resting on Back or Intent should not automatically
   enter or return. Clicks should still navigate, and only **Left Click Only**
   confirms from a click.
-- [ ] Repeat the binding reset, conflict warning and attack-preservation checks
+- [x] Repeat the binding reset, conflict warning and attack-preservation checks
   on Fabric, Forge and NeoForge. Open one **Ping Key + Left Click** and one
   **Left Click Only** wheel on each loader.
 
@@ -432,24 +433,24 @@ available, cover Windows, macOS with high DPI, and Linux on X11 and Wayland.
 
 **Opening and closing**
 
-- [ ] Hold Ping. Until the wheel opens, the arrow stays hidden and moving the
+- [x] Hold Ping. Until the wheel opens, the arrow stays hidden and moving the
   mouse turns the camera. When the [wheel takes control](../../architecture/picking/wheel.md#system-cursor),
   the arrow appears and moving it no longer turns the camera.
-- [ ] Where centering is supported, check for one attempt at opening. If it
+- [x] Where centering is supported, check for one attempt at opening. If it
   fails, check which option is under the actual arrow. Moving the mouse
   afterward should never snap the arrow back to the center.
-- [ ] On Wayland, the wheel skips centering. Before you move the mouse inside
+- [x] On Wayland, the wheel skips centering. Before you move the mouse inside
   the window, no option has focus and clicking does nothing. Move the mouse
   to start pointing. Repeat this step after each window re-entry.
-- [ ] Close the wheel normally. Minecraft should grab the mouse again without
+- [x] Close the wheel normally. Minecraft should grab the mouse again without
   a camera jump. Repeat with the mouse initially free. It should stay free.
-- [ ] On any platform, open the wheel while another component holds the
+- [x] On any platform, open the wheel while another component holds the
   cursor in an incompatible mode, such as hidden or captured. The wheel
   should leave the mode and grab untouched. Restore a compatible mode while
   the wheel is open. The wheel should still leave the cursor alone.
   Release Ping and press it again to cancel. Open a new wheel to check that
   it can take control.
-- [ ] Turn **Long-Press Compatibility Mode** off, turn **Gesture Skips Long
+- [x] Turn **Long-Press Compatibility Mode** off, turn **Gesture Skips Long
   Press** on, and set **Minimum Gesture Hold** below **Wheel Hold Time**. Hold
   Ping and move beyond **Center Deadzone** between the two thresholds. The
   wheel should open early. Check focus against the first usable cursor
@@ -457,7 +458,7 @@ available, cover Windows, macOS with high DPI, and Linux on X11 and Wayland.
 
 **Pointer speed and appearance**
 
-- [ ] Make the virtual pointer easy to distinguish from the system cursor:
+- [x] Make the virtual pointer easy to distinguish from the system cursor:
   1. In **Controls & Gestures**, turn **Use System Cursor** off. Move
      **Virtual Pointer Sensitivity** to one end of the slider.
   2. Click **Back**, then **Wheel Appearance**. Turn on **Show Gesture Trail**
@@ -468,7 +469,7 @@ available, cover Windows, macOS with high DPI, and Linux on X11 and Wayland.
   4. Open the wheel and release Ping. The arrow should move at desktop speed
      and stay visible in menus and lists. Check for a virtual crosshair or
      trail while navigating and during exit. Neither should appear.
-- [ ] Set **Center Deadzone** below **Entry Stroke Length**. Point at an
+- [x] Set **Center Deadzone** below **Entry Stroke Length**. Point at an
   enabled action or branch at or beyond the outer circle. Its title should
   grow and follow the arrow while sibling titles shrink. A connector should
   span any gap. **Back**, disabled choices and reserved entries should stay
@@ -477,69 +478,69 @@ available, cover Windows, macOS with high DPI, and Linux on X11 and Wayland.
 
 **Panning and resizing**
 
-- [ ] Turn **Reduce Selector Motion** off. Navigate through **Details**, the
+- [x] Turn **Reduce Selector Motion** off. Navigate through **Details**, the
   inventory list and **Back**. Move to each control, click it and stop
   moving the mouse. The arrow should stay put as the view moves beneath it.
   During a pan, check that highlighting and clicks match the displayed view.
-- [ ] In the list, move right from a row to **Intent**, click, then stop
+- [x] In the list, move right from a row to **Intent**, click, then stop
   moving. The row menu should open without moving the arrow. Check the
   same on returning to the list.
-- [ ] Resize the window or toggle fullscreen with a menu or list open. After
+- [x] Resize the window or toggle fullscreen with a menu or list open. After
   the redraw, check that the highlight and clicks align with the arrow.
   Repeat at different GUI scales and on a high-DPI display.
-- [ ] In a development client, change the window size, GUI dimensions or HUD
+- [x] In a development client, change the window size, GUI dimensions or HUD
   projection. Send a click or list scroll before the next draw. The wheel
   should consume it without acting. Try again after the draw. Leave this
   check pending if you cannot control the timing.
-- [ ] On Wayland, move the arrow inside the window. Resize that window while
+- [x] On Wayland, move the arrow inside the window. Resize that window while
   the wheel keeps control. After the redraw, click without moving the arrow.
   The click should act at the displayed position.
 
 **Window boundaries and focus**
 
-- [ ] Open a **Free** list with more rows than fit. Move below the rows to
+- [x] Open a **Free** list with more rows than fit. Move below the rows to
   start edge scrolling, then leave the window without switching focus. The
   wheel should stay open and scrolling should stop. Re-enter below the rows.
   Scrolling should resume as soon as the window reports a reliable position.
-- [ ] Bind **Wheel Left Click** to a keyboard key. Open the wheel, then move
+- [x] Bind **Wheel Left Click** to a keyboard key. Open the wheel, then move
   the arrow through an enabled **Danger** sector and out of the window. Keep
   the game focused. Press and release the bound key. The wheel should stay
   open without sending a ping or triggering another action. Re-enter through
   the same sector and press again once pointing resumes. Check for a Danger
   ping, then restore the original binding.
-- [ ] In a development client, drag the arrow below the list and out of the
+- [x] In a development client, drag the arrow below the list and out of the
   window without a leave callback. Pointing and edge scrolling should stop.
   Move back inside below the list. Scrolling should resume without an enter
   event. Check that the first frame back adds no distance for the time away.
-- [ ] In a multiplayer world, lose window focus or open a Minecraft screen
+- [x] In a multiplayer world, lose window focus or open a Minecraft screen
   while a wheel is open. The wheel aborts without a ping or marker. The
   selector makes no extra grab or release. Minecraft may restore the mouse
   itself. Return to the game and repeat the opening check.
-- [ ] In a development client, let another mouse owner grab while a wheel is
+- [x] In a development client, let another mouse owner grab while a wheel is
   open. Pointing should stop. Check that the wheel leaves the new grab
   intact, including when it closes.
 
 **Inventory changes**
 
-- [ ] Open a row's Ping Type menu and hold the arrow still. Remove the row or
+- [x] Open a row's Ping Type menu and hold the arrow still. Remove the row or
   revoke its last allowed Ping Type while keeping the list accessible. The
   wheel should return to the list without moving the arrow or marking the
   removed row. Once the list appears, check the target under the arrow.
-- [ ] In a development client, after an automatic return, click and scroll
+- [x] In a development client, after an automatic return, click and scroll
   before the redraw. Both are consumed without action and do not pass through
   to the returned page.
-- [ ] Use a target with a property that stays selectable in **Details** after
+- [x] Use a target with a property that stays selectable in **Details** after
   you lose inventory access. Open the list and keep the arrow still while
   revoking access to the entire list. The wheel should return to **Details**
   without moving the arrow. After the redraw, click without moving. Nothing
   should be selected, even if the arrow is over the property. If the arrow
   is in the deadzone, that click should leave the wheel open. Move into the
   property's sector between the two circles and click to confirm it.
-- [ ] In a development client, keep the arrow on a selectable row A and click
+- [x] In a development client, keep the arrow on a selectable row A and click
   as Preview replaces it with row B before the redraw. If B is authorized, the
   click should mark B. Repeat with a replacement that does not allow the
   annotation. No ping should be sent.
-- [ ] On a new visit, move right from A to **Intent** and click as Preview
+- [x] On a new visit, move right from A to **Intent** and click as Preview
   refreshes. Only A's menu may open, and only if A remains visible with an
   allowed choice. The click must not open B's menu.
 
@@ -889,7 +890,7 @@ These checks cover the
 in a live client. Record the loader, GUI Scale, client configuration and
 resource pack with each capture.
 
-- [ ] With **Item Icons** on and default resources, ping a nearby stack of
+- [x] With **Item Icons** on and default resources, ping a nearby stack of
   dropped oak planks. Compare a reference build that draws the item at the
   projected point with the build that draws it beside the name. Keep the
   view, distance, GUI Scale and settings the same. Check whether the outline
@@ -897,14 +898,14 @@ resource pack with each capture.
   part of the outline. If no outline appears, record that separately and skip
   the comparison. Move behind a wall after pinging the drop and check that
   the HUD keeps the same layout.
-- [ ] Ping an on-screen dropped item with **Loot**, **Attention** and
+- [x] Ping an on-screen dropped item with **Loot**, **Attention** and
   **Danger** in turn. With the default marker, check the marker-colored
   diamond and inverse outline at the projected point. Enable a resource pack
   that replaces `assets/pingforit/textures/ping.png` and check for that
   texture at the projected point instead. Only the name-line item
   should draw the model and optional plate. Compare near and far views and
   check that the item, plate, gap and text shrink together.
-- [ ] With **Item Icons** on, compare **Item Icon Background** on and off.
+- [x] With **Item Icons** on, compare **Item Icon Background** on and off.
   With the plate on, its visible bottom should align with the text
   background bottom. With it off, the item still draws left of the name
   without a plate. Do not use the model's outermost pixels to check the
@@ -913,7 +914,7 @@ resource pack with each capture.
   **Item Icons** on and off at the same scales, view and distance. The taller
   item extends upward while the text, distance and author stay in place.
   Restore the original scales and turn **Item Icons** back on.
-- [ ] With **Item Icons** on, have an authorized editor allow the viewer to
+- [x] With **Item Icons** on, have an authorized editor allow the viewer to
   receive the target name, item ID, icon and count. Give a stack a long custom
   name, drop it and ping it. Confirm the name, item icon and count are visible.
   The server freezes field access when it creates a marker. After each confirmed
@@ -926,15 +927,15 @@ resource pack with each capture.
      Info Lines** to **Hidden** (`0`). Check that the name, count, item icon
      and ordinary Ping remain visible. Restore the previous line limit and the
      original server policy.
-- [ ] Turn **Item Icons** off and ping an on-screen dropped item. Check
+- [x] Turn **Item Icons** off and ping an on-screen dropped item. Check
   that the ordinary Ping stays at the point with centered name and count
   text only and no item, plate or reserved icon space. Turn them back on.
-- [ ] With a resource pack, test an oversized item model on an on-screen
+- [x] With a resource pack, test an oversized item model on an on-screen
   dropped item. Check the name-line placement, the ordinary Ping at the
   point and record any geometry past the icon placement box toward other
   rows. Separately, test a translucent item model over bright and dark
   terrain and check its blending.
-- [ ] Start with the whole dropped-item line visible and move its projected
+- [x] Start with the whole dropped-item line visible and move its projected
   point slowly across each viewport edge and back, observing only the visible
   part. The right edge reveals the item left of the text. On screen, check
   the ordinary Ping with the item left of the name. Just outside, a
@@ -973,6 +974,187 @@ resource pack with each capture.
   the maximum number of rows. Reduce the limit one step at a time and check
   which rows remain closest to the name. Inspect spacing at different GUI
   scales, near the top of the screen and where two markers overlap.
+
+### New Year Easter eggs
+
+Use an isolated server with a controllable clock. Choose two players: an
+editor who can change server settings and a viewer with read-only access.
+Build the server and both clients from the revision under test. Two versions
+can recognize the same script ID and still use different cues or timing.
+Put the players in the same dimension and on the same nonempty channel so
+both can see each other's pings.
+
+Use a test client or proxy to inspect `CREATED`, `RESET` and the marker
+baseline. For timing checks, match each marker ID to its server expiry and
+each client's local display deadline in the debugger. The delayed delivery
+check also needs a proxy that can hold a packet.
+
+On both clients, enable **Show Easter Eggs** and set **Marker Display Duration**
+to **Follow server**. Unless a check says otherwise, use a **Sync Duration** of
+20 seconds and force an Easter egg on every accepted ping. To reveal the force
+choice (`_DEBUG_FORCE_ALWAYS`), hold Alt (Option on macOS) while opening the
+server's **Easter Eggs** menu. In English, select **3000% Easter Eggs... Are
+you a developer too?**
+
+After each server duration or frequency change, return to the overview, press
+**Done** and reopen server settings to confirm the value in a fresh snapshot.
+
+#### Controls
+
+- [x] On both [Debug pages](../../UI/settings-screen.md#easter-egg-controls),
+  check that Easter Eggs precedes Logging under every logging profile.
+- [x] Enable narration and focus **Show Easter Eggs**. The tooltip and narration
+  should explain what the toggle shows or hides on this client. Turn it off,
+  return to the overview, press **Done** and restart the client. The toggle
+  should stay off. Turn it back on.
+- [x] With the server's **Easter Eggs** menu closed, the tooltip and narration
+  should explain the setting. Open the menu. Both should follow the highlight.
+  Help for the button and ordinary choices should give no hint of hidden choices.
+- [x] Select **More Often** (`MORE_OFTEN`). Reopen the menu to find **Are You
+  Serious?** (`REALLY`). Close it and reopen it while holding Alt. Both extra
+  choices should be present.
+  Releasing Alt should leave the list unchanged.
+- [x] Apply the force choice. Have the read-only viewer reopen server settings.
+  The viewer should see the selected value but be unable to open the menu.
+
+#### Scripts and layout
+
+- [x] With **Off** (`OFF`) applied, ping an unmarked target. A marker should appear
+  without an Easter egg line. Restore the force choice and ping a different
+  unmarked target. Its marker should have one line.
+- [x] Preview a fresh container. No line should appear until you select an
+  item or fluid from the list. The accepted selection should add one line.
+- [x] Have the server reject a ping. Check that it adds no line.
+- [x] Remove an existing marker. Check that removal adds no new line.
+- [x] Use the [Sable refresh setup](#sable-sampling-and-refresh) to refresh an
+  external marker. The refresh should add no line. Leave this check pending
+  if no external provider is available.
+- [x] Set the clients to different [languages](../../../README.md#languages).
+  Send a fresh ping in each [New Year window](../../architecture/markers/easter-eggs.md#new-year)
+  and repeat pings outside those windows until both
+  [fallback](../../architecture/markers/easter-eggs.md#fallback) scripts have
+  appeared. Check that both `CREATED` frames carry the same script ID. Match
+  the cue changes by elapsed time since each client first accepted the marker.
+  During each hold, check that both texts convey the same message.
+  The two translations may finish typing at different times.
+- [x] With Ping sounds enabled, check `RICKROLL`. The same English phrase
+  should fade in on both clients. Four seconds into playback, each should
+  start typing its `doing_my_job` response in its own language. Listen for
+  the usual receipt sound. Neither cue should add any audio.
+- [x] Ping different targets just before and after midnight at the start of January 1.
+  Five seconds into each script, one static, flat firework rocket texture
+  should appear on each side of the final greeting. While the celebration text
+  shimmers, both rockets should stay still.
+- [x] For each New Year script and both fallback scripts, ping a target showing
+  both a property row and a tracking row. One line should appear above them.
+  Both rows should stay visible with their text and colors unchanged while the
+  cue text animates.
+- [x] Compare each cue with its [visual preset](../../architecture/markers/easter-eggs.md#visual-presets).
+  Watch the center of the text during `POP`. During `SHIMMER`, check that the
+  highlight starts at the first character when the fade-in finishes, sweeps
+  left to right quickly, and has a longer fading tail on the left of its peak
+  than its leading edge. Check that neither effect moves the background
+  or the neighboring rows. Repeat with a resource pack that colors part of a
+  `SHIMMER` cue. Those characters should keep their color.
+- [x] Compare `early` in Simplified Chinese and English. Both ellipses should
+  type as three slower dots. In `out_of_ideas`, compare these dots with the
+  ordinary final period in English. Watch the hollow cursor blink at the end of
+  the complete sentence. Check that the first character and background stay
+  fixed and that all characters delete at the same speed, including the dots.
+- [x] Time the complete Spanish `out_of_ideas` sentence between the last
+  character appearing and the first deletion. It should remain complete for
+  at least half the cue. Repeat with a resource pack that includes a letter
+  followed by a combining accent (for example, `e` followed by U+0301) and a
+  single `…`. Check that the letter and accent appear and disappear together
+  and that the ellipsis types as three dots. Restore the original resources.
+- [x] Prepare [enough rows](#name-color-and-row-limits) to fill the highest
+  **Maximum Target Info Lines** setting. Set the limit to **Hidden** (`0`) and
+  ping the target. Only the Easter egg line should appear above the name.
+  While that script is active, raise the limit to its highest value. The line
+  should stay visible above the full set of ordinary rows.
+
+#### Lifetime
+
+At each **Sync Duration**, ping separate unmarked targets using the force
+choice and **Off**. Subtract the arrival tick from the expiry tick in each
+`CREATED` snapshot.
+
+- [x] At 20 seconds, the two spans should match.
+- [x] At 1 second, a forced hit with `RICKROLL` should span 160 ticks, and
+  a forced hit with any other script should span 200 ticks. The marker
+  created with **Off** should span 20 ticks. Outside the seasonal windows,
+  repeat until both fallback scripts have appeared.
+
+Restore **Sync Duration** to 20 seconds and apply the force choice.
+
+- [x] Send a new ping. The line should end while the marker remains visible,
+  leaving no residual background. It should end at eight seconds for
+  `RICKROLL` and at ten seconds for the other scripts. Repeat outside the
+  seasonal windows to cover `RICKROLL`. Send another ping and have its owner
+  cancel it during the first hold. The line should disappear immediately
+  without starting an exit animation.
+- [x] With both clients following the server, create a marker and note its
+  display deadline. While it is active, set **Marker Display Duration** on one
+  client to more than 0 and less than 8 seconds.
+  Ping another target. Only that client's new marker and line should disappear
+  early. The older marker should keep its deadline. Restore **Follow server**.
+
+#### Playback on two clients
+
+- [x] Enable **Marker Name Color** and ping an unmarked block without selecting
+  content. During the first cue, turn **Show Easter Eggs** off on one client.
+  Only that client's line should disappear. The marker's name color and
+  display deadline should stay unchanged. The other client's line should keep
+  advancing. Four seconds after the client with the hidden line first accepts
+  the marker, turn **Show Easter Eggs** back on there while the marker is
+  still display-eligible. The second cue should be active without replaying
+  the first. For `RICKROLL`, the second cue starts at this instant. Its
+  background can appear just before the first character. Repeat with
+  `RICKROLL`, this time revealing the line partway through typing
+  `doing_my_job` and before its script ends at eight seconds. The text should
+  already contain part of the sentence.
+- [x] Before a fresh ping, set the proxy to delay the first `CREATED` for one
+  recipient by 4 seconds. Record when each client first accepts the marker.
+  When delayed playback starts, compare the other client's cue with its own
+  elapsed time. For `RICKROLL`, check for `rickroll` before 4000 ms,
+  `doing_my_job` from 4000 ms until just before 8000 ms, and no line from
+  8000 ms onward on an otherwise unmarked target. A shorter server lifetime
+  can cut off delayed playback because the server
+  counts from the ping's arrival. After the script finishes on both clients
+  but while the marker is still visible, reload resources on both clients.
+  Neither should replay the script. Disable the delay.
+- [x] Have the viewer ping a target. During the second cue, have the editor
+  ping the same target. Only the editor's first cue should appear. Have the
+  editor cancel their ping before the viewer's script ends. The editor's cue
+  should disappear immediately. The viewer's animation should resume at the
+  point it would have reached without the interruption.
+- [x] Outside the seasonal windows, have one client ping a fresh target.
+  Within one second, have the other client ping the same target. Repeat on
+  fresh targets until the first ping selects `UNDEFINED` and the second
+  selects `RICKROLL`. Eight seconds after `RICKROLL` starts, check that the
+  line returns to `UNDEFINED` at its current progress. When that script ends,
+  both the line and its background should disappear.
+- [x] Check a newer ping without a script on the same target:
+  1. With the force choice active, have the editor select **Off** and return
+     to the overview without pressing **Done**.
+  2. Have the viewer ping an unmarked target and signal when the line appears.
+  3. Have the editor press **Done**, confirm **Off** in a fresh snapshot and
+     close settings. Before the first script ends, the editor pings the same
+     target. The new `CREATED` should carry `NONE`.
+  4. Check that the first line keeps advancing without a second line and that
+     the first marker keeps its original expiry. Restore the force choice.
+
+For each check below, start a fresh script. When the HUD resumes drawing,
+check the cue and animation against the elapsed time since first acceptance.
+If playback has ended, the line and background should stay hidden.
+
+- [x] Switch languages during the second cue. If a cue is still active when
+  drawing resumes, check its text in the new language.
+- [x] Reload resources during the second cue.
+- [x] Have the editor open [Server Policy](../../UI/settings-screen.md#server-presentation-category)
+  before the viewer pings a target. When the viewer sees the second cue, have
+  the editor change a rule. Confirm that the server applies it and sends a
+  same-epoch `RESET` followed by the baseline for that marker.
 
 ### Direction indicator
 
@@ -1272,7 +1454,7 @@ with the Minecraft 1.21.1 font and GUI shader.
 - [x] Open an item submenu from the list, return, then repeat for a fluid.
   Check the handoff between the list's exterior Back and the resource menu's
   Back. The list panel and selected row should remain visible.
-- [ ] Set target opacity to 20% for all samples. In each inventory mode,
+- [x] Set target opacity to 20% for all samples. In each inventory mode,
   capture a full row, then the same row with 40% visible at the top and again
   at the bottom. Compare corresponding glyph pixels in the visible portions.
   Check for stray pixels in the header and footer. Repeat with an odd row

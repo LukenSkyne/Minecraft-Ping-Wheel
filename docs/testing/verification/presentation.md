@@ -11,12 +11,24 @@ client store or dispatching it through a loader.
 | Test | Inputs and observations |
 | --- | --- |
 | `PresentationCoreTest` | Checks selector matching, section bounds and revision order. Clearing one adapter leaves the marker intact. Hard removal and eviction prevent a late update from restoring it. |
-| `PresentationPacketsV2Test` | Round-trips negotiation and marker frames. Rejects unsupported versions, duplicate property references and missing required fields. |
+| `PresentationPacketsV3Test` | Round-trips negotiation and marker frames. The decoded `CREATED` retains its default reference, grant and Basic section. |
 | `ClientPresentationTest` | Records the outgoing `HELLO` and applies `OFFER` and `RESET`. Checks epoch and view restrictions and distinguishes advertised metadata from a marker's own grant. |
+
+`PresentationPacketsV3Test` checks that both directions use version 3 and
+that the only client intents are `HELLO`, `CREATE` and `REMOVE`. It tests
+invalid inputs at two stages:
+
+- **Construction.** Duplicate property references in a `CREATE` request cause
+  an exception. The test also checks for corrupt packets with missing required
+  fields, including a `CREATED` without a default reference.
+- **Decoding.** Both decoders reject and drain frames with an older version,
+  a future version or a noncanonical encoding of version 3. The request decoder
+  also rejects a `CREATE` frame with an extra script byte at the end.
 
 The `registeredPresentationHello*` cases invoke registered `HELLO` handlers
 and control when queued work runs. These go beyond the separate
-[registration and identity checks](identity-authority.md).
+[registration and identity checks](identity-authority.md). `ModIdentityTest`
+pins the `presentation-v3` route IDs.
 
 | Loader and test | Observation at delivery |
 | --- | --- |
@@ -66,8 +78,16 @@ IDs rather than consulting a live tag manager.
 production `CREATED` and `WINNER` codecs. In the headless client store, the
 group key identifies the winner while the original physical hit remains
 available for the outline. Noncanonical keys, mismatched members, truncated
-frames and old versions fail decoding. See the
-[wire contract](../../architecture/network/protocol.md#presentation-snapshot-route-presentation-v2)
+frames and old versions fail decoding.
+
+In `CREATED`, the same test checks the script ID byte between the expiry tick
+and the owner name. For every defined script ID, including `NONE` and
+`RICKROLL`, re-encoding produces identical bytes and `encodedCreatedBodyBytes`
+includes the script byte. The decoder rejects and drains the frame if the ID is
+missing or unknown. `EasterEggTest` checks the mapping of every defined script
+ID and rejects unknown IDs.
+
+See the [wire contract](../../architecture/network/protocol.md#presentation-snapshot-route-presentation-v3)
 and [grouped receipt runtime coverage](#content-receipt-chat-and-pending-completion).
 
 ## Target content preview
@@ -95,7 +115,8 @@ See the [receipt lifecycle contract](../../architecture/rendering/names_chat.md#
 
 | Test | Inputs and observations |
 | --- | --- |
-| `PresentationReceiptContentTest`, `PresentationReceiptProjectorTest` | Check the descriptor codec and projection without a server. A default reference alone gives an ordinary receipt. One denied selection suppresses the whole property list. |
+| `PresentationReceiptContentTest` | Tests the descriptor codec without a server. The decoder rejects and drains a `CREATED` frame if the grant or descriptor is missing or a nested receipt field contains malformed UTF-8. |
+| `PresentationReceiptProjectorTest` | Projects receipts without a server. A default reference alone gives an ordinary receipt. One denied selection suppresses the whole property list. |
 | `PresentationServerReceiptTest` | Inspects the server's first message to a headless recipient. Checks which references survive and when a missing creation snapshot suppresses inventory content. |
 | `ContentChatComposerTest`, `ContentChatLocalizationTest` | Check composed components, phrase colors, quantities and the vocabulary and placeholders in bundled locales. |
 | `PendingContentChatControllerTest` | Supplies selected values separately and injects failing or reentrant callbacks. A partial selection cannot produce a message, and reentry cannot duplicate one. |
@@ -140,11 +161,29 @@ at zero. After setting it to one, the test reads 9 from the first projected
 Tracking row and 5 from the single chat message. It does not draw the row.
 `ClientInventoryLanesTest` checks acceptance against each marker's own grant.
 
-`InventoryCreationSnapshotPacketsTest` checks round trips and corrupt frames.
-Each loader's `EncodedCreatedTransportTest` injects final delivery to check
-encoded handoff, refusal and buffer ownership when sending throws. Fabric and
-NeoForge also exercise registered codecs in `PresentationPayloadRegistrationTest`.
+`InventoryCreationSnapshotPacketsTest` checks version 3 round trips and corrupt
+frames for items and fluids. The round trips for both lanes use `NEW_YEAR_LATE`.
+The grouped container and tank size checks use `NONE`.
+
+- The measured `CREATED` body size matches the number of bytes written. The
+  reported encoding workspace is at least that large.
+- The decoder rejects an all-zero input one byte over the body limit.
+- With invalid input, the writer throws before changing the destination buffer.
+
+`InventoryInitialPayloadTest` compares the envelope size bound with the encoded
+byte count. The packet with the larger grant decodes with script ID `UNDEFINED`.
 See [server snapshot and budget coverage](inventory.md#creation-snapshot-server-coverage).
+
+Each loader's `EncodedCreatedTransportTest` pairs a corrupt packet object with
+a valid encoded body. For both items and fluids, the loader hands off the
+caller's bytes. Decoding those bytes yields a snapshot with `RICKROLL`.
+Separate cases check refusal and confirm that the caller retains the buffer
+if sending throws. Fabric and NeoForge also exercise registered codecs in
+`PresentationPayloadRegistrationTest`.
+
+These headless checks leave live negotiation, mixed-version peers and delivery
+over a real connection unverified. The size and workspace checks compare byte
+counts. They do not measure runtime memory allocation or load.
 
 ### Frozen recipient content authorization coverage
 

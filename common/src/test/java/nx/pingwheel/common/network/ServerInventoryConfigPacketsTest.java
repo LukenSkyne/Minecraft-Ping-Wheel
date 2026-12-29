@@ -25,9 +25,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class ServerInventoryConfigPacketsTest {
 	@Test
 	void routesVersionTheWholeAdministrationTransaction() {
-		assertEquals("pingforit-c2s:server-config-request-v5", ServerConfigRequestC2SPacket.PACKET_ID.toString());
-		assertEquals("pingforit-c2s:server-config-update-v5", ServerConfigUpdateC2SPacket.PACKET_ID.toString());
-		assertEquals("pingforit-s2c:server-config-snapshot-v5", ServerConfigSnapshotS2CPacket.PACKET_ID.toString());
+		assertEquals("pingforit-c2s:server-config-request-v6", ServerConfigRequestC2SPacket.PACKET_ID.toString());
+		assertEquals("pingforit-c2s:server-config-update-v6", ServerConfigUpdateC2SPacket.PACKET_ID.toString());
+		assertEquals("pingforit-s2c:server-config-snapshot-v6", ServerConfigSnapshotS2CPacket.PACKET_ID.toString());
 	}
 
 	/** Static registration evidence, not a running-loader or mixed-peer transport test. */
@@ -52,6 +52,9 @@ class ServerInventoryConfigPacketsTest {
 			assertFalse(source.contains("server-config-request-v4"));
 			assertFalse(source.contains("server-config-update-v4"));
 			assertFalse(source.contains("server-config-snapshot-v4"));
+			assertFalse(source.contains("server-config-request-v5"));
+			assertFalse(source.contains("server-config-update-v5"));
+			assertFalse(source.contains("server-config-snapshot-v5"));
 		}
 	}
 
@@ -213,7 +216,7 @@ class ServerInventoryConfigPacketsTest {
 		writeTrailer(buf);
 		assertTrue(ServerConfigUpdateC2SPacket.readSafe(buf).isCorrupt());
 		buf.release();
-		var unknown = new ServerConfigUpdateC2SPacket(1L << 32, ChannelMode.AUTO, true, 0, 0, 7);
+		var unknown = new ServerConfigUpdateC2SPacket(1L << 33, ChannelMode.AUTO, true, 0, 0, 7);
 		assertTrue(roundTrip(unknown, ServerConfigUpdateC2SPacket::readSafe).isCorrupt());
 		assertTrue(new ServerConfigSnapshotS2CPacket(1, true, ChannelMode.AUTO, true, 0, 0, 7, null).isCorrupt());
 		assertTrue(new ServerConfigUpdateC2SPacket(1, ChannelMode.AUTO, true, 0, 0, 7, null).isCorrupt());
@@ -318,7 +321,8 @@ class ServerInventoryConfigPacketsTest {
 		buf.writeBoolean(true); // administrator notifications
 		buf.writeVarInt(0); // stable NORMAL tag, independent of the production codec
 		buf.writeBoolean(false); // Preview monitor
-		buf.writeBoolean(false); // Tracking monitor, then exact end
+		buf.writeBoolean(false); // Tracking monitor
+		buf.writeVarInt(1); // stable SELDOM frequency tag, then exact end
 	}
 	private static FriendlyByteBuf updatePrefix(long mask) {
 		var buf = buffer();

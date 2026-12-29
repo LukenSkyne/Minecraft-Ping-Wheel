@@ -1,5 +1,6 @@
 package nx.pingwheel.common.marker;
 
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -11,6 +12,7 @@ import nx.pingwheel.common.domain.PingTypeCatalog;
 import nx.pingwheel.common.domain.Target;
 import nx.pingwheel.common.domain.TargetType;
 import nx.pingwheel.common.domain.TargetTypeCatalog;
+import nx.pingwheel.common.easteregg.EasterEgg;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -47,7 +49,8 @@ class MarkerSnapshotTest {
 		MarkerId id = new MarkerId(42L);
 		Target target = new Target.EntityTarget(OVERWORLD, UUID.randomUUID());
 		MarkerAnchor anchor = new MarkerAnchor(1.5, 64.0, -3.25);
-		ServerMarker marker = marker(id, target, type("entity"), ping("attention"), anchor, 100L, 300L);
+		@NotNull ServerMarker marker = marker(id, target, type("entity"), ping("attention"), anchor, 100L, 300L)
+			.withEasterEgg(EasterEgg.NEW_YEAR_EARLY);
 
 		MarkerSnapshot snapshot = MarkerSnapshot.from(marker);
 
@@ -59,6 +62,18 @@ class MarkerSnapshotTest {
 		assertEquals(anchor, snapshot.anchor());
 		assertEquals(100L, snapshot.arrivalTick());
 		assertEquals(300L, snapshot.expiresAtTick());
+		assertEquals(EasterEgg.NEW_YEAR_EARLY, snapshot.easterEgg());
+	}
+
+	@Test
+	void localConstructorsWithoutAScriptUseNoneButExplicitNullIsInvalid() {
+		@NotNull Target target = new Target.LocationTarget(OVERWORLD, 0, 0, 0);
+		@NotNull MarkerSnapshot local = snapshot(new MarkerId(1L), target, "location", "attention", 1L, 100L);
+		assertEquals(EasterEgg.NONE, local.easterEgg());
+		assertEquals(local, new MarkerSnapshot(local.id(), OWNER, target, local.targetKey(), "location", "attention",
+			local.anchor(), 1L, 100L));
+		assertThrows(NullPointerException.class, () -> new MarkerSnapshot(local.id(), OWNER, target, local.targetKey(),
+			"location", "attention", local.anchor(), 1L, 100L, null));
 	}
 
 	@Test

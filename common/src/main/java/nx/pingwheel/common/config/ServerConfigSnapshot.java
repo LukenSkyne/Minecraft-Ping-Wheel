@@ -20,7 +20,8 @@ public record ServerConfigSnapshot(
 	boolean budgetDelayNotificationsEnabled,
 	@Nullable LoggingProfile loggingProfile,
 	boolean previewMonitorEnabled,
-	boolean trackingMonitorEnabled
+	boolean trackingMonitorEnabled,
+	@Nullable EasterEggFrequency easterEggFrequency
 ) {
 	public ServerConfigSnapshot(
 		boolean canEdit,
@@ -64,7 +65,8 @@ public record ServerConfigSnapshot(
 			config.isBudgetDelayNotificationsEnabled(),
 			config.getLoggingProfile(),
 			config.getLoggingProfile() == LoggingProfile.DEBUG && config.isPreviewMonitorEnabled(),
-			config.getLoggingProfile() == LoggingProfile.DEBUG && config.isTrackingMonitorEnabled());
+			config.getLoggingProfile() == LoggingProfile.DEBUG && config.isTrackingMonitorEnabled(),
+			config.getEasterEggFrequency());
 	}
 
 	/** Source compatibility only; remote snapshots always include a logging profile. */
@@ -88,7 +90,8 @@ public record ServerConfigSnapshot(
 			budgetDelayNotificationsEnabled,
 			loggingProfile,
 			previewMonitorEnabled,
-			trackingMonitorEnabled);
+			trackingMonitorEnabled,
+			easterEggFrequency);
 	}
 
 	/** Source compatibility only; wire snapshots always carry both monitor flags. */
@@ -100,8 +103,20 @@ public record ServerConfigSnapshot(
 			syncDuration, inventory, budgetDelayNotificationsEnabled, loggingProfile, false, false);
 	}
 
+	/** Source compatibility only; wire snapshots always carry the frequency. */
+	public ServerConfigSnapshot(
+		boolean canEdit, @Nullable ChannelMode defaultChannelMode, boolean playerTrackingEnabled,
+		int msToRegenerate, int rateLimit, int syncDuration, @Nullable InventoryConfigValues inventory,
+		boolean budgetDelayNotificationsEnabled, @Nullable LoggingProfile loggingProfile,
+		boolean previewMonitorEnabled, boolean trackingMonitorEnabled) {
+		this(canEdit, defaultChannelMode, playerTrackingEnabled, msToRegenerate, rateLimit,
+			syncDuration, inventory, budgetDelayNotificationsEnabled, loggingProfile,
+			previewMonitorEnabled, trackingMonitorEnabled, ConfigDefaults.Server.EASTER_EGG_FREQUENCY);
+	}
+
 	public boolean isSafe() {
 		return defaultChannelMode != null
+			&& easterEggFrequency != null
 			&& loggingProfile != null
 			&& (loggingProfile == LoggingProfile.DEBUG || (!previewMonitorEnabled && !trackingMonitorEnabled))
 			&& msToRegenerate >= 0

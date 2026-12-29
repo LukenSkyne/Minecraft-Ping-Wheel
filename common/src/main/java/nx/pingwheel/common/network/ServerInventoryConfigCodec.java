@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import java.math.BigDecimal;
 import java.util.EnumMap;
 
-/** Fixed-shape v5 administration payload; boolean inventory leaves follow the legacy numeric block. */
+/** Fixed-shape administration payload; boolean inventory leaves follow the legacy numeric block. */
 final class ServerInventoryConfigCodec {
 	private ServerInventoryConfigCodec() {}
 
@@ -64,12 +64,6 @@ final class ServerInventoryConfigCodec {
 		int value = buf.readUnsignedByte();
 		if (value > 1) throw new IllegalArgumentException("invalid boolean");
 		return value == 1;
-	}
-
-	static boolean readFinalBoolean(FriendlyByteBuf buf) {
-		boolean value = readBoolean(buf);
-		requireEnd(buf);
-		return value;
 	}
 
 	static InventoryConfigValues readComplete(FriendlyByteBuf buf) {

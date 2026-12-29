@@ -34,6 +34,7 @@ public class ClientConfig implements IConfig {
 	@Nullable MonitorMetricSelections monitorMetrics = new MonitorMetricSelections();
 	int pingVolume = ConfigDefaults.Client.PING_VOLUME;
 	int pingDistance = ConfigDefaults.Client.PING_DISTANCE;
+	boolean showEasterEggs = ConfigDefaults.Client.SHOW_EASTER_EGGS;
 	boolean itemIconVisible = ConfigDefaults.Client.ITEM_ICON_VISIBLE;
 	boolean itemIconBackplateVisible = ConfigDefaults.Client.ITEM_ICON_BACKPLATE_VISIBLE;
 	/** Marker text coloring and retained target-name colors; additive preferences. */

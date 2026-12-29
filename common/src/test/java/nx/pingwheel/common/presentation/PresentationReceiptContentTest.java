@@ -7,16 +7,21 @@ import nx.pingwheel.common.domain.Target;
 import nx.pingwheel.common.marker.MarkerAnchor;
 import nx.pingwheel.common.marker.MarkerSnapshot;
 import nx.pingwheel.common.network.MarkerPacketCodec;
+import nx.pingwheel.common.network.PresentationGrantCodec;
 import nx.pingwheel.common.network.PresentationS2CPacket;
 import nx.pingwheel.common.presentation.inventory.InventoryCreationSnapshot;
 import nx.pingwheel.common.presentation.inventory.InventoryResourceKind;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -310,7 +315,15 @@ class PresentationReceiptContentTest {
 		var section = new PresentationSection(BASIC, 1,
 			Map.of(PresentationBasic.NAME, new PresentationValue.Text("Chest")), false);
 
-		FriendlyByteBuf buf = createdWithMalformedRecordPathKey(snapshot, section);
+		@NotNull FriendlyByteBuf buf = createdWithMetadata(snapshot, section, metadata -> {
+			PresentationGrantCodec.write(metadata, MarkerContentGrant.denied(null));
+			PresentationCodec.writeReceiptContent(metadata, PresentationReceiptContent.properties(
+				List.of(new PresentationPropertyRef(BASIC, PresentationBasic.BLOCK_STATE, List.of("k")))));
+			int keyByte = metadata.writerIndex() - 1;
+			assertEquals(1, metadata.getUnsignedByte(keyByte - 1));
+			assertEquals((byte) 'k', metadata.getByte(keyByte));
+			metadata.setByte(keyByte, 0xFF);
+		});
 		try {
 			var decoded = PresentationS2CPacket.readSafe(buf);
 
@@ -366,42 +379,43 @@ class PresentationReceiptContentTest {
 		}
 	}
 
-	@Test
-	void preDescriptorVersionThreeCreatedShapeIsRejectedWithoutShim() {
-		var snapshot = new MarkerSnapshot(new MarkerId(9L), UUID.randomUUID(),
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void createdRejectsMissingGrantOrDescriptorWithoutShim(boolean omitGrant) {
+		@NotNull MarkerSnapshot snapshot = new MarkerSnapshot(new MarkerId(9L), UUID.randomUUID(),
 			new Target.LocationTarget("minecraft:overworld", 1.5, 64.0, -2.5), "block", "attention",
 			new MarkerAnchor(1.5, 64.0, -2.5), 1L, 100L);
-		var section = new PresentationSection(BASIC, 1,
+		@NotNull PresentationSection section = new PresentationSection(BASIC, 1,
 			Map.of(PresentationBasic.NAME, new PresentationValue.Text("Chest")), false);
 
-		FriendlyByteBuf direct = versionThreeCreated(snapshot, section);
+		@NotNull FriendlyByteBuf frame = createdWithMetadata(snapshot, section, metadata -> {
+			if (omitGrant) PresentationCodec.writeReceiptContent(metadata, PresentationReceiptContent.whole());
+			else PresentationGrantCodec.write(metadata, MarkerContentGrant.denied(null));
+		});
 		try {
-			assertThrows(IllegalArgumentException.class, () -> new PresentationS2CPacket(direct));
+			assertThrows(IllegalArgumentException.class, () -> new PresentationS2CPacket(frame));
+			frame.readerIndex(0);
+			assertTrue(PresentationS2CPacket.readSafe(frame).isCorrupt());
+			assertEquals(0, frame.readableBytes());
 		} finally {
-			direct.release();
-		}
-
-		FriendlyByteBuf safe = versionThreeCreated(snapshot, section);
-		try {
-			assertTrue(PresentationS2CPacket.readSafe(safe).isCorrupt());
-			assertEquals(0, safe.readableBytes());
-		} finally {
-			safe.release();
+			frame.release();
 		}
 	}
 
-	/** The pre-descriptor wire shape: protocol three and the section bytes where the descriptor now lives. */
-	private static FriendlyByteBuf versionThreeCreated(MarkerSnapshot snapshot, PresentationSection section) {
-		FriendlyByteBuf buf = buffer();
+	/** Keep the current header, snapshot and framed Basic valid around the metadata under test. */
+	private static @NotNull FriendlyByteBuf createdWithMetadata(@NotNull MarkerSnapshot snapshot,
+		@NotNull PresentationSection section, @NotNull Consumer<@NotNull FriendlyByteBuf> writeMetadata) {
+		@NotNull FriendlyByteBuf buf = buffer();
 		buf.writeEnum(PresentationS2CPacket.Kind.CREATED);
-		buf.writeVarInt(3);
+		buf.writeVarInt(PresentationS2CPacket.VERSION);
 		buf.writeLong(41L);
 		buf.writeLong(2L);
 		buf.writeLong(5L);
 		MarkerPacketCodec.writeMarkerSnapshot(buf, snapshot);
 		MarkerPacketCodec.writeOwnerName(buf, "Owner");
 		PresentationCodec.writePropertyRef(buf, name());
-		PresentationCodec.write(buf, section);
+		writeMetadata.accept(buf);
+		buf.writeByteArray(PresentationS2CPacket.created(41L, 2L, 5L, snapshot, "Owner", name(), section).sectionBytes());
 		return buf;
 	}
 
@@ -445,37 +459,5 @@ class PresentationReceiptContentTest {
 	private static void writeRawUtf(FriendlyByteBuf buf, byte[] bytes) {
 		buf.writeVarInt(bytes.length);
 		buf.writeBytes(bytes);
-	}
-
-	/**
-	 * The current CREATED frame with a valid adapter and field but a one-byte invalid
-	 * record-path key: the key's declared UTF length stays one and its single byte
-	 * is 0xFF.
-	 */
-	private static FriendlyByteBuf createdWithMalformedRecordPathKey(MarkerSnapshot snapshot, PresentationSection section) {
-		FriendlyByteBuf receipt = buffer();
-		try {
-			PresentationCodec.writeReceiptContent(receipt, PresentationReceiptContent.properties(
-				List.of(new PresentationPropertyRef(BASIC, PresentationBasic.BLOCK_STATE, List.of("k")))));
-			int keyByte = receipt.writerIndex() - 1;
-			assertEquals(1, receipt.getUnsignedByte(keyByte - 1));
-			assertEquals((byte) 0x6B, receipt.getByte(keyByte));
-			receipt.setByte(keyByte, 0xFF);
-
-			FriendlyByteBuf buf = buffer();
-			buf.writeEnum(PresentationS2CPacket.Kind.CREATED);
-			buf.writeVarInt(PresentationS2CPacket.VERSION);
-			buf.writeLong(41L);
-			buf.writeLong(2L);
-			buf.writeLong(5L);
-			MarkerPacketCodec.writeMarkerSnapshot(buf, snapshot);
-			MarkerPacketCodec.writeOwnerName(buf, "Owner");
-			PresentationCodec.writePropertyRef(buf, name());
-			buf.writeBytes(receipt);
-			PresentationCodec.write(buf, section);
-			return buf;
-		} finally {
-			receipt.release();
-		}
 	}
 }

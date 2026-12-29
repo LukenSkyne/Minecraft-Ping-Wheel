@@ -22,8 +22,10 @@ import nx.pingwheel.forge.ForgeClient;
 import nx.pingwheel.forge.ForgeMain;
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEgg;
 import nx.pingwheel.common.marker.MarkerAnchor;
 import nx.pingwheel.common.marker.MarkerSnapshot;
+import nx.pingwheel.common.marker.TargetKey;
 import nx.pingwheel.common.network.PresentationS2CPacket;
 import nx.pingwheel.common.presentation.PresentationBasic;
 import nx.pingwheel.common.presentation.PresentationPropertyRef;
@@ -33,6 +35,7 @@ import nx.pingwheel.common.presentation.PresentationValue;
 import nx.pingwheel.common.presentation.inventory.InventoryCreationSnapshot;
 import nx.pingwheel.common.presentation.inventory.InventoryResourceKind;
 import nx.pingwheel.common.presentation.minecraft.InventoryCreationReceiptTransport.EncodedTransport;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -94,6 +97,7 @@ class EncodedCreatedTransportTest {
 					channel.receive(event); assertTrue(context.getPacketHandled());
 					PresentationS2CPacket decoded = received.getLast();
 					assertFalse(decoded.isCorrupt()); assertEquals(lane, decoded.content().inventorySnapshot().resourceKind());
+					assertEquals(EasterEgg.RICKROLL, decoded.snapshot().easterEgg());
 					assertEquals(5, decoded.content().inventorySnapshot().amount()); assertFalse(output.isReadable());
 				} finally { output.release(); body.release(); expected.release(); }
 			}
@@ -165,9 +169,10 @@ class EncodedCreatedTransportTest {
 	private static PresentationS2CPacket packet(InventoryResourceKind lane, long amount) {
 		return packet(lane, amount, 7);
 	}
-	private static PresentationS2CPacket packet(InventoryResourceKind lane, long amount, long epoch) {
-		Target target = new Target.BlockTarget("minecraft:overworld", 1, 64, 2, "minecraft:chest");
-		var marker = new MarkerSnapshot(new MarkerId(91), new UUID(1, 2), target, "block", "attention", new MarkerAnchor(1, 64, 2), 1, 100);
+	private static @NotNull PresentationS2CPacket packet(@NotNull InventoryResourceKind lane, long amount, long epoch) {
+		@NotNull Target target = new Target.BlockTarget("minecraft:overworld", 1, 64, 2, "minecraft:chest");
+		@NotNull MarkerSnapshot marker = new MarkerSnapshot(new MarkerId(91), new UUID(1, 2), target, TargetKey.from(target),
+			"block", "attention", new MarkerAnchor(1, 64, 2), 1, 201, EasterEgg.RICKROLL);
 		return PresentationS2CPacket.created(epoch, 3, 5, marker, "Owner", PresentationPropertyRef.root(PresentationBasic.ID, PresentationBasic.NAME),
 			PresentationReceiptContent.inventory(new InventoryCreationSnapshot(lane, "row", lane == InventoryResourceKind.ITEM ? "minecraft:stone" : "minecraft:water",
 				"Resource", null, amount, false, "request", false, true)),

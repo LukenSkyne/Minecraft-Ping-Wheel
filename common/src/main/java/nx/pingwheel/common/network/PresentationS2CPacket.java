@@ -43,7 +43,7 @@ public record PresentationS2CPacket(Kind kind, int protocol, long epoch, long vi
 	public static final int VERSION = PresentationC2SPacket.VERSION;
 	/** The shared clientbound custom-payload body bound every loader route observes. */
 	public static final int MAX_S2C_BODY_BYTES = 1048576;
-	public static final ResourceLocation PACKET_ID = ResourceLocation.fromNamespaceAndPath(S2C_NAMESPACE, "presentation-v2");
+	public static final @NotNull ResourceLocation PACKET_ID = ResourceLocation.fromNamespaceAndPath(S2C_NAMESPACE, "presentation-v" + VERSION);
 	public static final Type<PresentationS2CPacket> PACKET_TYPE = new Type<>(PACKET_ID);
 
 	public PresentationS2CPacket {
@@ -410,6 +410,7 @@ public record PresentationS2CPacket(Kind kind, int protocol, long epoch, long vi
 		int size = 1 + varIntSize(protocol) + 24 + 64 + targetBytes(snapshot.target())
 			+ targetKeyBytes(snapshot.targetKey()) + encodedUtfBytes(snapshot.targetTypeId(), MarkerPacketCodec.MAX_ID_LENGTH)
 			+ encodedUtfBytes(snapshot.pingTypeId(), MarkerPacketCodec.MAX_ID_LENGTH)
+			+ MarkerPacketCodec.EASTER_EGG_BYTES
 			+ encodedUtfBytes(ownerName, MarkerPacketCodec.MAX_OWNER_NAME_LENGTH)
 			+ propertyRefBytes(defaultRef) + PresentationGrantCodec.encodedSize(markerGrant)
 			+ PresentationCodec.receiptContentEncodedSize(content)

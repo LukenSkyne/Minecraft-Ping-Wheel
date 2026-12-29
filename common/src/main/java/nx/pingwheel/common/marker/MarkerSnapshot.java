@@ -5,6 +5,9 @@ import java.util.UUID;
 
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEgg;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.NotNullByDefault;
 
 /**
  * An immutable, server-authoritative snapshot of a {@link ServerMarker} as it
@@ -12,26 +15,35 @@ import nx.pingwheel.common.domain.Target;
  *
  * <p>The snapshot carries the marker id, the authoritative owner, the frozen
  * target identity, the resolved classification and selected presentation by
- * stable string id, the world-space anchor, and the server-side lifetime
- * ticks. No colors, display names, channels, or other client-supplied
+ * stable string id, the world-space anchor, the server-side lifetime ticks
+ * and the frozen Easter egg. No colors, display names, channels, or other client-supplied
  * presentation data are carried: the receiving client resolves presentation
  * from {@code targetTypeId}/{@code pingTypeId} against its own catalogs.
  */
+@NotNullByDefault
 public record MarkerSnapshot(
-	MarkerId id,
-	UUID owner,
-	Target target,
-	TargetKey targetKey,
-	String targetTypeId,
-	String pingTypeId,
-	MarkerAnchor anchor,
+	@NotNull MarkerId id,
+	@NotNull UUID owner,
+	@NotNull Target target,
+	@NotNull TargetKey targetKey,
+	@NotNull String targetTypeId,
+	@NotNull String pingTypeId,
+	@NotNull MarkerAnchor anchor,
 	long arrivalTick,
-	long expiresAtTick
+	long expiresAtTick,
+	@NotNull EasterEgg easterEgg
 ) {
 	/** Trusted local/fixture compatibility, never used by the wire reader. */
-	public MarkerSnapshot(MarkerId id, UUID owner, Target target, String targetTypeId, String pingTypeId,
-		MarkerAnchor anchor, long arrivalTick, long expiresAtTick) {
+	public MarkerSnapshot(@NotNull MarkerId id, @NotNull UUID owner, @NotNull Target target,
+		@NotNull String targetTypeId, @NotNull String pingTypeId, @NotNull MarkerAnchor anchor,
+		long arrivalTick, long expiresAtTick) {
 		this(id, owner, target, TargetKey.from(target), targetTypeId, pingTypeId, anchor, arrivalTick, expiresAtTick);
+	}
+
+	public MarkerSnapshot(@NotNull MarkerId id, @NotNull UUID owner, @NotNull Target target, @NotNull TargetKey targetKey,
+		@NotNull String targetTypeId, @NotNull String pingTypeId, @NotNull MarkerAnchor anchor,
+		long arrivalTick, long expiresAtTick) {
+		this(id, owner, target, targetKey, targetTypeId, pingTypeId, anchor, arrivalTick, expiresAtTick, EasterEgg.NONE);
 	}
 
 	public MarkerSnapshot {
@@ -39,6 +51,7 @@ public record MarkerSnapshot(
 		Objects.requireNonNull(owner, "owner");
 		Objects.requireNonNull(target, "target");
 		Objects.requireNonNull(anchor, "anchor");
+		Objects.requireNonNull(easterEgg, "easterEgg");
 		requireNonBlankId("targetTypeId", targetTypeId);
 		requireNonBlankId("pingTypeId", pingTypeId);
 		// A snapshot is committed marker state. This also rejects an external
@@ -58,7 +71,7 @@ public record MarkerSnapshot(
 	/**
 	 * Derives the wire snapshot for an authoritative {@link ServerMarker}.
 	 */
-	public static MarkerSnapshot from(ServerMarker marker) {
+	public static @NotNull MarkerSnapshot from(@NotNull ServerMarker marker) {
 		Objects.requireNonNull(marker, "marker");
 
 		return new MarkerSnapshot(
@@ -70,7 +83,8 @@ public record MarkerSnapshot(
 			marker.pingType().id(),
 			marker.anchor(),
 			marker.arrivalTick(),
-			marker.expiresAtTick()
+			marker.expiresAtTick(),
+			marker.easterEgg()
 		);
 	}
 

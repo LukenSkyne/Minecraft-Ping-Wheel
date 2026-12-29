@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import nx.pingwheel.common.config.ChannelMode;
 import nx.pingwheel.common.config.CooldownFeedbackMode;
 import nx.pingwheel.common.config.DirectionIndicatorPosition;
+import nx.pingwheel.common.config.EasterEggFrequency;
 import nx.pingwheel.common.config.EntityBlockRenderMode;
 import nx.pingwheel.common.config.InventoryInteractionMode;
 import nx.pingwheel.common.config.PlayerInfoMode;
@@ -281,6 +282,19 @@ class SettingsLocalizationCoverageTest {
 	}
 
 	@Test
+	void easterEggFrequencyChoiceLabelsAndHelpAreLocalizedInEveryLocale() throws IOException {
+		final @NotNull LanguageUtils text = LanguageUtils.settings(Setting.EASTER_EGG_FREQUENCY.id());
+		final @NotNull @Unmodifiable List<@NotNull String> suffixes = easterEggFrequencySuffixes();
+		for (@NotNull String locale : LOCALES) {
+			final @NotNull JsonObject root = read(locale);
+			assertDropdownHelp(root, locale, text, suffixes);
+			for (@NotNull String suffix : suffixes) {
+				assertLocalizedFormat(root, locale, text.path(suffix).getKey(), List.of());
+			}
+		}
+	}
+
+	@Test
 	void everyUsedUnitHasOneLocalizedValueAndAValidFormatInEveryLocale() throws IOException {
 		for (String locale : LOCALES) {
 			JsonObject root = read(locale);
@@ -387,6 +401,16 @@ class SettingsLocalizationCoverageTest {
 		ids.add("hidden");
 		ids.add("infinite");
 		return Set.copyOf(ids);
+	}
+
+	private static @NotNull @Unmodifiable List<@NotNull String> easterEggFrequencySuffixes() {
+		return java.util.Arrays.stream(EasterEggFrequency.values())
+			.map(SettingsLocalizationCoverageTest::easterEggFrequencySuffix)
+			.toList();
+	}
+
+	private static @NotNull String easterEggFrequencySuffix(@NotNull EasterEggFrequency frequency) {
+		return frequency.name().replaceFirst("^_", "").toLowerCase(Locale.ROOT);
 	}
 
 	private static String labelKey(Setting setting) {

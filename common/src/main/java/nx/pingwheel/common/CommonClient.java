@@ -344,13 +344,12 @@ public class CommonClient {
 	public void onRenderWorld(@NotNull WorldRenderContext ctx) {
 		GameContext.beginRenderEntityLookupFrame();
 		@Nullable ClientPingRuntime runtime = pingRuntime;
-		@NotNull @Unmodifiable List<@NotNull HudGroup> groups = MarkerOverlayState.INSTANCE.prepare(
-			ctx,
-			runtime == null ? null : runtime.store(),
-			runtime == null ? null : runtime.nameStore(),
-			runtime == null ? null : runtime.presentation(),
-			() -> { if (runtime != null) runtime.refreshPresentationDisplay(); });
-		if (runtime != null && runtime == pingRuntime) runtime.prepareInventoryTracking(ctx, groups);
+		if (runtime == null) {
+			MarkerOverlayState.INSTANCE.clear();
+		} else {
+			@NotNull @Unmodifiable List<@NotNull HudGroup> groups = runtime.prepareMarkerOverlay(ctx);
+			if (runtime == pingRuntime) runtime.prepareInventoryTracking(ctx, groups);
+		}
 		prepareEntityOutlines();
 		prepareBlockOutlines();
 

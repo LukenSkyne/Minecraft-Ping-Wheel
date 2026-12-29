@@ -15,6 +15,7 @@ import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.config.ClientConfigBounds;
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEgg.Frame;
 import nx.pingwheel.common.presentation.PresentationPropertyRef;
 import nx.pingwheel.common.presentation.client.HudProperty;
 import nx.pingwheel.common.render.InventoryTrackingRenderer.Line;
@@ -39,12 +40,15 @@ public final class MarkerHudFrame {
 	public record TrackingRow(@NotNull MarkerId sourceId, int markerArgb, @NotNull Line line) {}
 
 	@NotNullByDefault
+	record EasterEggRow(@NotNull Frame frame, int row) {}
+
+	@NotNullByDefault
 	private record Plan(@NotNull @Unmodifiable List<@NotNull PropertyRow> properties,
 		@Nullable PropertyRow itemName, @Nullable PropertyRow itemCount, boolean hasContent,
 		@Nullable Target matchedTarget, @Nullable ItemSource matchedDrop, int firstTrackingRow,
-		@NotNull @Unmodifiable List<@NotNull TrackingRow> trackingRows) {}
+		@NotNull @Unmodifiable List<@NotNull TrackingRow> trackingRows, @Nullable EasterEggRow easterEgg) {}
 
-	private static final @NotNull Plan NO_ROWS = new Plan(List.of(), null, null, false, null, null, 0, List.of());
+	private static final @NotNull Plan NO_ROWS = new Plan(List.of(), null, null, false, null, null, 0, List.of(), null);
 	private static final @NotNull MarkerHudFrame EMPTY = new MarkerHudFrame();
 	final @NotNull @Unmodifiable List<@NotNull MarkerView> views;
 	final @NotNull @Unmodifiable List<@NotNull MarkerLines> tracking;
@@ -53,7 +57,7 @@ public final class MarkerHudFrame {
 	private final @NotNull @Unmodifiable Map<@NotNull MarkerId, @NotNull Plan> byId;
 	private final boolean hasTrackingRows;
 	private final int limit;
-	private final boolean nameColor, contentColor, preserveColoredNames;
+	private final boolean nameColor, contentColor, preserveColoredNames, showEasterEggs;
 
 	public static @NotNull MarkerHudFrame capture(@NotNull @Unmodifiable List<@NotNull MarkerLines> tracking) {
 		@NotNull @Unmodifiable List<@NotNull MarkerView> views = MarkerOverlayState.INSTANCE.renderViews();
@@ -74,7 +78,7 @@ public final class MarkerHudFrame {
 		byId = Map.of();
 		hasTrackingRows = false;
 		limit = 0;
-		nameColor = contentColor = preserveColoredNames = false;
+		nameColor = contentColor = preserveColoredNames = showEasterEggs = false;
 	}
 
 	MarkerHudFrame(@NotNull @Unmodifiable List<@NotNull MarkerView> views,
@@ -92,6 +96,7 @@ public final class MarkerHudFrame {
 		nameColor = config.isMarkerNameColorEnabled();
 		contentColor = config.isMarkerContentColorEnabled();
 		preserveColoredNames = config.isPreserveColoredTargetNames();
+		showEasterEggs = config.isShowEasterEggs();
 		if (tracking.isEmpty() && sources.isEmpty()) {
 			byId = Map.of();
 			hasTrackingRows = false;
@@ -128,7 +133,9 @@ public final class MarkerHudFrame {
 		@Nullable PropertyRow first = null;
 		@Nullable PropertyRow itemName = null;
 		@Nullable PropertyRow itemCount = null;
+		@Nullable Frame egg = null;
 		for (@NotNull HudSource<@NotNull HudProperty> source : sources) {
+			if (showEasterEggs && egg == null) egg = source.easterEgg();
 			boolean primary = view != null && view.getId().equals(source.sourceId());
 			for (@NotNull HudProperty property : source.rows()) {
 				switch (property.placement()) {
@@ -152,7 +159,18 @@ public final class MarkerHudFrame {
 			hasContent |= !marker.sources().isEmpty();
 			start = propertyRows(properties.size());
 		}
-		return new Plan(properties, itemName, itemCount, hasContent, matchedTarget, drop, start, trackingRows(marker, start));
+		// Replacement affects only this frame's ordinary rows, never the name, count, color decision or live sources.
+		boolean replace = egg != null && egg.replacesInfo();
+		if (replace) {
+			properties = List.of();
+			start = 0;
+		}
+		@NotNull @Unmodifiable List<@NotNull TrackingRow> tracking = replace && matchedTarget != null
+			? List.of() : trackingRows(marker, start);
+		// Tracking paints later. Reserve exactly its allocated rows here, not the full limit or its overflow.
+		@Nullable EasterEggRow extra = egg == null ? null : new EasterEggRow(egg,
+			propertyRows(properties.size()) + (matchedTarget == null ? 0 : tracking.size()));
+		return new Plan(properties, itemName, itemCount, hasContent, matchedTarget, drop, start, tracking, extra);
 	}
 
 	/** Sources arrive newest first. Only an explicit selection can displace a neutral fallback. */
@@ -205,6 +223,10 @@ public final class MarkerHudFrame {
 
 	public @Nullable PropertyRow itemCount(@NotNull MarkerView view) {
 		return byId.getOrDefault(view.getId(), NO_ROWS).itemCount();
+	}
+
+	@Nullable EasterEggRow easterEgg(@NotNull MarkerView view) {
+		return byId.getOrDefault(view.getId(), NO_ROWS).easterEgg();
 	}
 
 	boolean hasItemCount(@NotNull MarkerLines marker) {

@@ -18,7 +18,10 @@ import net.minecraft.core.RegistryAccess;
 import nx.pingwheel.common.client.marker.ClientMarkerStore.HudGroup;
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEgg;
+import nx.pingwheel.common.easteregg.EasterEgg.Frame;
 import nx.pingwheel.common.interaction.cancel.WorldVector;
+import nx.pingwheel.common.interaction.state.InteractionTimeSource;
 import nx.pingwheel.common.name.ClientTargetNameDecoder;
 import nx.pingwheel.common.name.ClientTargetNameStore;
 import nx.pingwheel.common.name.TargetNameComposer;
@@ -112,10 +115,17 @@ public final class MarkerOverlayState {
 		prepare(ctx, store, nameStore, presentation, () -> {});
 	}
 
-	/** Returns the same groups for inventory preparation, or none if the whole frame failed. */
+	/** Standalone preparation for stores that use the system clock at receipt. */
 	public @NotNull @Unmodifiable List<@NotNull HudGroup> prepare(@Nullable WorldRenderContext ctx,
 		@Nullable ClientMarkerStore store, @Nullable ClientTargetNameStore nameStore,
 		@Nullable ClientPresentation presentation, @NotNull Runnable refreshNames) {
+		return prepare(ctx, store, nameStore, presentation, refreshNames, InteractionTimeSource.system());
+	}
+
+	/** Returns the same groups for inventory preparation, or none if the whole frame failed. */
+	public @NotNull @Unmodifiable List<@NotNull HudGroup> prepare(@Nullable WorldRenderContext ctx,
+		@Nullable ClientMarkerStore store, @Nullable ClientTargetNameStore nameStore,
+		@Nullable ClientPresentation presentation, @NotNull Runnable refreshNames, @NotNull InteractionTimeSource clock) {
 		invalidateFrame();
 		try {
 			refreshNames.run();
@@ -124,7 +134,7 @@ public final class MarkerOverlayState {
 				clear();
 				return List.of();
 			}
-			return prepareViews(store, nameStore, game.level.registryAccess(), game.level.dimension().location().toString(),
+			return prepareViews(store, nameStore, game.level.registryAccess(), game.level.dimension().location().toString(), clock,
 				(@NotNull MarkerId id, @NotNull MarkerView view) -> {
 					@NotNull PresentationView projection = presentation == null ? PresentationView.empty() : presentation.view(id);
 					view.replacePresentation(projection);
@@ -141,6 +151,13 @@ public final class MarkerOverlayState {
 	@NotNull @Unmodifiable List<@NotNull HudGroup> prepareViews(@NotNull ClientMarkerStore store,
 		@NotNull ClientTargetNameStore nameStore, @NotNull RegistryAccess registryAccess,
 		@NotNull String currentDimension, @NotNull BiConsumer<@NotNull MarkerId, @NotNull MarkerView> update) {
+		return prepareViews(store, nameStore, registryAccess, currentDimension, InteractionTimeSource.system(), update);
+	}
+
+	@NotNull @Unmodifiable List<@NotNull HudGroup> prepareViews(@NotNull ClientMarkerStore store,
+		@NotNull ClientTargetNameStore nameStore, @NotNull RegistryAccess registryAccess,
+		@NotNull String currentDimension, @NotNull InteractionTimeSource clock,
+		@NotNull BiConsumer<@NotNull MarkerId, @NotNull MarkerView> update) {
 		invalidateFrame();
 		// The store retains hidden synchronized records and stale records for
 		// packet/lifecycle handling. Only records inside their independent
@@ -176,6 +193,8 @@ public final class MarkerOverlayState {
 
 		@NotNull List<@NotNull MarkerView> sorted = new ArrayList<>(groups.size());
 		@NotNull Map<@NotNull MarkerId, @NotNull HudSource<@NotNull HudProperty>> prepared = new HashMap<>();
+		boolean sampledTime = false;
+		long nowMillis = 0;
 
 		// A provider can synchronously forget a marker during an update. Walk
 		// the frozen projection, not the live cache, and skip retired views.
@@ -188,8 +207,17 @@ public final class MarkerOverlayState {
 				syncName(id, view, registryAccess, nameStore);
 				if (view.getDimension().equals(currentDimension)) {
 					update.accept(id, view);
+					@Nullable Frame egg = null;
+					if (marker.easterEgg() != EasterEgg.NONE) {
+						// All sources in this frame share one instant, independent of the visual lifetime's tick clock.
+						if (!sampledTime) {
+							nowMillis = clock.nowMillis();
+							sampledTime = true;
+						}
+						egg = marker.easterEgg().frameAt(nowMillis - marker.easterEggStartedAtMillis());
+					}
 					@NotNull @Unmodifiable List<@NotNull HudProperty> rows = view.getPresentationLabels();
-					if (!rows.isEmpty()) prepared.put(id, new HudSource<>(id, view.getPingColor(), rows));
+					if (egg != null || !rows.isEmpty()) prepared.put(id, new HudSource<>(id, view.getPingColor(), rows, egg));
 				}
 				if (byPrimary.containsKey(id)) sorted.add(view);
 			} catch (@NotNull RuntimeException | LinkageError | AssertionError failure) {
@@ -271,7 +299,7 @@ public final class MarkerOverlayState {
 		return renderViews;
 	}
 
-	/** Nonempty candidates by primary, newest source first, independent of which marker won. */
+	/** Sources with property candidates or an active Easter egg, newest first, independent of which marker won. */
 	public @NotNull @Unmodifiable Map<@NotNull MarkerId,
 		@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>>> propertySources() {
 		return propertySources;

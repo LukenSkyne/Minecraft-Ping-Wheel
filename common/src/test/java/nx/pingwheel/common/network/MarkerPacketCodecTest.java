@@ -2,6 +2,7 @@ package nx.pingwheel.common.network;
 
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -465,12 +466,15 @@ class MarkerPacketCodecTest {
 		var buf = buffer();
 		MarkerPacketCodec.writeMarkerId(buf, new MarkerId(1L));
 		buf.writeUUID(UUID.randomUUID());
-		MarkerPacketCodec.writeTarget(buf, new Target.LocationTarget("minecraft:overworld", 0, 0, 0));
+		@NotNull Target target = new Target.LocationTarget("minecraft:overworld", 0, 0, 0);
+		MarkerPacketCodec.writeTarget(buf, target);
+		MarkerPacketCodec.writeTargetKey(buf, TargetKey.from(target));
 		MarkerPacketCodec.writeIdString(buf, " ");
 		MarkerPacketCodec.writeIdString(buf, "attention");
 		MarkerPacketCodec.writeMarkerAnchor(buf, new MarkerAnchor(0, 0, 0));
 		buf.writeLong(1L);
 		buf.writeLong(100L);
+		buf.writeByte(0);
 
 		assertThrows(IllegalArgumentException.class, () -> MarkerPacketCodec.readMarkerSnapshot(buf));
 	}

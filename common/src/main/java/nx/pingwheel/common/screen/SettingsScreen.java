@@ -38,6 +38,7 @@ import nx.pingwheel.common.config.ChannelMode;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.config.CooldownFeedbackMode;
 import nx.pingwheel.common.config.DirectionIndicatorPosition;
+import nx.pingwheel.common.config.EasterEggFrequency;
 import nx.pingwheel.common.config.EntityBlockRenderMode;
 import nx.pingwheel.common.config.EntryDwellScale;
 import nx.pingwheel.common.config.InventoryInteractionMode;
@@ -1139,6 +1140,9 @@ public class SettingsScreen extends OptionsSubScreen {
 	}
 
 	private AbstractWidget createSettingWidget(Setting setting) {
+		if (setting == Setting.EASTER_EGG_FREQUENCY) {
+			return this.createEasterEggFrequencyButton();
+		}
 		if (setting == Setting.SERVER_LOGGING_PROFILE) {
 			return this.createLoggingProfileButton(true);
 		}
@@ -1197,6 +1201,7 @@ public class SettingsScreen extends OptionsSubScreen {
 		final OptionInstance<?> option = switch (setting) {
 			case PING_DISTANCE -> this.getPingDistanceOption();
 			case MARKER_DISPLAY_DURATION -> this.getMarkerDisplayDurationOption();
+			case SHOW_EASTER_EGGS -> this.getShowEasterEggsOption();
 			case ITEM_ICON_VISIBLE -> this.getItemIconsVisibleOption();
 			case ITEM_ICON_BACKPLATE_VISIBLE -> this.getItemIconBackplateVisibleOption();
 			case MARKER_NAME_COLOR_ENABLED -> this.getMarkerNameColorEnabledOption();
@@ -2237,6 +2242,56 @@ public class SettingsScreen extends OptionsSubScreen {
 		return new SettingsDropdownButton<>(choice, this::openDropdown);
 	}
 
+	private @NotNull SettingsDropdownButton<@NotNull EasterEggFrequency> createEasterEggFrequencyButton() {
+		final @NotNull Setting setting = Setting.EASTER_EGG_FREQUENCY;
+		final @NotNull LanguageUtils text = LanguageUtils.settings(setting.id());
+		final @NotNull Function<@NotNull EasterEggFrequency, @NotNull Component> valueText =
+			(@NotNull EasterEggFrequency frequency) -> text.path(easterEggFrequencySuffix(frequency)).get();
+		final @NotNull Function<@NotNull EasterEggFrequency, @NotNull Tooltip> valueTooltip =
+			(@NotNull EasterEggFrequency frequency) ->
+				Tooltip.create(text.path(easterEggFrequencySuffix(frequency), "tooltip").get());
+		final @NotNull SettingsDropdownButton<@NotNull EasterEggFrequency> button = this.dropdown(
+			new SettingsChoice<@NotNull EasterEggFrequency>(
+				this.serverSettings::easterEggFrequency,
+				() -> this.easterEggFrequencyChoicesOnOpen(),
+				valueText,
+				(@NotNull EasterEggFrequency frequency) -> LanguageUtils.settings("format.name_value")
+					.get(text.get(), valueText.apply(frequency)),
+				Tooltip.create(text.path("tooltip").get()), valueTooltip,
+				this.serverSettings::setEasterEggFrequency));
+		button.active = this.serverSettings.canEdit();
+		return button;
+	}
+
+	/**
+	 * The hidden choices extend the ordinary list only for the state observed
+	 * at opening: REALLY follows the current MORE_OFTEN draft, while the debug
+	 * frequency follows a physical Alt/Option press independently.
+	 */
+	private @NotNull @Unmodifiable List<@NotNull EasterEggFrequency> easterEggFrequencyChoicesOnOpen() {
+		final @NotNull List<@NotNull EasterEggFrequency> choices = new ArrayList<>(5);
+		choices.add(EasterEggFrequency.OFF);
+		choices.add(EasterEggFrequency.SELDOM);
+		choices.add(EasterEggFrequency.MORE_OFTEN);
+		if (this.serverSettings.easterEggFrequency() == EasterEggFrequency.MORE_OFTEN) {
+			choices.add(EasterEggFrequency.REALLY);
+		}
+		if (Screen.hasAltDown()) {
+			choices.add(EasterEggFrequency._DEBUG_FORCE_ALWAYS);
+		}
+		return List.copyOf(choices);
+	}
+
+	private static @NotNull String easterEggFrequencySuffix(@NotNull EasterEggFrequency frequency) {
+		return switch (frequency) {
+			case OFF -> "off";
+			case SELDOM -> "seldom";
+			case MORE_OFTEN -> "more_often";
+			case REALLY -> "really";
+			case _DEBUG_FORCE_ALWAYS -> "debug_force_always";
+		};
+	}
+
 	private @NotNull SettingsDropdownButton<@NotNull LoggingProfile> createLoggingProfileButton(boolean server) {
 		final Setting setting = server ? Setting.SERVER_LOGGING_PROFILE : Setting.LOGGING_PROFILE;
 		final var text = LanguageUtils.settings(setting.id());
@@ -3072,6 +3127,15 @@ public class SettingsScreen extends OptionsSubScreen {
 			() -> text.path("tooltip").get(),
 			config::getEffectiveMarkerDisplayDuration,
 			config::setMarkerDisplayDuration);
+	}
+
+	private @NotNull OptionInstance<@NotNull Boolean> getShowEasterEggsOption() {
+		final @NotNull LanguageUtils text = LanguageUtils.settings(Setting.SHOW_EASTER_EGGS.id());
+		final @NotNull ClientConfig pageConfig = this.config;
+		return OptionUtils.ofBool(text.getKey(),
+			pageConfig::isShowEasterEggs,
+			pageConfig::setShowEasterEggs,
+			() -> text.path("tooltip").get());
 	}
 
 	private OptionInstance<Boolean> getItemIconsVisibleOption() {

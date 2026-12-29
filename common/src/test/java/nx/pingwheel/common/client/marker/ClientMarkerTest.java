@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEgg;
 import nx.pingwheel.common.marker.MarkerAnchor;
 import nx.pingwheel.common.marker.MarkerSnapshot;
 import nx.pingwheel.common.marker.TargetKey;
@@ -201,17 +202,19 @@ class ClientMarkerTest {
 		var state = ClientMarkerState.SYNCHRONIZED;
 
 		assertThrows(NullPointerException.class,
-			() -> new ClientMarker(null, OWNER, target, key, "location", "go_to", anchor, 1L, 100L, 0L, 100L, 100L, state, null));
+			() -> new ClientMarker(null, OWNER, target, key, "location", "go_to", anchor, 1L, 100L, 0L, 100L, 100L, state, null, EasterEgg.NONE, 0L));
 		assertThrows(NullPointerException.class,
-			() -> new ClientMarker(id, null, target, key, "location", "go_to", anchor, 1L, 100L, 0L, 100L, 100L, state, null));
+			() -> new ClientMarker(id, null, target, key, "location", "go_to", anchor, 1L, 100L, 0L, 100L, 100L, state, null, EasterEgg.NONE, 0L));
 		assertThrows(NullPointerException.class,
-			() -> new ClientMarker(id, OWNER, null, key, "location", "go_to", anchor, 1L, 100L, 0L, 100L, 100L, state, null));
+			() -> new ClientMarker(id, OWNER, null, key, "location", "go_to", anchor, 1L, 100L, 0L, 100L, 100L, state, null, EasterEgg.NONE, 0L));
 		assertThrows(NullPointerException.class,
-			() -> new ClientMarker(id, OWNER, target, key, null, "go_to", anchor, 1L, 100L, 0L, 100L, 100L, state, null));
+			() -> new ClientMarker(id, OWNER, target, key, null, "go_to", anchor, 1L, 100L, 0L, 100L, 100L, state, null, EasterEgg.NONE, 0L));
 		assertThrows(NullPointerException.class,
-			() -> new ClientMarker(id, OWNER, target, key, "location", null, anchor, 1L, 100L, 0L, 100L, 100L, state, null));
+			() -> new ClientMarker(id, OWNER, target, key, "location", null, anchor, 1L, 100L, 0L, 100L, 100L, state, null, EasterEgg.NONE, 0L));
 		assertThrows(NullPointerException.class,
-			() -> new ClientMarker(id, OWNER, target, key, "location", "go_to", null, 1L, 100L, 0L, 100L, 100L, state, null));
+			() -> new ClientMarker(id, OWNER, target, key, "location", "go_to", null, 1L, 100L, 0L, 100L, 100L, state, null, EasterEgg.NONE, 0L));
+		assertThrows(NullPointerException.class,
+			() -> new ClientMarker(id, OWNER, target, key, "location", "go_to", anchor, 1L, 100L, 0L, 100L, 100L, state, null, null, 0L));
 	}
 
 	@Test
@@ -220,10 +223,10 @@ class ClientMarkerTest {
 
 		assertThrows(IllegalArgumentException.class,
 			() -> new ClientMarker(new MarkerId(1L), OWNER, target, TargetKey.from(target), " ", "go_to",
-				new MarkerAnchor(0, 0, 0), 1L, 100L, 0L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null));
+				new MarkerAnchor(0, 0, 0), 1L, 100L, 0L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null, EasterEgg.NONE, 0L));
 		assertThrows(IllegalArgumentException.class,
 			() -> new ClientMarker(new MarkerId(1L), OWNER, target, TargetKey.from(target), "location", "",
-				new MarkerAnchor(0, 0, 0), 1L, 100L, 0L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null));
+				new MarkerAnchor(0, 0, 0), 1L, 100L, 0L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null, EasterEgg.NONE, 0L));
 	}
 
 	@Test
@@ -232,7 +235,7 @@ class ClientMarkerTest {
 
 		assertThrows(IllegalArgumentException.class,
 			() -> new ClientMarker(new MarkerId(1L), OWNER, target, TargetKey.from(target), "location", "go_to",
-				new MarkerAnchor(0, 0, 0), -1L, 100L, 0L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null));
+				new MarkerAnchor(0, 0, 0), -1L, 100L, 0L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null, EasterEgg.NONE, 0L));
 	}
 
 	@Test
@@ -241,10 +244,10 @@ class ClientMarkerTest {
 
 		assertThrows(IllegalArgumentException.class,
 			() -> new ClientMarker(new MarkerId(1L), OWNER, target, TargetKey.from(target), "location", "go_to",
-				new MarkerAnchor(0, 0, 0), 10L, 10L, 0L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null));
+				new MarkerAnchor(0, 0, 0), 10L, 10L, 0L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null, EasterEgg.NONE, 0L));
 		assertThrows(IllegalArgumentException.class,
 			() -> new ClientMarker(new MarkerId(1L), OWNER, target, TargetKey.from(target), "location", "go_to",
-				new MarkerAnchor(0, 0, 0), 10L, 5L, 0L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null));
+				new MarkerAnchor(0, 0, 0), 10L, 5L, 0L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null, EasterEgg.NONE, 0L));
 	}
 
 	@Test
@@ -253,7 +256,7 @@ class ClientMarkerTest {
 
 		assertThrows(IllegalArgumentException.class,
 			() -> new ClientMarker(new MarkerId(1L), OWNER, target, TargetKey.from(target), "location", "go_to",
-				new MarkerAnchor(0, 0, 0), 1L, 100L, -1L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null));
+				new MarkerAnchor(0, 0, 0), 1L, 100L, -1L, 100L, 100L, ClientMarkerState.SYNCHRONIZED, null, EasterEgg.NONE, 0L));
 	}
 
 	@Test
@@ -262,7 +265,7 @@ class ClientMarkerTest {
 
 		assertThrows(IllegalArgumentException.class,
 			() -> new ClientMarker(new MarkerId(1L), OWNER, target, TargetKey.from(target), "location", "go_to",
-				new MarkerAnchor(0, 0, 0), 1L, 100L, 50L, 49L, 100L, ClientMarkerState.SYNCHRONIZED, null));
+				new MarkerAnchor(0, 0, 0), 1L, 100L, 50L, 49L, 100L, ClientMarkerState.SYNCHRONIZED, null, EasterEgg.NONE, 0L));
 	}
 
 	@Test

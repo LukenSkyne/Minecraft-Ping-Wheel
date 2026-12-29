@@ -454,7 +454,9 @@ defines `CLOSE` and the same-request cancellation exception.
 
 A submitted selection asks the server to track one resource at the authorized
 source. The server creates a new Ping synchronously on acceptance. It never
-stages multiple resources for one Ping. The [wheel](../picking/wheel.md#inventory-list)
+stages multiple resources for one Ping. A committed selection follows the
+same [Easter egg rules](../markers/easter-eggs.md#selection) as any successful
+Ping. The [wheel](../picking/wheel.md#inventory-list)
 defines how the player confirms a row or its annotation.
 
 The player selects an identity, not a slot. For example, a hopper can empty

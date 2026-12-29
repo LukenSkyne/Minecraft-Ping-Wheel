@@ -13,12 +13,15 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.PingType;
 import nx.pingwheel.common.domain.Target;
 import nx.pingwheel.common.domain.TargetType;
+import nx.pingwheel.common.easteregg.EasterEgg;
 import nx.pingwheel.common.presentation.PresentationPropertySelection;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Server-authoritative bookkeeping for active {@link ServerMarker}s.
@@ -54,11 +57,18 @@ import nx.pingwheel.common.presentation.PresentationPropertySelection;
  */
 public final class ServerMarkerStore {
 
-	private final MarkerIdSource idSource;
+	private final @NotNull MarkerIdSource idSource;
+	private final @NotNull Supplier<@NotNull EasterEgg> easterEggDraw;
 	private final NavigableMap<MarkerId, ServerMarker> markers = new TreeMap<>();
 
-	public ServerMarkerStore(MarkerIdSource idSource) {
+	/** A standalone store has no server configuration or random behavior. */
+	public ServerMarkerStore(@NotNull MarkerIdSource idSource) {
+		this(idSource, () -> EasterEgg.NONE);
+	}
+
+	public ServerMarkerStore(@NotNull MarkerIdSource idSource, @NotNull Supplier<@NotNull EasterEgg> easterEggDraw) {
 		this.idSource = Objects.requireNonNull(idSource, "idSource");
+		this.easterEggDraw = Objects.requireNonNull(easterEggDraw, "easterEggDraw");
 	}
 
 	/**
@@ -110,7 +120,7 @@ public final class ServerMarkerStore {
 	public synchronized MarkerCreation create(UUID owner, Target target, TargetKey targetKey, TargetType targetType,
 		PingType pingType, MarkerAnchor anchor, long arrivalTick, long expiresAtTick, List<UUID> recipients,
 		List<PresentationPropertySelection> properties, PingAuthorization authorization) {
-		ServerMarker marker = new ServerMarker(
+		@NotNull ServerMarker validated = new ServerMarker(
 			idSource.nextId(),
 			owner,
 			target,
@@ -122,6 +132,8 @@ public final class ServerMarkerStore {
 			expiresAtTick,
 			recipients, properties, authorization);
 
+		// Neither a rejected create nor a recipient projection consumes a roll.
+		@NotNull ServerMarker marker = validated.withEasterEgg(easterEggDraw.get());
 		List<MarkerWinnerChange> winnerChanges = creationChanges(marker);
 
 		markers.put(marker.id(), marker);
@@ -325,7 +337,7 @@ public final class ServerMarkerStore {
 			anchor,
 			current.arrivalTick(),
 			current.expiresAtTick(),
-			current.recipients(), current.properties(), current.authorization());
+			current.recipients(), current.properties(), current.authorization(), current.easterEgg());
 
 		markers.put(id, updated);
 		return Optional.of(updated);
@@ -547,7 +559,7 @@ public final class ServerMarkerStore {
 			marker.anchor(),
 			marker.arrivalTick(),
 			marker.expiresAtTick(),
-			recipients, marker.properties(), marker.authorization().retaining(recipients));
+			recipients, marker.properties(), marker.authorization().retaining(recipients), marker.easterEgg());
 	}
 
 	/**

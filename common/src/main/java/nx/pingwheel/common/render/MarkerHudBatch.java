@@ -11,6 +11,9 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
+import nx.pingwheel.common.render.CrosshairIndicatorBatch.TexturedType;
+import nx.pingwheel.common.render.RocketTexture.Icon;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -31,6 +34,7 @@ import static java.util.Objects.requireNonNull;
 @NotNullByDefault
 final class MarkerHudBatch implements MarkerPrimitives, AutoCloseable {
 	private static final int MAX_QUEUED_VERTICES = 16_384;
+	private static final @NotNull TexturedType ROCKET = new TexturedType("pingforit_hud_rocket", RocketTexture.ID);
 	private final GuiGraphics graphics;
 	private final CrosshairIndicatorBatch.MeshSubmitter submit;
 	private final MarkerHudPass pass;
@@ -83,8 +87,16 @@ final class MarkerHudBatch implements MarkerPrimitives, AutoCloseable {
 	}
 
 	@Override
-	public void texture(Matrix4f pose, int size, int color) {
-		CrosshairIndicatorBatch.iconQuad(vertices(CrosshairIndicatorBatch.ICONS, color), pose, size);
+	public void texture(@NotNull Matrix4f pose, int size, int color) {
+		texture(pose, CrosshairIndicatorBatch.ICONS, size, color);
+	}
+
+	void texture(@NotNull Matrix4f pose, CrosshairIndicatorBatch.@NotNull TexturedType type, int size, int color) {
+		CrosshairIndicatorBatch.iconQuad(vertices(type, color), pose, size);
+	}
+
+	void rocket(@NotNull Matrix4f pose, @NotNull Icon icon, int size) {
+		icon.addQuad(vertices(ROCKET, 0xFFFFFFFF), pose, size);
 	}
 
 	@Override

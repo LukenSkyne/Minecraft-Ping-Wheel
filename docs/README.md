@@ -68,6 +68,7 @@ touches them.
 | Change Target/Marker identity or lifecycle | [Target model](architecture/identity/target_model.md) | [Validation](architecture/authority/target_validation.md), [winner selection](architecture/authority/ping_winner.md), Sable |
 | Change server marker creation, removal, expiry or audience lifetime | [Marker lifecycle](architecture/authority/marker_lifecycle.md) | [Target model](architecture/identity/target_model.md), validation and winner selection |
 | Change client marker synchronization, display deadlines or fallback | [Client marker state](architecture/markers/client-state.md) | [Marker lifecycle](architecture/authority/marker_lifecycle.md), [client configuration](config/client.md), [presentation snapshot](architecture/presentation/presentation_snapshot.md) and [names and chat](architecture/rendering/names_chat.md) |
+| Add an Easter egg or change when it plays, its localized cues or its effects | [Easter eggs](architecture/markers/easter-eggs.md) | [Debug controls](UI/settings-screen.md#easter-egg-controls), [marker lifetime](architecture/authority/marker_lifecycle.md#easter-egg-lifetime), [script IDs](architecture/network/protocol.md#what-created-installs), [HUD layout](architecture/rendering/hud_marker.md#easter-egg-line) and [verification](testing/verification/README.md#easter-eggs) |
 
 ### Presentation, inventory and shared sources
 

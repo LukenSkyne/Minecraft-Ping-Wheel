@@ -1,6 +1,7 @@
 package nx.pingwheel.common.config;
 
 import nx.pingwheel.common.diagnostics.LoggingProfile;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -69,8 +70,10 @@ class ServerConfigUpdateTest {
 
 	@Test
 	void invalidMasksAndValuesAreRejected() {
+		assertEquals(1L << 32, ServerConfigUpdate.EASTER_EGG_FREQUENCY);
+		assertEquals(8_589_934_591L, ServerConfigUpdate.ALL_FIELDS);
 		assertFalse(new ServerConfigUpdate(0, ChannelMode.AUTO, true, 0, 0).isValid());
-		assertFalse(new ServerConfigUpdate(1L << 32, ChannelMode.AUTO, true, 0, 0).isValid());
+		assertFalse(new ServerConfigUpdate(1L << 33, ChannelMode.AUTO, true, 0, 0).isValid());
 		assertFalse(new ServerConfigUpdate(1, null, true, 0, 0).isValid());
 		assertFalse(new ServerConfigUpdate(1, ChannelMode.AUTO, true, -1, 0).isValid());
 	}
@@ -79,7 +82,6 @@ class ServerConfigUpdateTest {
 	void noticeMaskIsAdditiveAndUnselectedFalseSurvivesOtherEdits() {
 		assertEquals(1 << 26, ServerConfigUpdate.BUDGET_DELAY_NOTIFICATIONS_ENABLED);
 		assertEquals((((1 << 26) - 1) & ~31) | (1 << 27) | (1 << 28), ServerConfigUpdate.ALL_INVENTORY_FIELDS);
-		assertEquals(4294967295L, ServerConfigUpdate.ALL_FIELDS);
 		var current = new ServerConfigSnapshot(true, ChannelMode.AUTO, true, 1000, 5, 23,
 			InventoryConfigValues.defaults(), false);
 		var update = new ServerConfigUpdate(ServerConfigUpdate.RATE_LIMIT, ChannelMode.GLOBAL,
@@ -218,7 +220,58 @@ class ServerConfigUpdateTest {
 			conflict, true, LoggingProfile.DEBUG, false, false);
 		assertTrue(update.isValid());
 		assertEquals(snapshot, ServerConfigUpdateService.apply(true, snapshot, update).snapshot());
-		assertFalse(new ServerConfigUpdate(1L << 32, ChannelMode.AUTO, true, 1, 2, 7).isValid());
+		assertFalse(new ServerConfigUpdate((1L << 33) | ServerConfigUpdate.EASTER_EGG_FREQUENCY,
+			ChannelMode.AUTO, true, 1, 2, 7).isValid());
 		assertFalse(new ServerConfigUpdate(-1L, ChannelMode.AUTO, true, 1, 2, 7).isValid());
+	}
+
+	@Test
+	void frequencyEditsRequirePermissionAndPreserveUnselectedValuesAcrossProfileChanges() {
+		@NotNull ServerConfigSnapshot current = new ServerConfigSnapshot(true, ChannelMode.TEAM_ONLY,
+			true, 1000, 19, 23, InventoryConfigValues.defaults(), false, LoggingProfile.NORMAL,
+			false, false, EasterEggFrequency.OFF);
+		@NotNull ServerConfigUpdate update = ServerConfigUpdate.validated(ServerConfigUpdate.EASTER_EGG_FREQUENCY,
+			ChannelMode.AUTO, false, 1, 2, 7, current.inventory(), true, LoggingProfile.DEBUG,
+			true, true, EasterEggFrequency._DEBUG_FORCE_ALWAYS).orElseThrow();
+		@NotNull ServerConfigUpdateService.Result denied = ServerConfigUpdateService.apply(false, current, update);
+		assertFalse(denied.applied());
+		assertEquals(current.withCanEdit(false), denied.snapshot());
+		assertEquals(EasterEggFrequency.OFF, denied.snapshot().easterEggFrequency());
+
+		@NotNull ServerConfigUpdateService.Result accepted = ServerConfigUpdateService.apply(true, current, update);
+		assertTrue(accepted.applied());
+		assertEquals(new ServerConfigSnapshot(true, ChannelMode.TEAM_ONLY, true, 1000, 19, 23,
+			current.inventory(), false, LoggingProfile.NORMAL, false, false, EasterEggFrequency._DEBUG_FORCE_ALWAYS),
+			accepted.snapshot());
+		@NotNull ServerConfigUpdate profileOnly = new ServerConfigUpdate(ServerConfigUpdate.LOGGING_PROFILE,
+			ChannelMode.AUTO, false, 1, 2, 7, current.inventory(), true, LoggingProfile.DEEP, false, false);
+		assertEquals(EasterEggFrequency._DEBUG_FORCE_ALWAYS,
+			profileOnly.appliedTo(accepted.snapshot()).orElseThrow().easterEggFrequency());
+
+		@NotNull ServerConfigSnapshot debugMonitors = new ServerConfigSnapshot(true, ChannelMode.TEAM_ONLY,
+			true, 1000, 19, 23, current.inventory(), false, LoggingProfile.DEBUG, true, true,
+			EasterEggFrequency.SELDOM);
+		@NotNull ServerConfigUpdate frequencyOnly = ServerConfigUpdate.validated(
+			ServerConfigUpdate.EASTER_EGG_FREQUENCY, ChannelMode.AUTO, false, 1, 2, 7,
+			current.inventory(), true, LoggingProfile.NORMAL, false, false, EasterEggFrequency.REALLY)
+			.orElseThrow();
+		@NotNull ServerConfigSnapshot mergedDebug = frequencyOnly.appliedTo(debugMonitors).orElseThrow();
+		assertEquals(EasterEggFrequency.REALLY, mergedDebug.easterEggFrequency());
+		assertEquals(LoggingProfile.DEBUG, mergedDebug.loggingProfile());
+		assertTrue(mergedDebug.previewMonitorEnabled());
+		assertTrue(mergedDebug.trackingMonitorEnabled());
+		assertEquals(ChannelMode.TEAM_ONLY, mergedDebug.defaultChannelMode());
+	}
+
+	@Test
+	void missingFrequencyRejectsEvenAnUnselectedLeafButOlderJavaCallersSupplyTheDefault() {
+		assertEquals(EasterEggFrequency.SELDOM, CURRENT.easterEggFrequency());
+		assertEquals(EasterEggFrequency.SELDOM, new ServerConfigUpdate(ServerConfigUpdate.RATE_LIMIT,
+			ChannelMode.AUTO, true, 1, 9, 7, CURRENT.inventory(), true, LoggingProfile.NORMAL, false, false)
+			.easterEggFrequency());
+		assertFalse(new ServerConfigSnapshot(true, ChannelMode.AUTO, true, 1, 2, 7,
+			CURRENT.inventory(), true, LoggingProfile.NORMAL, false, false, null).isSafe());
+		assertTrue(ServerConfigUpdate.validated(ServerConfigUpdate.RATE_LIMIT, ChannelMode.AUTO,
+			true, 1, 9, 7, CURRENT.inventory(), true, LoggingProfile.NORMAL, false, false, null).isEmpty());
 	}
 }

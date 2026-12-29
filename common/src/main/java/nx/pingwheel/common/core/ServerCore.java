@@ -20,6 +20,7 @@ import nx.pingwheel.common.diagnostics.LoggingProfile;
 import nx.pingwheel.common.domain.PingTypeCatalog;
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEggSelector;
 import nx.pingwheel.common.integration.ExternalBlockServerProviders;
 import nx.pingwheel.common.integration.externalblock.ExternalBlockServerProvider;
 import nx.pingwheel.common.integration.externalblock.ExternalBlockRefreshTriage;
@@ -59,6 +60,7 @@ import nx.pingwheel.common.platform.IPlatformNetworkService;
 import nx.pingwheel.common.resolve.DefaultTargetResolver;
 import nx.pingwheel.common.resolve.TargetResolutionLogger;
 import nx.pingwheel.common.util.RateLimiter;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -129,9 +131,15 @@ public class ServerCore {
 		InventoryServer.reset();
 		releaseMarkerState();
 
-		MARKER_STORE = new ServerMarkerStore(new MarkerIdSource());
+		MARKER_STORE = newMarkerStore();
 		ACTIVE_SERVER = null;
 		PRESENTATION_POLICY_REVISION.set(0L);
+	}
+
+	/** Read the live setting at commit, not at store initialization or later delivery. */
+	private static @NotNull ServerMarkerStore newMarkerStore() {
+		return new ServerMarkerStore(new MarkerIdSource(),
+			() -> EasterEggSelector.draw(ServerConfig.HANDLER.getConfig().getEasterEggFrequency()));
 	}
 
 	/**
@@ -198,7 +206,7 @@ public class ServerCore {
 			PRESENTATION_POLICY_REVISION.set(0L);
 		}
 
-		MARKER_STORE = new ServerMarkerStore(new MarkerIdSource());
+		MARKER_STORE = newMarkerStore();
 		ACTIVE_SERVER = server;
 		BudgetDelayMonitoring.sink(server);
 		PresentationServer.activate(server);
@@ -215,7 +223,7 @@ public class ServerCore {
 	 */
 	private static synchronized ServerMarkerStore markerStore() {
 		if (MARKER_STORE == null) {
-			MARKER_STORE = new ServerMarkerStore(new MarkerIdSource());
+			MARKER_STORE = newMarkerStore();
 		}
 
 		return MARKER_STORE;
@@ -376,6 +384,9 @@ public class ServerCore {
 		}
 		if ((update.changedFields() & ServerConfigUpdate.SYNC_DURATION) != 0) {
 			config.setSyncDuration(update.syncDuration());
+		}
+		if ((update.changedFields() & ServerConfigUpdate.EASTER_EGG_FREQUENCY) != 0) {
+			config.setEasterEggFrequency(mergedSnapshot.easterEggFrequency());
 		}
 
 		if (inventoryCandidate != null) config.setInventory(inventoryCandidate);

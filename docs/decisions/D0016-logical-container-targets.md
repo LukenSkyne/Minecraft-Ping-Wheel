@@ -19,7 +19,7 @@ original read binding independently of the logical quota group.
 
 The [target model](../architecture/identity/target_model.md#frozen-logical-block-groups)
 owns key identity, [creation authority](../architecture/authority/target_validation.md#create-adjudication-order)
-owns the freeze point, and the [network protocol](../architecture/network/protocol.md#presentation-snapshot-route-presentation-v2)
+owns the freeze point, and the [network protocol](../architecture/network/protocol.md#presentation-snapshot-route-presentation-v3)
 owns versioned transport. [Presentation subjects](../architecture/rendering/presentation_subjects.md#vanilla-chests)
 and [Create](../integrations/create.md#metadata-only-topology-access)
 own structure evidence. [Inventory](../architecture/presentation/inventory.md)

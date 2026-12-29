@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -29,7 +30,7 @@ final class CrosshairIndicatorBatch implements MarkerPrimitives, AutoCloseable {
 
 	private static final int MAX_TRACKED_QUADS = 64;
 	static final RenderType ARROWS = new ArrowType();
-	static final RenderType ICONS = new TexturedType("pingforit_crosshair_icons", PING_TEXTURE_ID);
+	static final @NotNull TexturedType ICONS = new TexturedType("pingforit_crosshair_icons", PING_TEXTURE_ID);
 	static final DepthAccess NATIVE_DEPTH = new DepthAccess() {
 		@Override public boolean enabled() { return GL11.glIsEnabled(GL11.GL_DEPTH_TEST); }
 		@Override public int function() { return GL11.glGetInteger(GL11.GL_DEPTH_FUNC); }
@@ -225,8 +226,8 @@ final class CrosshairIndicatorBatch implements MarkerPrimitives, AutoCloseable {
 			}
 			return;
 		}
-		// GUI fills inherit the host modulator; backplates request white so only vertex ARGB applies.
-		final var modulate = type == ICONS || type == RenderType.gui() && tint != 0;
+		// Ordinary fills and portraits inherit the host modulator. Backplates and label icons request white.
+		final boolean modulate = type == ICONS || tint != 0 && (type == RenderType.gui() || type instanceof TexturedType);
 		final var color = RenderSystem.getShaderColor();
 		final float red = color[0], green = color[1], blue = color[2], alpha = color[3];
 		try {
@@ -295,7 +296,9 @@ final class CrosshairIndicatorBatch implements MarkerPrimitives, AutoCloseable {
 
 	@NotNullByDefault
 	static final class TexturedType extends RenderType {
-		TexturedType(String name, ResourceLocation texture) {
+		final @NotNull ResourceLocation texture;
+
+		TexturedType(@NotNull String name, @NotNull ResourceLocation texture) {
 			// Use the blit shader, not position_tex_color: low-alpha resource-pack
 			// texels survive the original shader's exact transparent-texel discard.
 			super(name, DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.QUADS, 512, false, false, () -> {
@@ -309,6 +312,7 @@ final class CrosshairIndicatorBatch implements MarkerPrimitives, AutoCloseable {
 				RenderSystem.disableBlend();
 				LEQUAL_DEPTH_TEST.clearRenderState();
 			});
+			this.texture = texture;
 		}
 	}
 }

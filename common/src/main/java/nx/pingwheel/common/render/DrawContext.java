@@ -16,9 +16,13 @@ import net.minecraft.util.FormattedCharSink;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec2;
 import nx.pingwheel.common.config.ClientConfig;
+import nx.pingwheel.common.easteregg.EasterEgg;
+import nx.pingwheel.common.easteregg.EasterEgg.Frame;
 import nx.pingwheel.common.math.MathUtils;
 import nx.pingwheel.common.math.ScreenPos;
+import nx.pingwheel.common.render.EasterEggAnimation.Sample;
 import nx.pingwheel.common.render.RenderColorPolicy.LabelColor;
+import nx.pingwheel.common.render.RocketTexture.Icon;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
@@ -36,6 +40,7 @@ public class DrawContext {
 	static final int MARKER_STROKE_WIDTH = 1;
 	static final int LABEL_TOP_PADDING = 2;
 	private static final int LABEL_LEFT_PADDING = 2, LABEL_RIGHT_PADDING = 1;
+	private static final int LABEL_ICON_GAP = 2;
 	static final int ARROW_BODY_HALF_SIDE = ARROW_ICON_SIZE / 2;
 	static final int ARROW_PAINT_HALF_SIDE = ARROW_BODY_HALF_SIDE + MARKER_STROKE_WIDTH;
 	static final double LOCAL_STROKE_ONLY = Double.POSITIVE_INFINITY;
@@ -93,9 +98,38 @@ public class DrawContext {
 	float renderLabelLeft(@NotNull Font font, @NotNull Component text, float y, float scale, @Nullable PlayerInfo player,
 		@NotNull LabelColor color, @Nullable Consumer<@NotNull Throwable> onMeasureFailure) {
 		final @Nullable LabelPart label = prepareLabel(font, text, y, color, onMeasureFailure);
-		if (label == null) return Float.NaN;
-		int extraWidth = player != null ? 10 : 0;
-		int width = label.width() + extraWidth;
+		return label == null ? Float.NaN : drawLabel(font, label, y, scale, player, null);
+	}
+
+	/** Measure once before queuing any part of the row, including its optional matching icons. */
+	void renderExtraLabel(@NotNull Font font, @NotNull Component text, float y, float scale, int color,
+		@Nullable Icon sideIcon, @NotNull Frame frame) {
+		final boolean typing = frame.animation() == EasterEgg.Animation.TYPING;
+		final @NotNull Sample sample;
+		final @NotNull LabelPart label;
+		try {
+			sample = EasterEggAnimation.sample(frame, text.getString());
+			// Let the active language order the visible prefix and interpret any pack formatting.
+			@NotNull Component visible = typing ? Component.literal(sample.visibleText()) : text;
+			int width = typing ? font.width(sample.fullText()) : font.width(text);
+			int alpha = (FastColor.ARGB32.alpha(color) * sample.alpha() + 127) / 255;
+			label = new LabelPart(width, sample.decorate(visible.getVisualOrderText()), (color & 0xFFFFFF) | (alpha << 24));
+		} catch (@NotNull RuntimeException | LinkageError | AssertionError failure) {
+			if (!reportLabelFailure(failure, y)) throw failure;
+			return;
+		}
+		// Keep the cursor inside the row even when the whole line is only a few physical pixels tall.
+		float stroke = typing ? Math.min(visibleStrokeWidth(localScale() * scale, framebufferScale),
+			(font.lineHeight - 1) / 3f) : 0;
+		drawLabel(font, label, y, scale, null, new ExtraLabel(sample, sideIcon, stroke));
+	}
+
+	private float drawLabel(@NotNull Font font, @NotNull LabelPart label, float y, float scale,
+		@Nullable PlayerInfo player, @Nullable ExtraLabel extra) {
+		@Nullable Icon sideIcon = extra == null ? null : extra.sideIcon();
+		int side = sideIcon == null ? 0 : font.lineHeight + LABEL_ICON_GAP;
+		int textLeft = player != null ? 10 : side;
+		float width = label.width() + textLeft + side + (extra == null ? 0 : extra.cursorSpace());
 		float x = -0.5f * width * scale;
 
 		matrices.pushPose();
@@ -103,16 +137,49 @@ public class DrawContext {
 			matrices.translate(x, y, 0);
 			matrices.scale(scale, scale, 1f);
 			fill(hudBatch, -LABEL_LEFT_PADDING, -LABEL_TOP_PADDING, width + LABEL_RIGHT_PADDING, font.lineHeight, SHADOW_BLACK);
-			drawText(font, label, extraWidth);
+			if (extra == null) drawText(font, label, textLeft);
+			else drawExtraLabel(font, label, textLeft, extra);
 
 			if (player != null) {
 				matrices.translate(-0.5, -0.5, 0);
 				renderPlayerHead(player);
+			} else if (sideIcon != null) {
+				// The blit origin uses integer division even for an odd line height. Center in the padded backing.
+				int half = font.lineHeight / 2;
+				matrices.translate(half, half - LABEL_TOP_PADDING * 0.5f, 0);
+				renderLabelIcon(sideIcon, font.lineHeight);
+				matrices.translate(width - font.lineHeight, 0, 0);
+				renderLabelIcon(sideIcon, font.lineHeight);
 			}
 		} finally {
 			matrices.popPose();
 		}
 		return x - LABEL_LEFT_PADDING * scale;
+	}
+
+	private void drawExtraLabel(@NotNull Font font, @NotNull LabelPart label, int textLeft, @NotNull ExtraLabel extra) {
+		@NotNull Sample sample = extra.sample();
+		// The vanilla font promotes alpha values below 4 to opaque.
+		if (sample.visibleText().isEmpty() || FastColor.ARGB32.alpha(label.color()) < 4) return;
+		if (sample.scale() == 1f) drawText(font, label, textLeft);
+		else {
+			float inset = (1f - sample.scale()) * 0.5f;
+			drawScaledText(font, label, textLeft + label.width() * inset, font.lineHeight * inset, sample.scale());
+		}
+		if (!sample.cursorVisible()) return;
+
+		float stroke = extra.cursorStroke();
+		float end = textLeft + label.width(), left = end + stroke, right = end + extra.cursorSpace();
+		float bottom = font.lineHeight - 1;
+		fill(hudBatch, left, 0, right, stroke, label.color());
+		fill(hudBatch, left, bottom - stroke, right, bottom, label.color());
+		fill(hudBatch, left, stroke, left + stroke, bottom - stroke, label.color());
+		fill(hudBatch, right - stroke, stroke, right, bottom - stroke, label.color());
+	}
+
+	private void renderLabelIcon(@NotNull Icon icon, int size) {
+		if (hudBatch == null) blitTinted(0xFFFFFFFF, () -> icon.blit(guiGraphics, size));
+		else hudBatch.rocket(matrices.last().pose(), icon, size);
 	}
 
 	/** Returns the shared backing's left edge. If either part fails, draw neither and return NaN. */
@@ -139,6 +206,18 @@ public class DrawContext {
 	@NotNullByDefault
 	private record LabelPart(int width, @NotNull FormattedCharSequence text, int color) {}
 
+	@NotNullByDefault
+	private record ExtraLabel(@NotNull Sample sample, @Nullable Icon sideIcon, float cursorStroke) {
+		// Gap, left rim, open center and right rim stay reserved during the entire cue.
+		float cursorSpace() { return 4 * cursorStroke; }
+	}
+
+	private boolean reportLabelFailure(@NotNull Throwable failure, float y) {
+		if (!(markerItemPainter instanceof MarkerHudDraw draw) || draw.view == null) return false;
+		MarkerHudDraw.Preparation.LABEL.failed(failure, () -> draw.view.diagnosticContext() + " rowY=" + y);
+		return true;
+	}
+
 	private @Nullable LabelPart prepareLabel(@NotNull Font font, @NotNull Component text, float y,
 		@NotNull LabelColor color, @Nullable Consumer<@NotNull Throwable> onMeasureFailure) {
 		try {
@@ -154,8 +233,7 @@ public class DrawContext {
 				onMeasureFailure.accept(failure);
 				return null;
 			}
-			if (!(markerItemPainter instanceof MarkerHudDraw draw) || draw.view == null) throw failure;
-			MarkerHudDraw.Preparation.LABEL.failed(failure, () -> draw.view.diagnosticContext() + " rowY=" + y);
+			if (!reportLabelFailure(failure, y)) throw failure;
 			return null;
 		}
 	}
@@ -357,8 +435,12 @@ public class DrawContext {
 		}
 	}
 
-	public void renderTexture(ResourceLocation texture, int size, int color) {
-		final var offset = size / -2;
+	public void renderTexture(@NotNull ResourceLocation texture, int size, int color) {
+		int offset = size / -2;
+		blitTinted(color, () -> guiGraphics.blit(texture, offset, offset, 0, 0, 0, size, size, size, size));
+	}
+
+	private static void blitTinted(int color, @NotNull Runnable blit) {
 		final float a = FastColor.ARGB32.alpha(color) / 255f;
 		final float r = FastColor.ARGB32.red(color) / 255f;
 		final float g = FastColor.ARGB32.green(color) / 255f;
@@ -368,18 +450,7 @@ public class DrawContext {
 		RenderSystem.enableBlend();
 
 		try {
-			guiGraphics.blit(
-				texture,
-				offset,
-				offset,
-				0,
-				0,
-				0,
-				size,
-				size,
-				size,
-				size
-			);
+			blit.run();
 		} finally {
 			RenderSystem.disableBlend();
 			RenderSystem.setShaderColor(1f, 1f, 1f, 1f);

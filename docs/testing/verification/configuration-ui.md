@@ -254,7 +254,7 @@ config send seam with headless diagnostics.
 
 These are headless model, packet and widget seams. The
 [transaction](../../architecture/config/changing-server-config.md) and
-[wire](../../architecture/network/protocol.md#server-configuration-routes-server-config-request-v5-server-config-update-v5-server-config-snapshot-v5)
+[wire](../../architecture/network/protocol.md#server-configuration-routes-server-config-request-v6-server-config-update-v6-server-config-snapshot-v6)
 owners retain exact field selection and grammar.
 
 ## Logging-profile configuration and controls
@@ -281,6 +281,62 @@ They simulate the frame swap and check the Preview switch and server draft acros
 repeated presses, a drag and release, and the first fresh click.
 
 These are headless configuration, mounted-screen and resource fixtures.
+
+## Easter egg configuration and controls
+
+**Files.** `EasterEggConfigPersistenceTest` loads a missing, `null` or unknown
+server frequency as `SELDOM`. A missing or `null` client `showEasterEggs` value
+reads as `true`. In each case, loading and saving without edits leave the file
+bytes unchanged. The test also saves and reloads both preferences and checks
+that resetting them restores their defaults.
+
+**Server edits.** `ServerCoreTrackingConfigTest` sends the same frequency
+update at two permission levels. At level 2 the frequency stays `OFF`. At
+level 3 the server saves `REALLY` and keeps the existing logging profile.
+`ServerConfigUpdateTest` checks the reverse case: changing only the logging
+profile preserves the frequency. An update with a `null` frequency fails
+validation even when the mask selects another field.
+
+`ServerSettingsEasterEggTest` checks how edits affect the draft:
+
+- Changing the frequency selects it for the update. Restoring its original
+  value clears that selection.
+- An invalid rate limit blocks the update plan. Correcting it puts both edits
+  in the plan.
+- Discarding the draft or losing edit permission restores the server's value.
+  Disconnecting resets the frequency to `SELDOM` and clears the plan.
+
+**Packets.** `ServerConfigPacketsTest` and `ServerConfigVarNumbersTest`
+round-trip all five frequency tags in both `UPDATE` and `SNAPSHOT`. In the
+[update mask](../../architecture/config/changing-server-config.md#update-surface),
+bit 32 selects the frequency. The decoder rejects unknown bits, including bit 33.
+
+The decoder rejects missing, unknown, noncanonical or truncated frequency tags
+and trailing bytes, even in updates that leave the frequency unselected.
+Older Java constructors supply `SELDOM` when the caller omits the frequency.
+A wire frame that ends after the monitor flags fails decoding.
+
+**Controls.** `SettingsCategoryCatalogTest` checks that Easter Eggs precedes
+Logging on both Debug pages. `LoggingProfileScreenTest` mounts the
+[Easter egg controls](../../UI/settings-screen.md#easter-egg-controls) in English.
+Clicking **Show Easter Eggs** changes the local preference and leaves the
+server snapshot, draft and update plan unchanged.
+
+The test varies the server draft and simulates Alt presses. It checks the
+order of `OFF`, `SELDOM` and `MORE_OFTEN` and the two extra choices:
+
+- Opening with `MORE_OFTEN` selected adds `REALLY`. Holding Alt at opening
+  adds `_DEBUG_FORCE_ALWAYS` last. The test also opens the menu with both.
+- The menu reads Alt once per opening. Releasing Alt leaves the list unchanged.
+- The button retains the selected hidden value after the menu closes. Help
+  follows the highlight without explaining how to reveal the hidden choices.
+- A read-only button shows the hidden value but cannot open the menu. The
+  test records no Alt reads.
+
+`SettingsLocalizationCoverageTest` checks labels and help for both controls and
+all five choices in eight locales. On-screen tooltips, narration, physical
+Alt/Option input and persistence across a client restart remain unverified. See
+[New Year Easter eggs](manual-integration.md#new-year-easter-eggs).
 
 ## Performance monitor coverage
 
@@ -319,7 +375,7 @@ The [UI](../../UI/settings-screen.md#server-performance-category),
 [configuration](../../config/server.md#inventory-policy-object),
 [revisioning](../../architecture/config/revisioning.md#same-version-shape-normalization)
 and
-[wire](../../architecture/network/protocol.md#server-configuration-routes-server-config-request-v5-server-config-update-v5-server-config-snapshot-v5)
+[wire](../../architecture/network/protocol.md#server-configuration-routes-server-config-request-v6-server-config-update-v6-server-config-snapshot-v6)
 contracts are exercised by the headless fixtures below.
 
 `InventoryPerformanceOptionTest`, `InventoryPerformanceScaleTest` and
@@ -341,7 +397,7 @@ and a 512-tick window.
 
 `PendingMemoryMigrationTest` covers pending-memory migration and guarded
 writeback for unknown data. `ServerInventoryConfigPacketsTest`,
-`ServerConfigVarNumbersTest` and `ModIdentityTest` cover version-five packet IDs
+`ServerConfigVarNumbersTest` and `ModIdentityTest` cover version-six packet IDs
 and strict raw fixtures. Inventory `OFFER` value-bound coverage is owned by
 [inventory verification](inventory.md#resynchronization-and-budget-policy-verification).
 The server Performance localization fixtures cover all eight bundled locales.

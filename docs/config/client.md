@@ -58,6 +58,7 @@ Numbers use JSON numeric form. Units are stated where meaningful.
 | --- | --- | --- |
 | `pingVolume` | number | Local ping-sound volume. |
 | `pingDistance` | number | Local capture-distance preference. See [Range](../architecture/picking/range.md) for how it combines with native and server limits. |
+| `showEasterEggs` | boolean, default `true` | Show [Easter eggs](../architecture/markers/easter-eggs.md#playback) on this client. Hiding them does not affect playback timing or other players' displays. |
 | `itemIconVisible` | boolean | Whether item-icon presentation is visible. |
 | `itemIconBackplateVisible` | boolean | Whether the translucent Ping Type-colored HUD backplate behind an authorized item icon is drawn. It is enabled by default as a visibility aid. See [Marker HUD drawing](../architecture/rendering/hud_marker.md) for its painted form. |
 | `directionIndicatorPosition` | `OFF`, `CROSSHAIR`, or `SCREEN_EDGE` | Local off-screen direction-indicator mode. See [Direction-indicator safe area](#direction-indicator-safe-area) for its behavior. |
@@ -65,16 +66,19 @@ Numbers use JSON numeric form. Units are stated where meaningful.
 | `pingIconScale` | number, multiplier | Marker icons and optional item backplates, both on screen and beside a pointer, plus the direction arrows themselves. |
 | `pingTargetTextScale` | number, multiplier | Target name. |
 | `pingDistanceTextScale` | number, multiplier | Distance text and the author's portrait in compact mode. |
-| `pingExtraTextScale` | number, multiplier | Dropped-item count beside the name, property labels such as health, and item and fluid tracking rows. |
+| `pingExtraTextScale` | number, multiplier | Dropped-item count beside the name, property labels such as health, item and fluid tracking rows, and the [Easter egg line](../architecture/rendering/hud_marker.md#easter-egg-line). |
 | `pingAuthorLabelScale` | number, multiplier | Standalone author name and portrait. |
 | `markerNameColorEnabled` | boolean | Use the marker color for the target name when there is no active displayable content. Default health and unmarked item counts allow name coloring. |
 | `preserveColoredTargetNames` | boolean | When name coloring applies, preserve the whole name if any part has an explicit color. |
 | `markerContentColorEnabled` | boolean | Use the source marker's color for selected properties and inventory tracking, including either selected part of the [dropped-item name line](../architecture/rendering/hud_marker.md#dropped-item-hud-line). |
-| `maxTargetInfoLines` | integer, rows | Shared limit for health, property and inventory tracking rows across all visible markers for one logical target. `0` hides these rows while updates continue. The name and dropped-item count use no slots. See [HUD row allocation and color precedence](../architecture/rendering/hud_marker.md#target-information-rows-and-colors). |
+| `maxTargetInfoLines` | integer, rows | Shared limit for health, property and inventory tracking rows across all visible markers for one logical target. `0` hides these rows while updates continue. The name, dropped-item count and Easter egg line use no slots. See [HUD row allocation and color precedence](../architecture/rendering/hud_marker.md#target-information-rows-and-colors). |
 | `configurationNoticeSize` | number | Local visual size for target-selection toggle notices. |
 | `cooldownFeedback` | `ACTIONBAR`, `CHAT`, or `HIDDEN` | Local placement of the courtesy-cooldown notice: the action bar, the chat, or no visible notice. This is a display preference and does not change the courtesy gate. See [Ping feedback](../UI/ping-feedback.md#courtesy-cooldown-notice) for the notice's trigger, text, and color. Its persisted spelling uses the uppercase enum value. When decoding persisted input, an explicit `null` or unknown value normalizes to the default placement. A missing field is initialized by the config model. |
 | `markerDisplayDuration` | integer, seconds | Local marker-display-duration preference. A nonzero value is the local display duration in seconds. Serialized `0` means each marker follows its frozen server-side duration, rather than a literal zero-duration display. See [Client marker state](../architecture/markers/client-state.md) for the resulting state behavior. |
 | `raycastDistance` | number | Native local raycast cap. See [Range](../architecture/picking/range.md) for capture-range composition and the [configuration UI](../UI/settings-screen.md) for its current screen exposure. |
+
+A missing or `null` value for `showEasterEggs` falls back to `true`. That
+fallback alone does not rewrite a file of the same version.
 
 `pingDistance` and `raycastDistance` accept zero. A negative value restores
 only that field's default.

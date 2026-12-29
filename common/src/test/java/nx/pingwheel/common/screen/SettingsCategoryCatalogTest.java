@@ -47,6 +47,7 @@ class SettingsCategoryCatalogTest {
 	private static final String CHANNEL_HEADING = GROUP_PREFIX + "channel";
 	private static final String SOUND_NOTICES_HEADING = GROUP_PREFIX + "sound_notices";
 	private static final String GEOMETRY_HEADING = GROUP_PREFIX + "geometry";
+	private static final String EASTER_EGGS_HEADING = GROUP_PREFIX + "easter_eggs";
 	private static final String LOGGING_HEADING = GROUP_PREFIX + "logging";
 	private static final String MONITOR_HEADING = GROUP_PREFIX + "monitor";
 	private static final String CLIENT_CONFIG_FILE_HEADING = GROUP_PREFIX + "client_config_file";
@@ -256,6 +257,10 @@ class SettingsCategoryCatalogTest {
 		assertEquals(6, SettingsNavigationModel.categories(SettingsNavigationModel.Scope.SERVER).size());
 
 		var clientSections = SettingsCategoryCatalog.sections(Category.CLIENT_DEBUG);
+		assertEquals(List.of(EASTER_EGGS_HEADING, LOGGING_HEADING, MONITOR_HEADING),
+			clientSections.stream().map(Section::headingKey).toList());
+		assertEquals(SettingsCategoryCatalog.Visibility.ALWAYS, clientSections.getFirst().visibility());
+		assertEquals(SettingsCategoryCatalog.Visibility.ALWAYS, clientSections.get(1).visibility());
 		var clientMonitor = clientSections.getLast();
 		assertEquals(MONITOR_HEADING, clientMonitor.headingKey());
 		assertEquals(SettingsCategoryCatalog.Visibility.DEBUG_PROFILE, clientMonitor.visibility());
@@ -264,6 +269,10 @@ class SettingsCategoryCatalogTest {
 			clientMonitor.rows().stream().flatMap(row -> row.settings().stream()).toList());
 
 		var serverSections = SettingsCategoryCatalog.sections(Category.SERVER_DEBUG);
+		assertEquals(List.of(EASTER_EGGS_HEADING, LOGGING_HEADING, MONITOR_HEADING),
+			serverSections.stream().map(Section::headingKey).toList());
+		assertEquals(SettingsCategoryCatalog.Visibility.ALWAYS, serverSections.getFirst().visibility());
+		assertEquals(SettingsCategoryCatalog.Visibility.ALWAYS, serverSections.get(1).visibility());
 		var serverMonitor = serverSections.getLast();
 		assertEquals(MONITOR_HEADING, serverMonitor.headingKey());
 		assertEquals(SettingsCategoryCatalog.Visibility.DEBUG_PROFILE, serverMonitor.visibility());
@@ -513,6 +522,8 @@ class SettingsCategoryCatalogTest {
 			section(WHEEL_OPTIONS_HEADING,
 				row(Setting.PRECISE_CAPTURE_PERIOD_TICKS))));
 		expected.put(Category.CLIENT_DEBUG, List.of(
+			section(EASTER_EGGS_HEADING,
+				row(Setting.SHOW_EASTER_EGGS)),
 			section(LOGGING_HEADING,
 				row(Setting.LOGGING_PROFILE)),
 			section(MONITOR_HEADING,
@@ -561,6 +572,8 @@ class SettingsCategoryCatalogTest {
 			section(PRESENTATION_HEADING,
 				row(Setting.PRESENTATION_SERVER_POLICY))));
 		expected.put(Category.SERVER_DEBUG, List.of(
+			section(EASTER_EGGS_HEADING,
+				row(Setting.EASTER_EGG_FREQUENCY)),
 			section(LOGGING_HEADING,
 				row(Setting.SERVER_LOGGING_PROFILE)),
 			section(MONITOR_HEADING,

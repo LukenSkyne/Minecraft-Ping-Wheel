@@ -52,8 +52,9 @@ ID. That sample fixes the record's visual deadline.
 legal values.
 
 Follow-server mode takes the snapshot's frozen server tick span, from the
-authoritative arrival and expiry ticks, as the full visual span. Counting starts
-at the first received game-time sample after the record is inserted. It advances
+authoritative arrival and expiry ticks, as the full visual span. This already
+includes any [Easter egg lifetime extension](../authority/marker_lifecycle.md#easter-egg-lifetime).
+Counting starts at the first game-time sample received after insertion. It advances
 only with later received vanilla world `gameTime` increments. The sample
 interval containing receipt is not charged, so server-to-client delay does not
 shorten the span. The client does not substitute wall-clock time or an assumed
@@ -127,9 +128,9 @@ leaving a tombstone, even when `EXPIRED` lets the marker stay visible.
 
 | From | Event or condition | Record result | Visual result |
 | --- | --- | --- | --- |
-| No record | The client accepts a creation snapshot for an ID with no removal or eviction tombstone. | Insert `SYNCHRONIZED`. Derive the fallback expiry and fix the visual deadline. | The marker is eligible for display until its visual deadline. |
-| `SYNCHRONIZED` or `STALE` after local fallback | The client accepts a newer snapshot for the same ID. | Update the stored data, restart the synchronization fallback and set the state to `SYNCHRONIZED`. | Keep the original visual deadline. If it has passed, the marker stays hidden. |
-| Any stored record | The client rejects a same-ID snapshot, for example because its Basic revision is equal to or older than the stored revision. | Keep the record, its state and its fallback deadline unchanged. | Visibility and the visual deadline stay unchanged. |
+| No record | The client accepts a creation snapshot for a marker ID with no removal or eviction tombstone. | Insert `SYNCHRONIZED`. Derive the fallback expiry and fix the visual deadline. If the script ID is not `NONE`, start [Easter egg playback](easter-eggs.md#playback) at acceptance. | The marker is eligible for display until its visual deadline. |
+| `SYNCHRONIZED` or `STALE` after local fallback | The client accepts a newer snapshot for the same marker ID. | Update the stored data, restart only the synchronization fallback and set the state to `SYNCHRONIZED`. Keep the Easter egg playback origin. | Keep the original visual deadline. If it has passed, the marker stays hidden. |
+| Any stored record | The client rejects a snapshot for the same marker ID, for example because its Basic revision has not increased or its script ID differs from the stored script ID. | Keep the record, its state, its fallback deadline, its script ID and its playback origin unchanged. | Visibility and the visual deadline stay unchanged. |
 | `SYNCHRONIZED` | The local visual deadline is reached before its synchronization fallback is due | The synchronized record remains stored for later accepted updates and fallback processing. | It stops appearing in the renderable-record projection and cannot be exposed by the HUD winner slot or the outline target. |
 | `SYNCHRONIZED` or `STALE` | Reason-aware authoritative removal `EXPIRED` in follow-server display mode | Tombstone and delete the record immediately. | No stale visual is retained after the client accepts `EXPIRED`. |
 | `SYNCHRONIZED` or `STALE` | Reason-aware authoritative removal `EXPIRED` in custom local display mode, while the visual is active and no synchronized same-target sibling exists | Tombstone the ID and retain or change the record as `STALE`. The tombstone blocks same-ID restoration. | Keep the stale visual until its independent visual deadline. Here the server expires first, while a longer local display duration remains. |
@@ -188,9 +189,10 @@ group as follows:
    renderable sources.
 2. Otherwise use the newest renderable same-target record in source order.
 
-Grouping records, selecting sources and choosing a primary leave records,
-visual deadlines, synchronization state, the winner slot and outline history
-unchanged.
+The [Easter egg line](easter-eggs.md#several-pings-on-one-target) can come
+from another source in the group. Grouping records, selecting sources and
+choosing a primary leave records, visual deadlines, synchronization state,
+the winner slot and outline history unchanged.
 
 Alice and Bob ping the same chest. The server chooses Alice's marker as the
 winner. If Alice's marker reaches its local display deadline while Bob's remains

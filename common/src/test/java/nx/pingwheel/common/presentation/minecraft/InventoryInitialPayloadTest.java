@@ -12,11 +12,14 @@ import nx.pingwheel.common.presentation.PresentationSection;
 import nx.pingwheel.common.presentation.PresentationValue;
 import nx.pingwheel.common.domain.Target;
 import nx.pingwheel.common.domain.TargetTypeCatalog;
+import nx.pingwheel.common.easteregg.EasterEgg;
 import nx.pingwheel.common.marker.MarkerAnchor;
 import nx.pingwheel.common.marker.MarkerIdSource;
 import nx.pingwheel.common.marker.ServerMarkerStore;
+import nx.pingwheel.common.network.PresentationS2CPacket;
 import nx.pingwheel.common.presentation.PresentationReceiptContent;
 import nx.pingwheel.common.presentation.inventory.InventoryPresentation;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,7 +49,7 @@ class InventoryInitialPayloadTest {
 		assertThrows(IllegalArgumentException.class, () -> InventoryInitialPayload.basicBytes(section));
 	}
 	@Test void deterministicEnvelopeBoundCoversOrdinaryAndLargeExternalLocatorWithoutAOneMiBReservation() {
-		var store = new ServerMarkerStore(new MarkerIdSource());
+		@NotNull ServerMarkerStore store = new ServerMarkerStore(new MarkerIdSource(), () -> EasterEgg.UNDEFINED);
 		var type = TargetTypeCatalog.builtIn().findById("entity_block").orElseThrow();
 		var owner = new java.util.UUID(805,1);
 		var emptyGrant = new nx.pingwheel.common.presentation.MarkerContentGrant(
@@ -75,7 +78,15 @@ class InventoryInitialPayloadTest {
 			var emptyPacket = InventoryInitialPayload.create(1,1,1,marker,"owner",ref,emptyGrant,PresentationReceiptContent.suppressed(),basic,bytes);
 			assertTrue(emptyPacket.encodedCreatedBodyBytes() <= emptyBound);
 			var richPacket = InventoryInitialPayload.create(1,1,1,marker,"owner",ref,richGrant,PresentationReceiptContent.suppressed(),basic,bytes);
-			assertTrue(richPacket.encodedCreatedBodyBytes() <= richBound);
+			@NotNull FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer(richBound, richBound));
+			try {
+				richPacket.write(wire);
+				assertEquals(wire.readableBytes(), richPacket.encodedCreatedBodyBytes());
+				assertTrue(wire.readableBytes() <= richBound);
+				@NotNull PresentationS2CPacket decoded = PresentationS2CPacket.readSafe(wire);
+				assertFalse(decoded.isCorrupt());
+				assertEquals(EasterEgg.UNDEFINED, decoded.snapshot().easterEgg());
+			} finally { wire.release(); }
 			long emptyWorkspace = InventoryInitialPayload.constructionWorkspace(bytes) + 4096L + 8L * emptyBound;
 			long richWorkspace = InventoryInitialPayload.constructionWorkspace(bytes) + 4096L + 8L * richBound;
 			assertTrue(richWorkspace > emptyWorkspace, "paid construction workspace grows with the grant-bearing body bound");

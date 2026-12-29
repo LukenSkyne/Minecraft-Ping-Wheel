@@ -96,6 +96,8 @@ public final class SettingsCategoryCatalog {
 		CONFIGURATION_NOTICE_SIZE("configuration_notice_size"),
 		COOLDOWN_FEEDBACK("cooldown_feedback"),
 		ENTITY_BLOCK_RENDER_MODE("entity_block_render_mode"),
+		SHOW_EASTER_EGGS("show_easter_eggs"),
+		EASTER_EGG_FREQUENCY("easter_egg_frequency"),
 		LOGGING_PROFILE("logging_profile"),
 		OPEN_CLIENT_CONFIG("open_client_config"),
 		DEFAULT_CHANNEL_MODE("default_channel_mode"),
@@ -322,7 +324,9 @@ public final class SettingsCategoryCatalog {
 		sections.put(Category.GEOMETRY_CONFIG, List.of(section("geometry", Row.single(Setting.ENTITY_BLOCK_RENDER_MODE)),
 			section("client_config_file", Row.single(Setting.OPEN_CLIENT_CONFIG))));
 		sections.put(Category.CLIENT_PERFORMANCE, List.of(section("wheel_options", Row.single(Setting.PRECISE_CAPTURE_PERIOD_TICKS))));
-		sections.put(Category.CLIENT_DEBUG, List.of(section("logging", Row.single(Setting.LOGGING_PROFILE)),
+		sections.put(Category.CLIENT_DEBUG, List.of(
+			section("easter_eggs", Row.single(Setting.SHOW_EASTER_EGGS)),
+			section("logging", Row.single(Setting.LOGGING_PROFILE)),
 			debugMonitorSection(Content.CLIENT_METRICS, Row.single(Setting.MONITOR_HUD_ENABLED))));
 		sections.put(Category.CHANNEL_PLAYERS, List.of(section("channel_players", Row.single(Setting.DEFAULT_CHANNEL_MODE), Row.single(Setting.PLAYER_TRACKING_ENABLED))));
 		sections.put(Category.SEND_RATE, List.of(section("send_rate", Row.single(Setting.MS_TO_REGENERATE), Row.single(Setting.RATE_LIMIT))));
@@ -342,7 +346,9 @@ public final class SettingsCategoryCatalog {
 				Row.single(Setting.INVENTORY_TRACKING_RESYNC_MIN_PERIODS), Row.single(Setting.INVENTORY_TRACKING_HEARTBEAT_PERIODS), Row.single(Setting.INVENTORY_TRACKING_GRACE_PERIODS))));
 		sections.put(Category.SERVER_PRESENTATION, List.of(new Section("settings.pingforit.presentation.server.title",
 			List.of(Row.single(Setting.PRESENTATION_SERVER_POLICY)))));
-		sections.put(Category.SERVER_DEBUG, List.of(section("logging", Row.single(Setting.SERVER_LOGGING_PROFILE)),
+		sections.put(Category.SERVER_DEBUG, List.of(
+			section("easter_eggs", Row.single(Setting.EASTER_EGG_FREQUENCY)),
+			section("logging", Row.single(Setting.SERVER_LOGGING_PROFILE)),
 			debugMonitorSection(Content.SETTINGS, Row.single(Setting.PREVIEW_MONITOR_ENABLED),
 				Row.single(Setting.TRACKING_MONITOR_ENABLED))));
 		validate(sections);

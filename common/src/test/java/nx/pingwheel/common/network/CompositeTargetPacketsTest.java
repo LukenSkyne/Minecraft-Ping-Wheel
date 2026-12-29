@@ -10,9 +10,11 @@ import java.util.function.Consumer;
 import net.minecraft.network.FriendlyByteBuf;
 import nx.pingwheel.common.client.outline.BlockOutlineSelection;
 import nx.pingwheel.common.domain.*;
+import nx.pingwheel.common.easteregg.EasterEgg;
 import nx.pingwheel.common.marker.*;
 import nx.pingwheel.common.presentation.*;
 import nx.pingwheel.common.presentation.client.ClientPresentation;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Unmodifiable;
 import org.junit.jupiter.api.Test;
@@ -70,7 +72,7 @@ class CompositeTargetPacketsTest {
 	}
 
 	private static void header(FriendlyByteBuf buf, PresentationS2CPacket.Kind kind) {
-		buf.writeEnum(kind); buf.writeVarInt(2); buf.writeLong(41); buf.writeLong(2); buf.writeLong(1);
+		buf.writeEnum(kind); buf.writeVarInt(PresentationS2CPacket.VERSION); buf.writeLong(41); buf.writeLong(2); buf.writeLong(1);
 	}
 	private static void corrupt(Consumer<FriendlyByteBuf> writer) {
 		var buf = new FriendlyByteBuf(Unpooled.buffer());
@@ -93,14 +95,56 @@ class CompositeTargetPacketsTest {
 		corrupt(buf -> { header(buf, PresentationS2CPacket.Kind.WINNER); MarkerPacketCodec.writeEnum(buf, TargetKind.BLOCK); buf.writeUtf(DIM); buf.writeByte(0x82); buf.writeByte(0); buf.writeZero(24); buf.writeUtf("minecraft:chest"); buf.writeByte(0); });
 		corrupt(buf -> { header(buf, PresentationS2CPacket.Kind.WINNER); MarkerPacketCodec.writeEnum(buf, TargetKind.BLOCK); buf.writeVarInt(1); buf.writeByte(0xff); buf.writeVarInt(2); buf.writeZero(24); buf.writeUtf("minecraft:chest"); buf.writeByte(0); });
 	}
-	private static void snapshotTail(FriendlyByteBuf buf) {
+	private static int snapshotTail(@NotNull FriendlyByteBuf buf) {
 		buf.writeUtf("entity_block"); buf.writeUtf("attention"); MarkerPacketCodec.writeMarkerAnchor(buf, new MarkerAnchor(2.5, 2.5, 3.5)); buf.writeLong(1); buf.writeLong(20);
-		buf.writeUtf("Owner"); PresentationCodec.writePropertyRef(buf, REF); PresentationCodec.writeReceiptContent(buf, PresentationReceiptContent.whole());
+		int scriptOffset = buf.writerIndex();
+		buf.writeByte(0); // No Easter egg.
+		buf.writeUtf("Owner"); PresentationCodec.writePropertyRef(buf, REF);
+		PresentationGrantCodec.write(buf, MarkerContentGrant.denied(null));
+		PresentationCodec.writeReceiptContent(buf, PresentationReceiptContent.whole());
 		var section = new FriendlyByteBuf(Unpooled.buffer());
 		try { PresentationCodec.write(section, SECTION); buf.writeVarInt(section.readableBytes()); buf.writeBytes(section); }
 		finally { section.release(); }
+		return scriptOffset;
 	}
-	@Test void tankKeyTagFourUsesStrictV2ControllerGrammarAndRejectsWrongCarriers() {
+
+	@Test void createdRequiresExactlyOneScriptByteBetweenExpiryAndOwnerName() {
+		@NotNull FriendlyByteBuf frame = new FriendlyByteBuf(Unpooled.buffer());
+		@NotNull FriendlyByteBuf encoded = new FriendlyByteBuf(Unpooled.buffer());
+		try {
+			@NotNull TargetKey key = GROUPS.getFirst();
+			header(frame, PresentationS2CPacket.Kind.CREATED);
+			frame.writeLong(9); frame.writeUUID(OWNER);
+			MarkerPacketCodec.writeTarget(frame, hit(key));
+			MarkerPacketCodec.writeTargetKey(frame, key);
+			int offset = snapshotTail(frame);
+			@NotNull @Unmodifiable List<@NotNull EasterEgg> scripts = List.of(EasterEgg.NONE, EasterEgg.NEW_YEAR_EARLY,
+				EasterEgg.NEW_YEAR, EasterEgg.NEW_YEAR_LATE, EasterEgg.UNDEFINED, EasterEgg.RICKROLL);
+			for (int code = 0; code < scripts.size(); code++) {
+				frame.setByte(offset, code);
+				@NotNull PresentationS2CPacket decoded = PresentationS2CPacket.readSafe(frame);
+				assertFalse(decoded.isCorrupt());
+				assertEquals(scripts.get(code), decoded.snapshot().easterEgg());
+				assertEquals("Owner", decoded.ownerName());
+				frame.readerIndex(0);
+				encoded.clear();
+				decoded.write(encoded);
+				assertEquals(frame, encoded);
+				assertEquals(frame.readableBytes(), decoded.encodedCreatedBodyBytes());
+			}
+			for (int invalid : List.of(6, 127, 128, 255)) {
+				corrupt(buf -> { buf.writeBytes(frame, 0, frame.writerIndex()); buf.setByte(offset, invalid); });
+			}
+			corrupt(buf -> {
+				buf.writeBytes(frame, 0, offset);
+				buf.writeBytes(frame, offset + 1, frame.writerIndex() - offset - 1);
+			});
+		} finally {
+			frame.release(); encoded.release();
+		}
+	}
+
+	@Test void tankKeyTagFourUsesStrictControllerGrammarAndRejectsWrongCarriers() {
 		var key = GROUPS.getLast();
 		var buf = new FriendlyByteBuf(Unpooled.buffer());
 		try {
@@ -149,7 +193,7 @@ class CompositeTargetPacketsTest {
 		for (int tag : List.of(2, 3, 4)) {
 			var buf = new FriendlyByteBuf(Unpooled.buffer());
 			try {
-				buf.writeEnum(PresentationC2SPacket.Kind.CREATE); buf.writeVarInt(2); buf.writeLong(41); buf.writeLong(1);
+				buf.writeEnum(PresentationC2SPacket.Kind.CREATE); buf.writeVarInt(PresentationC2SPacket.VERSION); buf.writeLong(41); buf.writeLong(1);
 				MarkerPacketCodec.writeEnum(buf, TargetKind.BLOCK); buf.writeUtf(DIM); buf.writeVarInt(tag); buf.writeZero(32);
 				assertTrue(PresentationC2SPacket.readSafe(buf).isCorrupt()); assertFalse(buf.isReadable());
 			} finally { buf.release(); }

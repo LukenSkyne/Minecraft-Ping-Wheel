@@ -4,6 +4,8 @@ import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
 import nx.pingwheel.common.render.DirectionArrowTexture;
+import nx.pingwheel.common.render.RocketTexture;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -24,12 +26,15 @@ public class ResourceReloadListener implements PreparableReloadListener {
 	}
 
 	public static CompletableFuture<Void> reloadTextures(PreparationBarrier helper, ResourceManager resourceManager, Executor loadExecutor, Executor applyExecutor) {
+		RocketTexture.beginReload();
 		return CompletableFuture
 			.supplyAsync(() -> {
 				final var customTextures = resourceManager.getResourceStack(PING_TEXTURE_ID).size();
 				final var publishArrow = DirectionArrowTexture.prepareReload(resourceManager);
+				final @NotNull Runnable publishRocket = RocketTexture.prepareReload(resourceManager);
 				return (Runnable)() -> {
 					publishArrow.run();
+					publishRocket.run();
 					numCustomTextures = customTextures;
 				};
 			}, loadExecutor)

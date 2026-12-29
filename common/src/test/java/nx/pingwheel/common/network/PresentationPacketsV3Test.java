@@ -3,6 +3,9 @@ package nx.pingwheel.common.network;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -31,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @NotNullByDefault
-class PresentationPacketsV2Test {
+class PresentationPacketsV3Test {
 	private static final String BASIC = "minecraft:basic";
 
 	private static FriendlyByteBuf buffer() {
@@ -39,23 +42,21 @@ class PresentationPacketsV2Test {
 	}
 
 	@Test
-	void versionTwoHasNoSubscribeKindAndUsesV2RouteIds() {
-		assertEquals(2, PresentationC2SPacket.VERSION);
-		assertEquals(2, PresentationS2CPacket.VERSION);
-		assertEquals(PresentationC2SPacket.VERSION, PresentationS2CPacket.VERSION,
-			"both presentation directions declare one protocol version");
-		assertEquals("pingforit-c2s:presentation-v2", PresentationC2SPacket.PACKET_ID.toString());
-		assertEquals("pingforit-s2c:presentation-v2", PresentationS2CPacket.PACKET_ID.toString());
+	void versionThreeKeepsOnlyTheExistingClientIntents() {
+		assertEquals(3, PresentationC2SPacket.VERSION);
+		assertEquals(3, PresentationS2CPacket.VERSION);
 		assertEquals(List.of(PresentationC2SPacket.Kind.HELLO, PresentationC2SPacket.Kind.CREATE,
 			PresentationC2SPacket.Kind.REMOVE), Arrays.asList(PresentationC2SPacket.Kind.values()));
 	}
 
-	@Test
-	void unsupportedPresentationVersionFramesAreRejectedOnBothDirections() {
-		FriendlyByteBuf request = buffer();
+	@ParameterizedTest
+	@ValueSource(ints = {2, 5, 0x8300})
+	void previousFutureAndOverlongVersionFramesAreRejectedInBothDirections(int version) {
+		@NotNull FriendlyByteBuf request = buffer();
 		try {
 			request.writeEnum(PresentationC2SPacket.Kind.HELLO);
-			request.writeVarInt(5);
+			if (version == 0x8300) request.writeShort(version); // Noncanonical varint for 3.
+			else request.writeVarInt(version);
 			request.writeLong(0L);
 			request.writeVarInt(0);
 			assertTrue(PresentationC2SPacket.readSafe(request).isCorrupt(),
@@ -65,10 +66,11 @@ class PresentationPacketsV2Test {
 			request.release();
 		}
 
-		FriendlyByteBuf response = buffer();
+		@NotNull FriendlyByteBuf response = buffer();
 		try {
 			response.writeEnum(PresentationS2CPacket.Kind.REMOVED);
-			response.writeVarInt(5);
+			if (version == 0x8300) response.writeShort(version);
+			else response.writeVarInt(version);
 			response.writeLong(1L);
 			response.writeLong(1L);
 			response.writeLong(0L);
@@ -147,6 +149,10 @@ class PresentationPacketsV2Test {
 			assertEquals(target, decoded.target());
 			assertEquals(List.of(), decoded.properties());
 			assertEquals(0, buf.readableBytes());
+			buf.readerIndex(0);
+			buf.writeByte(1);
+			assertTrue(PresentationC2SPacket.readSafe(buf).isCorrupt(), "CREATE cannot choose an Easter egg");
+			assertFalse(buf.isReadable());
 		} finally {
 			buf.release();
 		}

@@ -16,6 +16,7 @@ import nx.pingwheel.common.integration.IntegrationDiagnosticCapture;
 import nx.pingwheel.common.network.ServerConfigSnapshotS2CPacket;
 import nx.pingwheel.common.network.ServerConfigUpdateC2SPacket;
 import org.apache.logging.log4j.Level;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -58,6 +59,7 @@ class ServerCoreTrackingConfigTest {
 		config.getInventory().getTracking().setDistinguishPlayers(true);
 		config.getInventory().getTracking().setPeriodTicks(3);
 		config.setRateLimit(19);
+		config.setEasterEggFrequency(EasterEggFrequency.OFF);
 		var player = allocate(Player.class);
 		var server = allocate(DedicatedServer.class);
 		player.permission = 3;
@@ -92,7 +94,7 @@ class ServerCoreTrackingConfigTest {
 				| ServerConfigUpdate.RATE_LIMIT, ChannelMode.AUTO, true, 0, 99, 7,
 				InventoryConfigValues.defaults().with(Field.TRACKING_DISTINGUISH_PLAYERS, Value.scalar(2)));
 			ServerCore.onServerConfigUpdate(server, player, malicious);
-			ServerCore.onServerConfigUpdate(server, player, new ServerConfigUpdateC2SPacket(1L << 32,
+			ServerCore.onServerConfigUpdate(server, player, new ServerConfigUpdateC2SPacket(1L << 33,
 				ChannelMode.AUTO, true, 0, 99, 7, InventoryConfigValues.defaults()));
 			assertEquals(authoritative, ServerConfigSnapshot.from(config, true));
 			var deniedProfile = new ServerConfigUpdateC2SPacket(ServerConfigUpdate.LOGGING_PROFILE,
@@ -112,11 +114,24 @@ class ServerCoreTrackingConfigTest {
 			ServerCore.onServerConfigUpdate(server, player, unselectedProfile);
 			assertEquals(LoggingProfile.DEEP, config.getLoggingProfile());
 			assertEquals(LoggingProfile.DEEP, Diagnostics.profile(DiagnosticSide.SERVER));
-			var invalidMixedProfile = new ServerConfigUpdateC2SPacket(ServerConfigUpdate.LOGGING_PROFILE | (1L << 32),
+			@NotNull ServerConfigUpdateC2SPacket invalidMixedProfile = new ServerConfigUpdateC2SPacket(ServerConfigUpdate.LOGGING_PROFILE | (1L << 33),
 				ChannelMode.AUTO, true, 0, 5, 7, InventoryConfigValues.defaults(), false, LoggingProfile.DEBUG);
 			ServerCore.onServerConfigUpdate(server, player, invalidMixedProfile);
 			assertEquals(LoggingProfile.DEEP, config.getLoggingProfile());
 			assertEquals(LoggingProfile.DEEP, Diagnostics.profile(DiagnosticSide.SERVER));
+			assertEquals(EasterEggFrequency.OFF, config.getEasterEggFrequency());
+			@NotNull ServerConfigUpdateC2SPacket frequency = wire(new ServerConfigUpdateC2SPacket(
+				ServerConfigUpdate.EASTER_EGG_FREQUENCY, ChannelMode.AUTO, true, 0, 0, 7,
+				InventoryConfigValues.defaults(), true, LoggingProfile.DEBUG, false, false, EasterEggFrequency.REALLY));
+			player.permission = 2;
+			ServerCore.onServerConfigUpdate(server, player, frequency);
+			assertEquals(EasterEggFrequency.OFF, config.getEasterEggFrequency());
+			player.permission = 3;
+			ServerCore.onServerConfigUpdate(server, player, frequency);
+			assertEquals(EasterEggFrequency.REALLY, config.getEasterEggFrequency());
+			assertEquals(LoggingProfile.DEEP, config.getLoggingProfile());
+			assertEquals("REALLY", com.google.gson.JsonParser.parseString(Files.readString(path))
+				.getAsJsonObject().get("easterEggFrequency").getAsString());
 			authoritative = ServerConfigSnapshot.from(config, true);
 			var buf = new FriendlyByteBuf(Unpooled.buffer());
 			try {
@@ -124,6 +139,7 @@ class ServerCoreTrackingConfigTest {
 				var snapshot = ServerConfigSnapshotS2CPacket.readSafe(buf);
 				assertFalse(snapshot.isCorrupt());
 				assertEquals(authoritative, snapshot.snapshot());
+				assertEquals(EasterEggFrequency.REALLY, snapshot.snapshot().easterEggFrequency());
 				assertFalse(snapshot.inventory().value(Field.TRACKING_DISTINGUISH_FACES).booleanValue());
 				assertTrue(snapshot.inventory().value(Field.TRACKING_DISTINGUISH_PLAYERS).booleanValue());
 			} finally { buf.release(); }

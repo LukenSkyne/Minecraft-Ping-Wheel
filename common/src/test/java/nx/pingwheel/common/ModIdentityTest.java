@@ -62,17 +62,17 @@ class ModIdentityTest {
 	void currentPacketIdsUseForkNamespaces() {
 		assertEquals(Set.of(
 			"pingforit-c2s:update-channel",
-			"pingforit-c2s:presentation-v2",
+			"pingforit-c2s:presentation-v3",
 			"pingforit-c2s:presentation-preview-v1",
 			"pingforit-c2s:inventory-v2",
-			"pingforit-c2s:server-config-request-v5",
-			"pingforit-c2s:server-config-update-v5",
+			"pingforit-c2s:server-config-request-v6",
+			"pingforit-c2s:server-config-update-v6",
 			"pingforit-c2s:server-presentation-policy-v1",
-			"pingforit-s2c:presentation-v2",
+			"pingforit-s2c:presentation-v3",
 			"pingforit-s2c:presentation-preview-v1",
 			"pingforit-s2c:inventory-v2",
 			"pingforit-s2c:rate-limit-policy",
-			"pingforit-s2c:server-config-snapshot-v5",
+			"pingforit-s2c:server-config-snapshot-v6",
 			"pingforit-s2c:server-presentation-policy-v1"
 		), Set.of(
 			UpdateChannelC2SPacket.PACKET_ID.toString(),
@@ -92,11 +92,11 @@ class ModIdentityTest {
 	}
 
 	@Test
-	void presentationRoutesUseVersionedV1Ids() {
-		assertEquals("pingforit-c2s:presentation-v2", PresentationC2SPacket.PACKET_ID.toString());
-		assertEquals("pingforit-s2c:presentation-v2", PresentationS2CPacket.PACKET_ID.toString());
+	void presentationRoutesUseVersionedV3Ids() {
+		assertEquals("pingforit-c2s:presentation-v3", PresentationC2SPacket.PACKET_ID.toString());
+		assertEquals("pingforit-s2c:presentation-v3", PresentationS2CPacket.PACKET_ID.toString());
 	}
-	@Test void inventoryRoutesUseIndependentV1Ids() {
+	@Test void inventoryRoutesKeepTheirIndependentVersion() {
 		assertEquals("pingforit-c2s:inventory-v2", nx.pingwheel.common.network.InventoryC2SPacket.PACKET_ID.toString());
 		assertEquals("pingforit-s2c:inventory-v2", nx.pingwheel.common.network.InventoryS2CPacket.PACKET_ID.toString());
 	}

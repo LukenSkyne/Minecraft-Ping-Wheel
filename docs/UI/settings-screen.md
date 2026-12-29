@@ -113,8 +113,10 @@ The client scope has eight categories:
   followed by the configuration-file action under its own heading.
 - **Performance**: a Wheel options subgroup with Precise Selection Capture
   Period.
-- **Debug**: Logging Detail under a Logging subgroup, then a Performance monitor
-  subgroup with the HUD master switch and metric-selection controls.
+- **Debug**:
+  - Easter Eggs: Show Easter Eggs.
+  - Logging: Logging Detail.
+  - Performance monitor: the HUD master switch and metric-selection controls.
 
 The server scope has six categories:
 
@@ -133,13 +135,14 @@ The server scope has six categories:
   Multiplier, Tracking Global Byte Multiplier, Resync Cooldown, Heartbeat
   Cadence, and Byte Smoothing Window.
 - **Server Presentation**: Server Policy.
-- **Debug**: Server Logging Detail under a Logging subgroup, then a Performance
-  monitor subgroup with independent Preview and Tracking collection switches.
+- **Debug**:
+  - Easter Eggs: Easter Eggs dropdown.
+  - Logging: Server Logging Detail.
+  - Performance monitor: independent Preview and Tracking collection switches.
 
-All ordinary server controls occupy full-width rows, including the Monitoring,
-Logging, Performance monitor, Shared inventory budgets, Inventory preview, and
-Inventory tracking subgroups. The independent Server Policy editor retains its
-native controls and related Allow/Block pairs.
+All ordinary server controls occupy full-width rows. The independent Server
+Policy editor is the exception and retains its native controls and related
+Allow/Block pairs.
 
 Each option's value semantics and persisted form remain owned by the
 configuration catalogues. This page owns their UI placement, layout and help,
@@ -172,8 +175,8 @@ The following controls use vanilla-style dropdowns:
 - **Client:** Off-Screen Target Pointer Position, Player Info, Team Color,
   Entity Block Geometry, Wheel Controls, Inventory Page Interaction, Cooldown
   Feedback and Logging Detail.
-- **Server:** Default Channel Mode, Server Logging Detail and the Server Policy
-  target type.
+- **Server:** Default Channel Mode, Easter Eggs, Server Logging Detail and the
+  Server Policy target type.
 
 The button shows the localized current value. The menu lists localized choices
 in their declared order and marks the current value separately from the mouse
@@ -409,6 +412,41 @@ information. The button and the ordinary choices give no hint that `DEBUG`
 exists. Its help appears only when the choice is visible. All help keeps the
 activation gesture undisclosed.
 
+## Easter egg controls
+
+Both Debug pages have an [Easter Eggs](../architecture/markers/easter-eggs.md)
+subgroup. Changing the logging profile never hides or resets either control.
+
+The **Show Easter Eggs** toggle changes only the
+[local display preference](../config/client.md#sound-reach-and-local-presentation).
+It takes effect immediately in memory and follows the usual
+[client save rules](#client-configuration-loading-edits-and-close).
+
+The server's **Easter Eggs** dropdown edits the
+[server settings draft](#server-settings-session). See
+[Easter egg frequency](../config/server.md#easter-egg-frequency) for the values
+and their chances.
+
+The menu always lists `OFF`, `SELDOM` and `MORE_OFTEN` in that order. When
+you open it with the mouse or keyboard, it checks two conditions independently:
+
+- `REALLY` follows `MORE_OFTEN` only if the draft is set to `MORE_OFTEN`.
+- `_DEBUG_FORCE_ALWAYS` appears last only if you hold down the physical Alt
+  key (Option on macOS).
+
+Both extra choices can appear together. The menu checks the conditions only
+once per opening, so pressing or releasing Alt while it is open leaves the
+list unchanged.
+
+If a hidden value is already selected, the closed button still displays its
+localized caption even when that choice is absent from the menu. A read-only
+server viewer sees the authoritative value, including hidden values, but cannot
+open the menu.
+
+Help for the button and the ordinary choices never mentions the extra choices.
+Each extra choice has help only while it is visible in the open menu. No help
+explains how to reveal either choice.
+
 ## Performance monitor controls
 
 The client and server Debug categories each contain a plain-text,
@@ -619,20 +657,18 @@ update.
 
 ## Server settings session
 
-The ordinary server settings are one shared session within the screen, not a
-per-category or per-visit section. This session covers the Channel & Players,
-Send Rate, Marker Duration, Performance, and Debug categories, including the
-monitoring toggle, the performance-monitor Preview and Tracking collection
-switches, the server logging-profile control, and the twenty-three inventory
-administration leaves. Entering the server scope or opening **Channel, Sound &
-Notices** in the client scope requests the current server configuration when the
-client is connected and the session has no loaded or in-flight snapshot. The
-loaded snapshot, the draft, and any in-flight request are retained across scope
-and category changes. Entering an ordinary server category does not request
-another snapshot. The separate Server Presentation category is not part of this
-session. Its policy snapshot and status follow the independent workflow
-described in
-[Server presentation category](#server-presentation-category).
+The screen uses one server settings session for all controls in Channel &
+Players, Send Rate, Marker Duration, Performance and Debug.
+
+A connected client requests a snapshot when you enter the server scope or open
+**Channel, Sound & Notices** in the client scope. It skips the request if the
+session already has a snapshot or a pending request.
+
+Switching scopes or categories preserves the snapshot, draft and any pending
+request. Entering an ordinary server category does not request another snapshot.
+
+The [Server Presentation category](#server-presentation-category) manages its
+policy snapshot and status separately.
 
 The ordinary server scope overview and its ordinary server leaf pages show the
 session status: loading while a request is pending, a permission state when a

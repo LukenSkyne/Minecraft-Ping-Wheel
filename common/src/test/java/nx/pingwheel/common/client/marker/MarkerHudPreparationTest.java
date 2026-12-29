@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 
 import net.minecraft.SharedConstants;
@@ -27,6 +28,9 @@ import nx.pingwheel.common.domain.EntityLocator;
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.PingTypeCatalog;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEgg;
+import nx.pingwheel.common.easteregg.EasterEgg.Animation;
+import nx.pingwheel.common.easteregg.EasterEgg.Frame;
 import nx.pingwheel.common.interaction.cancel.WorldVector;
 import nx.pingwheel.common.marker.MarkerAnchor;
 import nx.pingwheel.common.marker.MarkerRemovalReason;
@@ -128,6 +132,107 @@ class MarkerHudPreparationTest {
 		} finally {
 			overlay.clear();
 		}
+	}
+
+	@Test void onlyVisibleSourcesContributeCuesInServerOrderAtOneReceiptRelativeInstant() {
+		@NotNull MarkerOverlayState overlay = MarkerOverlayState.INSTANCE;
+		@NotNull ClientMarkerStore store = ClientMarkerFixtures.localStore(1, 4);
+		@NotNull ClientTargetNameStore names = new ClientTargetNameStore();
+		long hitReceivedAt = 2_000L;
+		long winnerReceivedAt = 4_000L;
+		// Receipt order deliberately disagrees with server order. The most recent server hit is already hidden.
+		@NotNull MarkerSnapshot hidden = scripted(50, 3, EasterEgg.NEW_YEAR_LATE);
+		@NotNull MarkerSnapshot hit = scripted(30, 2, EasterEgg.NEW_YEAR);
+		@NotNull MarkerSnapshot winner = scripted(40, 1, EasterEgg.UNDEFINED);
+		@NotNull MarkerSnapshot miss = scripted(31, 2, EasterEgg.NONE);
+		store.onCreated(hidden, 0, () -> 1_000);
+		store.onCreated(hit, 1, () -> hitReceivedAt);
+		store.onCreated(winner, 2, () -> winnerReceivedAt);
+		store.onCreated(miss, 4, () -> 4_500);
+		store.onWinnerChanged(winner.targetKey(), Optional.of(winner.id()));
+		@NotNull BiConsumer<@NotNull MarkerId, @NotNull MarkerView> update = (@NotNull MarkerId id, @NotNull MarkerView view) -> {
+			if (id.equals(miss.id())) view.replacePresentationLabels(List.of(new HudProperty(null, "State", false, false)));
+			view.completeUpdate(ANCHOR, new ScreenPos(10, 30, 1), id.value());
+		};
+		overlay.clear();
+		try {
+			long firstSampledAt = 6_999L;
+			@NotNull AtomicLong time = new AtomicLong(firstSampledAt);
+			overlay.prepareViews(store, names, RegistryAccess.EMPTY, WORLD, time::getAndIncrement, update);
+			assertEquals(firstSampledAt + 1L, time.get(), "sampling per hit would split two simultaneous cue changes");
+			assertEquals(List.of(winner.id()), overlay.renderViews().stream().map(MarkerView::getId).toList());
+			@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> sources =
+				Objects.requireNonNull(overlay.propertySources().get(winner.id()));
+			assertEquals(List.of(miss.id(), hit.id(), winner.id()), sources.stream().map(HudSource::sourceId).toList());
+			assertNull(sources.getFirst().easterEgg());
+			assertTrue(sources.get(1).rows().isEmpty());
+			assertEquals(EasterEgg.NEW_YEAR.frameAt(firstSampledAt - hitReceivedAt), sources.get(1).easterEgg());
+			assertEquals(EasterEgg.UNDEFINED.frameAt(firstSampledAt - winnerReceivedAt), sources.getLast().easterEgg());
+
+			overlay.prepareViews(store, names, RegistryAccess.EMPTY, "minecraft:the_nether", time::getAndIncrement, update);
+			assertTrue(overlay.propertySources().isEmpty());
+			assertEquals(firstSampledAt + 1L, time.get(), "no eligible source needs a clock read");
+			long resumedAt = 7_000L;
+			store.onCreated(hit, 4, () -> resumedAt);
+			overlay.prepareViews(store, names, RegistryAccess.EMPTY, WORLD, () -> resumedAt, update);
+			@NotNull HudSource<@NotNull HudProperty> resumed = Objects.requireNonNull(overlay.propertySources().get(winner.id())).get(1);
+			assertEquals(EasterEgg.NEW_YEAR.frameAt(resumedAt - hitReceivedAt), resumed.easterEgg(),
+				"neither hiding nor a refresh restarts playback");
+			long afterHitEnd = 12_000L;
+			overlay.prepareViews(store, names, RegistryAccess.EMPTY, WORLD, () -> afterHitEnd, update);
+			@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> remaining =
+				Objects.requireNonNull(overlay.propertySources().get(winner.id()));
+			assertEquals(List.of(miss.id(), winner.id()), remaining.stream().map(HudSource::sourceId).toList());
+			assertEquals(EasterEgg.UNDEFINED.frameAt(afterHitEnd - winnerReceivedAt), remaining.getLast().easterEgg());
+			overlay.prepareViews(store, names, RegistryAccess.EMPTY, WORLD, () -> 14_000, update);
+			assertEquals(List.of(sources.getFirst()), overlay.propertySources().get(winner.id()), "ordinary rows survive expiry");
+		} finally {
+			overlay.clear();
+		}
+	}
+
+	@Test void shortScriptReleasesItsCueAtEightSecondsWithoutRestartingOlderProgress() {
+		@NotNull MarkerOverlayState overlay = MarkerOverlayState.INSTANCE;
+		@NotNull ClientMarkerStore store = ClientMarkerFixtures.localStore(1, 4);
+		@NotNull ClientTargetNameStore names = new ClientTargetNameStore();
+		long olderReceivedAt = 2_000L;
+		long shorterReceivedAt = 3_000L;
+		@NotNull MarkerSnapshot older = scripted(30, 1, EasterEgg.UNDEFINED);
+		@NotNull MarkerSnapshot shorter = scripted(40, 2, EasterEgg.RICKROLL);
+		store.onCreated(older, 0, () -> olderReceivedAt);
+		store.onCreated(shorter, 1, () -> shorterReceivedAt);
+		@NotNull BiConsumer<@NotNull MarkerId, @NotNull MarkerView> update = (@NotNull MarkerId id, @NotNull MarkerView view) ->
+			view.completeUpdate(ANCHOR, new ScreenPos(10, 30, 1), id.value());
+		overlay.clear();
+		try {
+			long beforeShortEnd = shorterReceivedAt + 7_999L;
+			overlay.prepareViews(store, names, RegistryAccess.EMPTY, WORLD, () -> beforeShortEnd, update);
+			@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> before =
+				Objects.requireNonNull(overlay.propertySources().get(shorter.id()));
+			assertEquals(List.of(shorter.id(), older.id()), before.stream().map(HudSource::sourceId).toList());
+			assertEquals(new Frame("easter_egg.pingforit.doing_my_job", false, false, Animation.TYPING,
+				3_999L, 4_000L), before.getFirst().easterEgg());
+			assertEquals(new Frame("easter_egg.pingforit.out_of_ideas", false, false, Animation.TYPING,
+				5_999L, 7_000L), before.getLast().easterEgg());
+
+			long shortEnd = shorterReceivedAt + 8_000L;
+			overlay.prepareViews(store, names, RegistryAccess.EMPTY, WORLD, () -> shortEnd, update);
+			@NotNull @Unmodifiable List<@NotNull HudSource<@NotNull HudProperty>> after =
+				Objects.requireNonNull(overlay.propertySources().get(shorter.id()));
+			assertEquals(List.of(older.id()), after.stream().map(HudSource::sourceId).toList(),
+				"the finished short script no longer supplies an Easter egg source");
+			assertEquals(new Frame("easter_egg.pingforit.out_of_ideas", false, false, Animation.TYPING,
+				6_000L, 7_000L), after.getFirst().easterEgg(),
+				"the earlier ten-second script keeps its own playback progress");
+		} finally {
+			overlay.clear();
+		}
+	}
+
+	private static @NotNull MarkerSnapshot scripted(long id, long arrival, @NotNull EasterEgg script) {
+		@NotNull MarkerSnapshot base = snapshot(id, 1, "attention");
+		return new MarkerSnapshot(base.id(), new UUID(0, id), base.target(), base.targetKey(), base.targetTypeId(),
+			base.pingTypeId(), base.anchor(), arrival, arrival + 300, script);
 	}
 
 	@Test void hudSourceDetachesItsRowsFromMutablePreparationBuffers() {

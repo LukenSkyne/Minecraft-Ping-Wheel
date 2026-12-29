@@ -90,6 +90,28 @@ allows name coloring. An unselected dropped-item count also allows name coloring
 These rules apply only to the target name and its information rows. The
 distance and the marker author's own label have independent colors.
 
+## Easter egg line
+
+When **Show Easter Eggs** is enabled, the HUD draws the
+[current cue](../markers/easter-eggs.md#playback) selected for the target as
+one localized line. By default, the line sits above the visible property and
+inventory tracking rows. The line uses the extra text scale and the ordinary
+label background and leaves the name and content colors unchanged. It takes no
+`maxTargetInfoLines` slot, so it remains visible at a limit of `0`.
+
+An active cue reserves its line even when its text is empty or transparent.
+The HUD centers the line using the full text and any side icons. For the
+[`TYPING` preset](../markers/easter-eggs.md#visual-presets), it measures the
+text after expanding ellipses and reserves space for the cursor. The first
+character stays in place as the client types and deletes. Text animation
+leaves the background, side icons and neighboring rows in place.
+
+A replacement cue temporarily hides the property and tracking rows and takes
+the position directly above the name. The hidden values continue to update.
+When the cue ends, the HUD applies the ordinary row rules to the latest values.
+The [script catalogue](../markers/easter-eggs.md#script-catalogue) defines each
+script's cues, placement and decorations.
+
 ## Dropped-item HUD line
 
 For `dropped_item`, append the count to the name as ` x n` (ASCII `x`),
@@ -163,10 +185,12 @@ and other rows stay in place.
 ## Independent scales and layout
 
 For an on-screen marker, the icon stays centered on the projected point. Above
-it, the distance, target name, property rows, and inventory tracking rows stack
-outward in that order. The full author label sits below the icon. Spacing
-accounts for label backgrounds, portraits, and the selected icon's footprint,
-including its backplate or outline when drawn. Changing one
+it, the distance, target name, property rows and inventory tracking rows stack
+outward in that order, followed by the [Easter egg line](#easter-egg-line)
+when shown. The layout skips rows hidden by the line limit or a replacement
+cue. The full author label sits below the icon. Spacing accounts for label
+backgrounds, portraits and the selected icon's footprint, including its
+backplate or outline when drawn. Changing one
 [client scale](../../config/client.md#sound-reach-and-local-presentation) can
 move neighboring rows without resizing them.
 

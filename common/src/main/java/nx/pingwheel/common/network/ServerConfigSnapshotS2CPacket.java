@@ -4,7 +4,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import nx.pingwheel.common.config.ChannelMode;
 import nx.pingwheel.common.config.ConfigDefaults;
-import nx.pingwheel.common.config.ServerConfigBounds;
+import nx.pingwheel.common.config.EasterEggFrequency;
 import nx.pingwheel.common.config.ServerConfigSnapshot;
 import nx.pingwheel.common.config.InventoryConfigValues;
 import nx.pingwheel.common.diagnostics.LoggingProfile;
@@ -28,11 +28,12 @@ public record ServerConfigSnapshotS2CPacket(
 	boolean budgetDelayNotificationsEnabled,
 	@Nullable LoggingProfile loggingProfile,
 	boolean previewMonitorEnabled,
-	boolean trackingMonitorEnabled
+	boolean trackingMonitorEnabled,
+	@Nullable EasterEggFrequency easterEggFrequency
 ) implements IPacket {
 	public static final ResourceLocation PACKET_ID = ResourceLocation.fromNamespaceAndPath(
 		S2C_NAMESPACE,
-		"server-config-snapshot-v5");
+		"server-config-snapshot-v6");
 	public static final Type<ServerConfigSnapshotS2CPacket> PACKET_TYPE = new Type<>(PACKET_ID);
 
 	/** Compatibility constructor for snapshots from the pre-duration settings model. */
@@ -47,14 +48,14 @@ public record ServerConfigSnapshotS2CPacket(
 			ConfigDefaults.Server.SYNC_DURATION);
 	}
 
-	/** Source compatibility only; v5 wire snapshots always contain the complete inventory block. */
+	/** Source compatibility only; wire snapshots always contain the complete inventory block. */
 	public ServerConfigSnapshotS2CPacket(long requestId, boolean canEdit, @Nullable ChannelMode defaultChannelMode,
 		boolean playerTrackingEnabled, int msToRegenerate, int rateLimit, int syncDuration) {
 		this(requestId, canEdit, defaultChannelMode, playerTrackingEnabled, msToRegenerate, rateLimit,
 			syncDuration, InventoryConfigValues.defaults());
 	}
 
-	/** Source compatibility only; the complete v5 wire shape includes the notice flag. */
+	/** Source compatibility only; the complete wire shape includes the notice flag. */
 	public ServerConfigSnapshotS2CPacket(long requestId, boolean canEdit, @Nullable ChannelMode defaultChannelMode,
 		boolean playerTrackingEnabled, int msToRegenerate, int rateLimit, int syncDuration,
 		@Nullable InventoryConfigValues inventory) {
@@ -68,7 +69,7 @@ public record ServerConfigSnapshotS2CPacket(
 	}
 
 	/** Builds an expansion response with the request id echoed by the server. */
-	public ServerConfigSnapshotS2CPacket(long requestId, ServerConfigSnapshot snapshot) {
+	public ServerConfigSnapshotS2CPacket(long requestId, @NotNull ServerConfigSnapshot snapshot) {
 		this(
 			requestId,
 			snapshot.canEdit(),
@@ -81,10 +82,11 @@ public record ServerConfigSnapshotS2CPacket(
 			snapshot.budgetDelayNotificationsEnabled(),
 			snapshot.loggingProfile(),
 			snapshot.previewMonitorEnabled(),
-			snapshot.trackingMonitorEnabled());
+			snapshot.trackingMonitorEnabled(),
+			snapshot.easterEggFrequency());
 	}
 
-	/** Source compatibility only; the complete v5 wire shape always includes a profile. */
+	/** Source compatibility only; the complete wire shape always includes a profile. */
 	public ServerConfigSnapshotS2CPacket(long requestId, boolean canEdit, @Nullable ChannelMode defaultChannelMode,
 		boolean playerTrackingEnabled, int msToRegenerate, int rateLimit, int syncDuration,
 		@Nullable InventoryConfigValues inventory, boolean budgetDelayNotificationsEnabled) {
@@ -92,7 +94,7 @@ public record ServerConfigSnapshotS2CPacket(
 			syncDuration, inventory, budgetDelayNotificationsEnabled, ConfigDefaults.Server.LOGGING_PROFILE);
 	}
 
-	public ServerConfigSnapshotS2CPacket(FriendlyByteBuf buf) {
+	public ServerConfigSnapshotS2CPacket(@NotNull FriendlyByteBuf buf) {
 		this(
 			ServerConfigVarNumbers.readLong(buf),
 			ServerInventoryConfigCodec.readBoolean(buf),
@@ -105,10 +107,12 @@ public record ServerConfigSnapshotS2CPacket(
 			ServerInventoryConfigCodec.readBoolean(buf),
 			LogProfileCodec.read(buf),
 			ServerInventoryConfigCodec.readBoolean(buf),
-			ServerInventoryConfigCodec.readFinalBoolean(buf));
+			ServerInventoryConfigCodec.readBoolean(buf),
+			EasterEggFrequencyCodec.read(buf));
+		ServerInventoryConfigCodec.requireEnd(buf);
 	}
 
-	/** Source compatibility only; final v5 wire snapshots require both monitor flags. */
+	/** Source compatibility only; wire snapshots require both monitor flags. */
 	public ServerConfigSnapshotS2CPacket(long requestId, boolean canEdit, @Nullable ChannelMode defaultChannelMode,
 		boolean playerTrackingEnabled, int msToRegenerate, int rateLimit, int syncDuration,
 		@Nullable InventoryConfigValues inventory, boolean budgetDelayNotificationsEnabled,
@@ -117,8 +121,18 @@ public record ServerConfigSnapshotS2CPacket(
 			syncDuration, inventory, budgetDelayNotificationsEnabled, loggingProfile, false, false);
 	}
 
+	/** Source compatibility only; wire snapshots require a frequency tag. */
+	public ServerConfigSnapshotS2CPacket(long requestId, boolean canEdit, @Nullable ChannelMode defaultChannelMode,
+		boolean playerTrackingEnabled, int msToRegenerate, int rateLimit, int syncDuration,
+		@Nullable InventoryConfigValues inventory, boolean budgetDelayNotificationsEnabled,
+		@Nullable LoggingProfile loggingProfile, boolean previewMonitorEnabled, boolean trackingMonitorEnabled) {
+		this(requestId, canEdit, defaultChannelMode, playerTrackingEnabled, msToRegenerate, rateLimit,
+			syncDuration, inventory, budgetDelayNotificationsEnabled, loggingProfile,
+			previewMonitorEnabled, trackingMonitorEnabled, ConfigDefaults.Server.EASTER_EGG_FREQUENCY);
+	}
+
 	@Override
-	public void write(FriendlyByteBuf buf) {
+	public void write(@NotNull FriendlyByteBuf buf) {
 		buf.writeVarLong(requestId);
 		buf.writeBoolean(canEdit);
 		writeChannelMode(buf, defaultChannelMode);
@@ -131,22 +145,15 @@ public record ServerConfigSnapshotS2CPacket(
 		LogProfileCodec.write(buf, loggingProfile);
 		buf.writeBoolean(previewMonitorEnabled);
 		buf.writeBoolean(trackingMonitorEnabled);
+		EasterEggFrequencyCodec.write(buf, easterEggFrequency);
 	}
 
 	@Override
 	public boolean isCorrupt() {
-		return requestId <= 0L
-			|| defaultChannelMode == null
-			|| loggingProfile == null
-			|| (loggingProfile != LoggingProfile.DEBUG && (previewMonitorEnabled || trackingMonitorEnabled))
-			|| msToRegenerate < 0
-			|| rateLimit < 0
-			|| syncDuration < ServerConfigBounds.MIN_PING_DURATION
-			|| syncDuration > ServerConfigBounds.MAX_PING_DURATION
-			|| inventory == null || !inventory.isSafe();
+		return requestId <= 0L || !snapshot().isSafe();
 	}
 
-	public ServerConfigSnapshot snapshot() {
+	public @NotNull ServerConfigSnapshot snapshot() {
 		return new ServerConfigSnapshot(
 			canEdit,
 			defaultChannelMode,
@@ -158,7 +165,8 @@ public record ServerConfigSnapshotS2CPacket(
 			budgetDelayNotificationsEnabled,
 			loggingProfile,
 			previewMonitorEnabled,
-			trackingMonitorEnabled);
+			trackingMonitorEnabled,
+			easterEggFrequency);
 	}
 
 	public ResourceLocation getId() {

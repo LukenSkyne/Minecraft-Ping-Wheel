@@ -32,7 +32,7 @@ recipient, range, audience and lifetime gates remain in force.
 owns the frozen Preview value and its Tracking independence,
 [presentation snapshot](../architecture/presentation/presentation_snapshot.md#receipt-content-descriptor)
 owns receipt projection and marker-scoped creation authorization,
-[network protocol](../architecture/network/protocol.md#presentation-snapshot-route-presentation-v2)
+[network protocol](../architecture/network/protocol.md#presentation-snapshot-route-presentation-v3)
 owns the wire grammar, and
 [names and chat](../architecture/rendering/names_chat.md#content-receipt-lifecycle)
 owns the one-shot message and uncertainty notation.

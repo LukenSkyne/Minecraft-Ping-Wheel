@@ -38,7 +38,7 @@ common handlers. C2S means client to server. S2C means server to client.
 
 | Route | C2S packet | S2C packet |
 | --- | --- | --- |
-| [Presentation](#presentation-snapshot-route-presentation-v2) | `PresentationC2SPacket` | `PresentationS2CPacket` |
+| [Presentation](#presentation-snapshot-route-presentation-v3) | `PresentationC2SPacket` | `PresentationS2CPacket` |
 | [Presentation policy](#presentation-policy-requests) | `ServerPresentationPolicyC2SPacket` | `ServerPresentationPolicyS2CPacket` |
 | [Inventory Preview and Tracking](#inventory-previewtracking-route-inventory-v2) | `InventoryC2SPacket` | `InventoryS2CPacket` |
 | [Inventory monitor](#inventory-monitor-routes-inventory-monitor-v1) | `InventoryMonitorSubscribeC2SPacket` | `InventoryMonitorStatusS2CPacket`, `InventoryMonitorSampleS2CPacket` |
@@ -69,12 +69,10 @@ outlines or presentation field values. See [presentation snapshot](../presentati
 for which rules the server discloses, how it applies edits and when it
 broadcasts revisions.
 
-## Presentation snapshot route (`presentation-v2`)
+## Presentation snapshot route (`presentation-v3`)
 
-Every frame on `pingforit-c2s:presentation-v2` and
-`pingforit-s2c:presentation-v2` declares protocol version two. A version-one
-frame cannot establish or change the session. Version two requires no
-persistent-data migration.
+Every frame on `pingforit-c2s:presentation-v3` and
+`pingforit-s2c:presentation-v3` declares protocol version three.
 
 ### Session and marker messages
 
@@ -144,6 +142,26 @@ The client accepts `CREATED` as one unit. Its body fields follow this order:
 Only `CREATED` carries a grant and descriptor. Omitting either corrupts the
 frame. The client never reconstructs a missing grant from the current mask, a
 previous `CREATED`, earlier `SECTION` values or the Basic fields.
+
+The canonical marker snapshot ends with one unsigned byte after its expiry
+tick. That byte identifies the marker's frozen Easter egg script:
+
+| Byte | Frozen script |
+| ---: | --- |
+| 0 | `NONE` |
+| 1 | `NEW_YEAR_EARLY` |
+| 2 | `NEW_YEAR` |
+| 3 | `NEW_YEAR_LATE` |
+| 4 | `UNDEFINED` |
+| 5 | `RICKROLL` |
+
+Any other byte invalidates the frame. Every recipient of a marker receives the
+same script ID. The script byte remains part of `presentation-v3`. A client
+that does not recognize script ID 5 rejects the corresponding `CREATED` frame
+as an unknown ID, so that marker is not installed on that client. For an
+existing marker ID, the client rejects a snapshot with a different script ID.
+See [Easter eggs](../markers/easter-eggs.md) for how the server selects a
+script and how the client plays it.
 
 ### Physical targets and logical keys
 
@@ -272,7 +290,7 @@ Any violation rejects both snapshot and frame. This includes unknown lanes or
 annotations, negative amounts, non-boolean flags, mismatched JSON and IDs,
 malformed, overlong or noncanonical UTF lengths, truncation and trailing
 payload bytes. The snapshot has no separate version field and is decoded under
-presentation version two.
+presentation version three.
 
 ## Inventory preview/tracking route (`inventory-v2`)
 
@@ -835,20 +853,20 @@ bytes are invalid. See [presentation snapshot](../presentation/presentation_snap
 for where preview values come from and what replaces unavailable values, and
 [capture](../picking/capture.md) for when the interaction ends early.
 
-## Server-configuration routes (`server-config-request-v5`, `server-config-update-v5`, `server-config-snapshot-v5`)
+## Server-configuration routes (`server-config-request-v6`, `server-config-update-v6`, `server-config-snapshot-v6`)
 
 ### Reading settings and requesting changes
 
 Reading and editing use separate routes. The client and server must both
-support version five for the remote settings screen. The messages carry a
-fixed set of [server settings](../../config/server.md), not the entire
+support version six for the remote settings screen. The messages carry a fixed
+set of [server settings](../../config/server.md), not the entire
 `ServerConfig` as JSON.
 
-| Message | Version-five route | Purpose |
+| Message | Version-six route | Purpose |
 | --- | --- | --- |
-| `REQUEST` | `pingforit-c2s:server-config-request-v5` | Ask for the server's current values. |
-| `SNAPSHOT` | `pingforit-s2c:server-config-snapshot-v5` | Return the complete remote settings and echo the request ID. |
-| `UPDATE` | `pingforit-c2s:server-config-update-v5` | Ask the server to apply the fields selected by a mask. |
+| `REQUEST` | `pingforit-c2s:server-config-request-v6` | Ask for the server's current values. |
+| `SNAPSHOT` | `pingforit-s2c:server-config-snapshot-v6` | Return the complete remote settings and echo the request ID. |
+| `UPDATE` | `pingforit-c2s:server-config-update-v6` | Ask the server to apply the fields selected by a mask. |
 
 Any connected player may request a snapshot. The client accepts it only if
 the positive ID matches a request still pending on the same connection. It
@@ -869,11 +887,11 @@ REQUEST  = requestId
 UPDATE   = changedFields, defaultChannelMode, playerTrackingEnabled,
            msToRegenerate, rateLimit, syncDuration, inventory,
            budgetDelayNotificationsEnabled, loggingProfile,
-           previewMonitorEnabled, trackingMonitorEnabled
+           previewMonitorEnabled, trackingMonitorEnabled, easterEggFrequency
 SNAPSHOT = requestId, canEdit, defaultChannelMode, playerTrackingEnabled,
            msToRegenerate, rateLimit, syncDuration, inventory,
            budgetDelayNotificationsEnabled, loggingProfile,
-           previewMonitorEnabled, trackingMonitorEnabled
+           previewMonitorEnabled, trackingMonitorEnabled, easterEggFrequency
 ```
 
 - `requestId` is a positive canonical varlong. It is the entire `REQUEST` body.
@@ -883,6 +901,9 @@ SNAPSHOT = requestId, canEdit, defaultChannelMode, playerTrackingEnabled,
   `loggingProfile` are canonical nonnegative varints. Channel modes are ordered
   `AUTO`, `DISABLED`, `GLOBAL`, `TEAM_ONLY`. The only logging profile tags are
   `0` for `NORMAL`, `1` for `DEEP` and `2` for `DEBUG`.
+- `easterEggFrequency` is a canonical nonnegative varint with these stable tags:
+  `0` for `OFF`, `1` for `SELDOM`, `2` for `MORE_OFTEN`, `3` for `REALLY`
+  and `4` for `_DEBUG_FORCE_ALWAYS`.
 - Booleans occupy exactly one byte, `0` or `1`.
 
 Both `UPDATE` and `SNAPSHOT` include every `inventory` leaf in this order,
@@ -916,9 +937,9 @@ for legal values and relationships.
 ### Validating the whole configuration frame
 
 After `inventory`, both `UPDATE` and `SNAPSHOT` require the strict
-`budgetDelayNotificationsEnabled` byte, the `loggingProfile` tag and the
-Preview and Tracking monitor booleans, in that order. The body ends immediately
-after the second monitor boolean.
+`budgetDelayNotificationsEnabled` byte, the `loggingProfile` tag, the Preview
+and Tracking monitor booleans and the `easterEggFrequency` tag, in that order.
+The body ends immediately after the frequency tag.
 
 A `SNAPSHOT` reports the server's normalized state. With a profile other than
 `DEBUG`, both monitor booleans must be `false`. The client rejects such a
@@ -931,16 +952,16 @@ these cases:
 
 - A number overflows, is overlong or is not canonical. This includes a negative
   or overflowing mask. Unknown mask bits also invalidate the frame.
-- An enum, inventory value, profile tag or boolean byte is invalid.
+- An enum, inventory value, profile tag, frequency tag or boolean byte is
+  invalid.
 - A field is missing or bytes remain after the body. In particular, the memory
   mode byte, both Tracking partition bytes, the notification byte, the profile
-  tag and both monitor booleans are mandatory even when their update bits are
-  unselected.
+  tag, both monitor booleans and the frequency tag are mandatory even when
+  their update bits are unselected.
 
-All three routes, including `REQUEST`, require the exact version-five format.
-Neither an earlier unreleased version-five layout nor a released version-four
-payload qualifies. The decoder never fills missing fields from leftover bytes
-or default monitor values.
+All three routes, including `REQUEST`, accept only the exact version-six
+format. The decoder never fills missing fields from leftover bytes, default
+monitor values or default frequency values.
 
 ## Route effects and channel establishment
 

@@ -8,11 +8,13 @@ import net.minecraft.network.FriendlyByteBuf;
 import nx.pingwheel.common.domain.EntityLocator;
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.Target;
+import nx.pingwheel.common.easteregg.EasterEgg;
 import nx.pingwheel.common.marker.MarkerAnchor;
 import nx.pingwheel.common.marker.MarkerSnapshot;
 import nx.pingwheel.common.marker.TargetKey;
 import nx.pingwheel.common.presentation.*;
 import nx.pingwheel.common.presentation.inventory.*;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -30,8 +32,9 @@ class InventoryCreationSnapshotPacketsTest {
 		Map.of(PresentationBasic.NAME, new PresentationValue.Text("Chest")), false);
 
 	private static FriendlyByteBuf buffer() { return new FriendlyByteBuf(Unpooled.buffer()); }
-	private static MarkerSnapshot marker(Target target) {
-		return new MarkerSnapshot(new MarkerId(91), new UUID(1, 2), target, "block", "attention", new MarkerAnchor(1, 64, 2), 1, 100);
+	private static @NotNull MarkerSnapshot marker(@NotNull Target target) {
+		return new MarkerSnapshot(new MarkerId(91), new UUID(1, 2), target, TargetKey.from(target),
+			"block", "attention", new MarkerAnchor(1, 64, 2), 1, 201, EasterEgg.NEW_YEAR_LATE);
 	}
 	private static InventoryCreationSnapshot snapshot(InventoryResourceKind kind, long amount, boolean aggregate,
 		boolean complete, boolean uncertain, @Nullable String display) {
@@ -321,7 +324,7 @@ class InventoryCreationSnapshotPacketsTest {
 		return payload;
 	}
 	private static FriendlyByteBuf createdPrefix(int receiptKind, int refs) {
-		FriendlyByteBuf wire = buffer(); wire.writeVarInt(2); wire.writeVarInt(2);
+		@NotNull FriendlyByteBuf wire = buffer(); wire.writeVarInt(2); wire.writeVarInt(PresentationS2CPacket.VERSION);
 		wire.writeLong(7); wire.writeLong(3); wire.writeLong(5);
 		MarkerPacketCodec.writeMarkerSnapshot(wire, MARKER); MarkerPacketCodec.writeOwnerName(wire, "Owner");
 		PresentationCodec.writePropertyRef(wire, NAME);

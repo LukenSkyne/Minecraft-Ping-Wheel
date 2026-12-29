@@ -32,6 +32,17 @@ history, commit IDs, results and repair details belong in the change report.
 | [Rendering](rendering.md) | Names, geometry outcomes, presentation subjects, overlay layout and drawing. |
 | [Integrations](integrations.md) | Diagnostics, Create, Sable, Aeronautics, Simulated and optional rendering. |
 
+## Easter eggs
+
+For the [Easter egg scripts](../../architecture/markers/easter-eggs.md), see
+[configuration and controls](configuration-ui.md#easter-egg-configuration-and-controls),
+[selection and expiry](identity-authority.md#easter-egg-selection-and-expiry),
+[script IDs on the wire](presentation.md#logical-target-wire-coverage),
+[first receipt and replay](identity-authority.md#client-marker-runtime-coverage)
+and [animation, HUD layout and translations](rendering.md#easter-egg-line-coverage).
+The [New Year Easter eggs](manual-integration.md#new-year-easter-eggs)
+checklist covers the live client and multiplayer scenarios.
+
 ## Known gaps
 
 Look at the end of each section for limits on its evidence. The manual and

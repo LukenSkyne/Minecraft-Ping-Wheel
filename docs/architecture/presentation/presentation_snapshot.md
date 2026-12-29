@@ -10,6 +10,11 @@ The initial `CREATED` message delivers the marker, its Basic section, and a
 descriptor tells the client what kind of chat receipt, if any, to prepare.
 Optional adapter sections follow separately.
 
+The canonical marker snapshot carries the
+[Easter egg script ID](../network/protocol.md#what-created-installs) the server
+chose at creation. If the ID is not `NONE`, each client starts
+[local playback](../markers/easter-eggs.md#playback) when it first accepts the marker.
+
 For example, a player can send a [Property Ping](#property-ping) for the speed
 of a supported Create machine. The server [reads the speed and sends it to
 authorized recipients](#server-capture-and-per-recipient-projection) in the
@@ -61,7 +66,7 @@ Accepting the offer establishes the epoch and initializes the store.
 The server follows its offer with a `RESET` carrying the epoch, a view, the
 current field mask, and the complete per-target-type child deny map. The mask
 and map must both pass
-[RESET wire validation](../network/protocol.md#presentation-snapshot-route-presentation-v2)
+[RESET wire validation](../network/protocol.md#presentation-snapshot-route-presentation-v3)
 before the client installs them together. The first valid `RESET` must match
 the accepted offer's epoch and carry a positive view. It starts that view and
 makes the client ready.
@@ -400,7 +405,7 @@ marker. A stale or empty advertised mask therefore cannot deny or widen that
 create-time result. The server retains the resolved per-Ping set as the
 normative authorization for that marker. `CREATED` carries it as the marker
 content grant. The wire grammar and replay rule are owned by
-[network protocol](../network/protocol.md#presentation-snapshot-route-presentation-v2).
+[network protocol](../network/protocol.md#presentation-snapshot-route-presentation-v3).
 
 The frozen authorization covers which content each recipient may receive and
 which references may be selected or annotated for that marker. It does not
@@ -839,7 +844,7 @@ exactly one bounded creation snapshot supplied by the server. Property values
 and annotations still arrive solely through the existing authorized stores. The
 inventory snapshot is a creation-scoped value, not a store subscription or a
 Tracking result. Its exact wire grammar and strict decoding are owned by
-[network protocol](../network/protocol.md#presentation-snapshot-route-presentation-v2).
+[network protocol](../network/protocol.md#presentation-snapshot-route-presentation-v3).
 The message composition, one-shot behavior, and uncertainty notation are owned
 by [names and chat](../rendering/names_chat.md#content-receipt-lifecycle). The
 snapshot's source freeze and Tracking independence are owned by

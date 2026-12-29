@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.Window;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -24,6 +25,7 @@ import nx.pingwheel.common.CommonClient;
 import nx.pingwheel.common.config.ChannelMode;
 import nx.pingwheel.common.config.ClientConfig;
 import nx.pingwheel.common.config.ConfigHandler;
+import nx.pingwheel.common.config.EasterEggFrequency;
 import nx.pingwheel.common.config.InventoryConfigValues;
 import nx.pingwheel.common.config.ServerConfigSnapshot;
 import nx.pingwheel.common.config.ServerConfigUpdate;
@@ -44,6 +46,7 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -90,6 +93,7 @@ class LoggingProfileScreenTest {
 		LoggingProfile.NORMAL, LoggingProfile.DEEP, LoggingProfile.DEBUG);
 	private static final @NotNull String CLIENT_LOGGING_KEY = "settings.pingforit.logging_profile";
 	private static final @NotNull String SERVER_LOGGING_KEY = "settings.pingforit.server_logging_profile";
+	private static final @NotNull String EASTER_EGG_SETTING_KEY = "settings.pingforit.easter_egg_frequency";
 
 	@BeforeAll
 	static void bootstrap() {
@@ -486,6 +490,143 @@ class LoggingProfileScreenTest {
 	}
 
 	@Test
+	void easterEggFrequencyChoicesFollowOpeningAltAndMoreOftenDraftIndependently() throws Exception {
+		withScreen(new ClientConfig(), (@NotNull TestSettingsScreen screen, @NotNull HeadlessMinecraft client) -> {
+			final @NotNull ServerSettingsModel model = openServerDebug(screen,
+				snapshot(true, LoggingProfile.NORMAL, false, false, EasterEggFrequency.SELDOM));
+			@NotNull SettingsDropdownButton<?> button = easterEggButton(screen);
+			assertEquals(easterEggCaption(EasterEggFrequency.SELDOM), button.getMessage().getString());
+			assertEquals(Component.translatable(EASTER_EGG_SETTING_KEY + ".tooltip"), buttonHint(button));
+			focus(screen, button);
+			PhysicalAltKeys.hold(GLFW_KEY_LEFT_ALT);
+			press(screen, GLFW_KEY_ENTER);
+			final @NotNull SettingsDropdownMenu<?> menu = assertEasterMenu(screen, List.of(
+				EasterEggFrequency.OFF, EasterEggFrequency.SELDOM, EasterEggFrequency.MORE_OFTEN,
+				EasterEggFrequency._DEBUG_FORCE_ALWAYS));
+			PhysicalAltKeys.release();
+			screen.keyReleased(GLFW_KEY_LEFT_ALT, 0, 0);
+			assertEasterMenu(screen, List.of(EasterEggFrequency.OFF, EasterEggFrequency.SELDOM,
+				EasterEggFrequency.MORE_OFTEN, EasterEggFrequency._DEBUG_FORCE_ALWAYS));
+			highlightEasterChoice(screen, menu, EasterEggFrequency._DEBUG_FORCE_ALWAYS);
+			press(screen, GLFW_KEY_ENTER);
+			assertEquals(EasterEggFrequency._DEBUG_FORCE_ALWAYS, model.easterEggFrequency());
+			assertEquals(easterEggCaption(EasterEggFrequency._DEBUG_FORCE_ALWAYS),
+				easterEggButton(screen).getMessage().getString());
+
+			button = easterEggButton(screen);
+			click(screen, button);
+			assertEasterMenu(screen, List.of(EasterEggFrequency.OFF, EasterEggFrequency.SELDOM,
+				EasterEggFrequency.MORE_OFTEN));
+			assertEquals(easterEggCaption(EasterEggFrequency._DEBUG_FORCE_ALWAYS), button.getMessage().getString());
+			clickEasterChoice(screen, EasterEggFrequency.MORE_OFTEN);
+			assertEquals(EasterEggFrequency.MORE_OFTEN, model.easterEggFrequency());
+
+			button = easterEggButton(screen);
+			click(screen, button);
+			assertEasterMenu(screen, List.of(EasterEggFrequency.OFF, EasterEggFrequency.SELDOM,
+				EasterEggFrequency.MORE_OFTEN, EasterEggFrequency.REALLY));
+			press(screen, GLFW_KEY_ESCAPE);
+			assertNull(screen.dropdownMenu());
+
+			button = easterEggButton(screen);
+			focus(screen, button);
+			PhysicalAltKeys.hold(GLFW_KEY_LEFT_ALT);
+			press(screen, GLFW_KEY_ENTER);
+			assertEasterMenu(screen, List.of(EasterEggFrequency.OFF, EasterEggFrequency.SELDOM,
+				EasterEggFrequency.MORE_OFTEN, EasterEggFrequency.REALLY, EasterEggFrequency._DEBUG_FORCE_ALWAYS));
+			PhysicalAltKeys.release();
+			clickEasterChoice(screen, EasterEggFrequency.REALLY);
+			assertEquals(EasterEggFrequency.REALLY, model.easterEggFrequency());
+			assertEquals(easterEggCaption(EasterEggFrequency.REALLY), easterEggButton(screen).getMessage().getString());
+			PhysicalAltKeys.assertReads(4);
+		});
+	}
+
+	@Test
+	void easterEggHelpFollowsHighlightedChoiceAndKeepsUnlockUndisclosed() throws Exception {
+		withScreen(new ClientConfig(), (@NotNull TestSettingsScreen screen, @NotNull HeadlessMinecraft client) -> {
+			openServerDebug(screen, snapshot(true, LoggingProfile.NORMAL, false, false, EasterEggFrequency.MORE_OFTEN));
+			final @NotNull SettingsDropdownButton<?> button = easterEggButton(screen);
+			final @NotNull Component settingHelp = Component.translatable(EASTER_EGG_SETTING_KEY + ".tooltip");
+			assertEquals(settingHelp, buttonHint(button));
+			assertNoUnlockHint(settingHelp.getString());
+			focus(screen, button);
+			PhysicalAltKeys.hold(GLFW_KEY_LEFT_ALT);
+			press(screen, GLFW_KEY_ENTER);
+			final @NotNull SettingsDropdownMenu<?> menu = assertEasterMenu(screen, List.of(
+				EasterEggFrequency.OFF, EasterEggFrequency.SELDOM, EasterEggFrequency.MORE_OFTEN,
+				EasterEggFrequency.REALLY, EasterEggFrequency._DEBUG_FORCE_ALWAYS));
+			PhysicalAltKeys.release();
+			PhysicalAltKeys.assertReads(1);
+			for (final @NotNull EasterEggFrequency value : List.of(EasterEggFrequency.OFF, EasterEggFrequency.SELDOM,
+				EasterEggFrequency.MORE_OFTEN, EasterEggFrequency.REALLY, EasterEggFrequency._DEBUG_FORCE_ALWAYS)) {
+				highlightEasterChoice(screen, menu, value);
+				final @NotNull Component expected = Component.translatable(easterEggValueKey(value) + ".tooltip");
+				assertEquals(expected, menuHint(screen), "highlighted help for " + value);
+				assertNoUnlockHint(expected.getString());
+			}
+			press(screen, GLFW_KEY_ESCAPE);
+			assertEquals(settingHelp, buttonHint(button));
+		});
+	}
+
+	@Test
+	void readOnlyEasterEggRowShowsHiddenValueWithoutEditingOrUnlocking() throws Exception {
+		withScreen(new ClientConfig(), (@NotNull TestSettingsScreen screen, @NotNull HeadlessMinecraft client) -> {
+			final @NotNull ServerSettingsModel model = openServerDebug(screen,
+				snapshot(false, LoggingProfile.NORMAL, false, false, EasterEggFrequency.REALLY));
+			final @NotNull SettingsDropdownButton<?> button = easterEggButton(screen);
+			assertFalse(button.active, "a read-only viewer cannot activate the row");
+			assertEquals(easterEggCaption(EasterEggFrequency.REALLY), button.getMessage().getString());
+			assertEquals(Component.translatable(EASTER_EGG_SETTING_KEY + ".tooltip"), buttonHint(button));
+
+			PhysicalAltKeys.hold(GLFW_KEY_LEFT_ALT);
+			final double x = button.getX() + button.getWidth() / 2.0;
+			final double y = button.getY() + button.getHeight() / 2.0;
+			screen.mouseClicked(x, y, 0);
+			screen.mouseReleased(x, y, 0);
+			assertNull(screen.dropdownMenu());
+			focus(screen, button);
+			client.setLastInputType(InputType.KEYBOARD_ARROW);
+			screen.keyPressed(GLFW_KEY_SPACE, 0, GLFW_MOD_ALT);
+			screen.keyReleased(GLFW_KEY_SPACE, 0, GLFW_MOD_ALT);
+			assertNull(screen.dropdownMenu());
+			PhysicalAltKeys.release();
+			PhysicalAltKeys.assertReads(0);
+
+			assertEquals(EasterEggFrequency.REALLY, model.easterEggFrequency());
+			assertFalse(model.dirty());
+			assertTrue(model.updatePlan().isEmpty());
+		});
+	}
+
+	@Test
+	void clientShowEasterEggsToggleStaysLocal() throws Exception {
+		final @NotNull ClientConfig config = new ClientConfig();
+		config.setShowEasterEggs(false);
+		withNativeOptionsScreen(config, (@NotNull TestSettingsScreen screen, @NotNull HeadlessMinecraft client) -> {
+			final @NotNull ServerSettingsModel model = serverSettings(screen);
+			model.setClientPermission(true);
+			final @NotNull ServerConfigSnapshot authoritative = snapshot(true, LoggingProfile.NORMAL, false, false,
+				EasterEggFrequency.SELDOM);
+			screen.onServerConfigSnapshot(model.beginSessionIfNeeded(), authoritative);
+			assertEquals(authoritative, model.authoritative());
+			openCategory(screen, Category.CLIENT_DEBUG);
+			final @NotNull CycleButton<?> toggle = showEasterEggsToggle(screen);
+			assertTrue(toggle.active);
+			assertEquals(Boolean.FALSE, toggle.getValue());
+			assertEquals(Component.translatable("settings.pingforit.show_easter_eggs.tooltip"), buttonHint(toggle));
+			click(screen, toggle);
+			assertTrue(config.isShowEasterEggs());
+			assertEquals(Boolean.TRUE, toggle.getValue());
+			assertEquals(authoritative, model.authoritative());
+			assertEquals(EasterEggFrequency.SELDOM, model.easterEggFrequency());
+			assertFalse(model.dirty());
+			assertTrue(model.updatePlan().isEmpty());
+		});
+	}
+
+	@Test
 	void permissionLossDismissesTheOpenMenuAndRestoresTheReadOnlySnapshot() throws Exception {
 		withScreen(new ClientConfig(), (screen, client) -> {
 			var model = openServerDebug(screen, snapshot(true, LoggingProfile.DEBUG, true, false));
@@ -534,12 +675,15 @@ class LoggingProfileScreenTest {
 			assertTrue(hud.active, "the HUD switch remains an ordinary editable checkbox");
 			CycleButton<?> processing = metricToggle(screen, "summary.processing");
 			assertEquals("Processing time: Enabled", processing.getMessage().getString());
+			revealListWidget(screen, processing);
 			click(screen, processing);
 			assertFalse(initial.getMonitorMetrics().isSelected("summary.processing"));
 			assertEquals("Processing time: Disabled", processing.getMessage().getString());
+			revealListWidget(screen, hud);
 			click(screen, hud);
 			assertTrue(initial.isMonitorHudEnabled());
 			assertEquals("Monitor HUD: Enabled", hud.getMessage().getString());
+			revealListWidget(screen, hud);
 			click(screen, hud);
 			assertFalse(initial.isMonitorHudEnabled());
 			assertFalse(initial.getMonitorMetrics().isSelected("summary.processing"),
@@ -558,10 +702,12 @@ class LoggingProfileScreenTest {
 			press(screen, GLFW_KEY_SPACE);
 			assertTrue(replacement.isMonitorHudEnabled());
 			processing = metricToggle(screen, "summary.processing");
+			revealListWidget(screen, processing);
 			click(screen, processing);
 			assertTrue(replacement.getMonitorMetrics().isSelected("summary.processing"));
 			assertFalse(initial.getMonitorMetrics().isSelected("summary.processing"),
 				"a mounted metric checkbox never writes the replaced construction-time config");
+			revealListWidget(screen, processing);
 			click(screen, processing);
 			press(screen, GLFW_KEY_ESCAPE);
 			openCategory(screen, Category.CLIENT_DEBUG);
@@ -607,6 +753,7 @@ class LoggingProfileScreenTest {
 
 			CycleButton<?> tracking = monitorToggle(screen, "Tracking monitoring");
 			assertTrue(tracking.active);
+			revealListWidget(screen, tracking);
 			click(screen, tracking);
 			assertTrue(model.trackingMonitorEnabled());
 			assertEquals(authoritative, model.authoritative(), "the draft switch never changes the applied value");
@@ -718,6 +865,10 @@ class LoggingProfileScreenTest {
 			final @NotNull LocalPlayer player = connectEditor(client);
 			final @NotNull ServerSettingsModel model = openServerDebug(screen,
 				snapshot(true, LoggingProfile.DEBUG, false, true));
+			// The added Easter eggs rows leave no room below the logging row at 426x240,
+			// so its menu would open above Preview. A taller viewport keeps that menu over
+			// the Preview point used by this permission-swap case.
+			screen.resizeTo(640, 360);
 			screen.tick();
 			PhysicalAltKeys.hold(GLFW_KEY_LEFT_ALT);
 			click(screen, loggingProfileButton(screen));
@@ -880,22 +1031,47 @@ class LoggingProfileScreenTest {
 		screen.mouseReleased(x, y, 0);
 	}
 
-	private static SettingsDropdownMenu<?> assertMenu(SettingsScreen screen, @Unmodifiable List<LoggingProfile> expected) {
-		final @Nullable var menu = screen.dropdownMenu();
-		assertNotNull(menu, "the mounted logging control must open the screen's menu");
-		assertSame(loggingProfileButton(screen), menu.owner());
+	/** Keeps a target row fully inside the list viewport when earlier rows push it out. */
+	private static void revealListWidget(@NotNull SettingsScreen screen, @NotNull AbstractWidget widget) {
+		final @NotNull SettingsScreen.SettingsOptionsList list = optionsList(screen);
+		if (widget.getY() < list.getY()) {
+			list.setClampedScrollAmount(list.getScrollAmount() - (list.getY() - widget.getY()));
+		} else if (widget.getBottom() > list.getBottom()) {
+			list.setClampedScrollAmount(list.getScrollAmount() + widget.getBottom() - list.getBottom());
+		}
+		assertTrue(widget.getY() >= list.getY() && widget.getBottom() <= list.getBottom(),
+			"the input target must be completely inside the list viewport");
+	}
+
+	private static @NotNull SettingsDropdownMenu<?> assertMenu(@NotNull SettingsScreen screen,
+		@NotNull @Unmodifiable List<@NotNull LoggingProfile> expected) {
+		return assertMenu(screen, loggingProfileButton(screen), expected,
+			"the mounted logging control must open the screen's menu");
+	}
+
+	private static @NotNull SettingsDropdownMenu<?> assertMenu(@NotNull SettingsScreen screen,
+		@NotNull SettingsDropdownButton<?> owner, @NotNull @Unmodifiable List<@NotNull ?> expected,
+		@NotNull String missingMenuMessage) {
+		final @Nullable SettingsDropdownMenu<?> menu = screen.dropdownMenu();
+		assertNotNull(menu, missingMenuMessage);
+		assertSame(owner, menu.owner());
 		assertEquals(expected, menu.values());
 		return menu;
 	}
 
-	private static void clickChoice(SettingsScreen screen, LoggingProfile profile) {
-		final @Nullable var menu = screen.dropdownMenu();
+	private static void clickChoice(@NotNull SettingsScreen screen, @NotNull LoggingProfile profile) {
+		clickChoice(screen, loggingProfileButton(screen), profile);
+	}
+
+	private static void clickChoice(@NotNull SettingsScreen screen, @NotNull SettingsDropdownButton<?> owner,
+		@NotNull Object value) {
+		final @Nullable SettingsDropdownMenu<?> menu = screen.dropdownMenu();
 		assertNotNull(menu);
-		assertSame(loggingProfileButton(screen), menu.owner());
-		int index = menu.values().indexOf(profile);
-		assertTrue(index >= 0, "missing candidate: " + profile);
-		// The fixture viewport fits every profile. Aim at the center of the desired visible row.
-		var bounds = menu.bounds();
+		assertSame(owner, menu.owner());
+		int index = menu.values().indexOf(value);
+		assertTrue(index >= 0, "missing candidate: " + value);
+		// The fixture viewport fits the full menu. Aim at the center of the desired visible row.
+		final @NotNull ScreenRectangle bounds = menu.bounds();
 		click(screen, bounds.left() + bounds.width() / 2.0,
 			bounds.top() + (index + 0.5) * bounds.height() / menu.values().size());
 		assertNull(screen.dropdownMenu(), "choosing a value dismisses the popup");
@@ -968,11 +1144,21 @@ class LoggingProfileScreenTest {
 		return snapshot(canEdit, profile, false, false);
 	}
 
-	private static ServerConfigSnapshot snapshot(
+	private static @NotNull ServerConfigSnapshot snapshot(
 		boolean canEdit,
-		LoggingProfile profile,
+		@NotNull LoggingProfile profile,
 		boolean previewMonitorEnabled,
 		boolean trackingMonitorEnabled
+	) {
+		return snapshot(canEdit, profile, previewMonitorEnabled, trackingMonitorEnabled, EasterEggFrequency.SELDOM);
+	}
+
+	private static @NotNull ServerConfigSnapshot snapshot(
+		boolean canEdit,
+		@NotNull LoggingProfile profile,
+		boolean previewMonitorEnabled,
+		boolean trackingMonitorEnabled,
+		@NotNull EasterEggFrequency frequency
 	) {
 		return new ServerConfigSnapshot(
 			canEdit,
@@ -985,7 +1171,8 @@ class LoggingProfileScreenTest {
 			true,
 			profile,
 			previewMonitorEnabled,
-			trackingMonitorEnabled);
+			trackingMonitorEnabled,
+			frequency);
 	}
 
 	private static ServerSettingsModel openServerDebug(
@@ -1033,13 +1220,65 @@ class LoggingProfileScreenTest {
 			ClientConfig.class, path, backupWriter, "0.5.0-pfi-beta1", writer);
 	}
 
-	private static SettingsDropdownButton<?> loggingProfileButton(SettingsScreen screen) {
-		final @Unmodifiable List<SettingsDropdownButton<?>> buttons = widgets(screen).stream()
+	private static @NotNull SettingsDropdownButton<?> loggingProfileButton(@NotNull SettingsScreen screen) {
+		return dropdownButton(screen, LoggingProfile.class, "exactly one logging header must be mounted");
+	}
+
+	private static @NotNull SettingsDropdownButton<?> easterEggButton(@NotNull SettingsScreen screen) {
+		return dropdownButton(screen, EasterEggFrequency.class, "exactly one Easter Eggs dropdown must be mounted");
+	}
+
+	private static @NotNull SettingsDropdownButton<?> dropdownButton(@NotNull SettingsScreen screen,
+		@NotNull Class<?> currentType, @NotNull String mountedMessage) {
+		final @NotNull @Unmodifiable List<@NotNull SettingsDropdownButton<?>> buttons = widgets(screen).stream()
 			.filter(SettingsDropdownButton.class::isInstance)
 			.<SettingsDropdownButton<?>>map(widget -> (SettingsDropdownButton<?>) widget)
-			.filter(button -> button.choice().current().get() instanceof LoggingProfile).toList();
-		assertEquals(1, buttons.size(), "exactly one logging header must be mounted");
+			.filter(button -> currentType.isInstance(button.choice().current().get()))
+			.toList();
+		assertEquals(1, buttons.size(), mountedMessage);
 		return buttons.getFirst();
+	}
+
+	private static @NotNull CycleButton<?> showEasterEggsToggle(@NotNull SettingsScreen screen) {
+		final @NotNull String prefix = Component.translatable("settings.pingforit.show_easter_eggs").getString() + ":";
+		final @NotNull @Unmodifiable List<@NotNull CycleButton<?>> toggles = widgets(screen).stream()
+			.filter(CycleButton.class::isInstance)
+			.<CycleButton<?>>map(widget -> (CycleButton<?>) widget)
+			.filter(button -> button.getMessage().getString().startsWith(prefix))
+			.toList();
+		assertEquals(1, toggles.size(), "exactly one Show Easter Eggs toggle must be mounted");
+		return toggles.getFirst();
+	}
+
+	private static @NotNull SettingsDropdownMenu<?> assertEasterMenu(@NotNull SettingsScreen screen,
+		@NotNull @Unmodifiable List<@NotNull EasterEggFrequency> expected) {
+		return assertMenu(screen, easterEggButton(screen), expected,
+			"the mounted Easter Eggs control must open the screen's menu");
+	}
+
+	private static void highlightEasterChoice(@NotNull SettingsScreen screen, @NotNull SettingsDropdownMenu<?> menu,
+		@NotNull EasterEggFrequency target) {
+		int index = menu.values().indexOf(target);
+		assertTrue(index >= 0, "missing candidate: " + target);
+		int delta = index - menu.values().indexOf(menu.highlighted());
+		for (int step = 0; step < Math.abs(delta); step++) {
+			press(screen, delta > 0 ? GLFW_KEY_DOWN : GLFW_KEY_UP);
+		}
+		assertEquals(target, menu.highlighted());
+	}
+
+	private static void clickEasterChoice(@NotNull SettingsScreen screen, @NotNull EasterEggFrequency frequency) {
+		clickChoice(screen, easterEggButton(screen), frequency);
+	}
+
+	private static @NotNull String easterEggValueKey(@NotNull EasterEggFrequency frequency) {
+		return EASTER_EGG_SETTING_KEY + "." + frequency.name().replaceFirst("^_", "").toLowerCase(Locale.ROOT);
+	}
+
+	private static @NotNull String easterEggCaption(@NotNull EasterEggFrequency frequency) {
+		return Component.translatable("settings.pingforit.format.name_value",
+			Component.translatable(EASTER_EGG_SETTING_KEY),
+			Component.translatable(easterEggValueKey(frequency))).getString();
 	}
 
 	private static void assertClientCaption(@NotNull SettingsScreen screen, @NotNull LoggingProfile profile) {
@@ -1101,16 +1340,33 @@ class LoggingProfileScreenTest {
 			.flatMap(entry -> entry.children().stream()).map(AbstractWidget.class::cast).toList();
 	}
 
-	private static void withScreen(ClientConfig config, ScreenCheck check) throws Exception {
+	private static void withScreen(@NotNull ClientConfig config, @NotNull ScreenCheck check) throws Exception {
 		withScreen(() -> config, check);
 	}
 
 	private static void withScreen(
-		Supplier<ClientConfig> clientConfig,
-		ScreenCheck check
+		@NotNull Supplier<ClientConfig> clientConfig,
+		@NotNull ScreenCheck check
+	) throws Exception {
+		withScreen(clientConfig, false, check);
+	}
+
+	private static void withNativeOptionsScreen(@NotNull ClientConfig config, @NotNull ScreenCheck check)
+		throws Exception {
+		withScreen(() -> config, true, check);
+	}
+
+	private static void withScreen(
+		@NotNull Supplier<ClientConfig> clientConfig,
+		boolean nativeOptions,
+		@NotNull ScreenCheck check
 	) throws Exception {
 		var client = allocate(HeadlessMinecraft.class);
 		client.setLastInputType(InputType.KEYBOARD_ARROW);
+		if (nativeOptions) {
+			setField(Minecraft.class, client, "running", true);
+			setField(Minecraft.class, client, "options", allocate(HeadlessOptions.class));
+		}
 		setField(Minecraft.class, client, "soundManager", allocate(SilentSoundManager.class));
 		var window = allocate(Window.class);
 		setField(Window.class, window, "window", 1L);
@@ -1222,6 +1478,18 @@ class LoggingProfileScreenTest {
 		@Override
 		public void play(SoundInstance sound) {
 			// Native buttons play a UI click. No audio device is present in this fixture.
+		}
+	}
+
+	@NotNullByDefault
+	private static final class HeadlessOptions extends Options {
+		private HeadlessOptions() {
+			super(null, new File("."));
+			throw new AssertionError("allocate without the native Options lifecycle");
+		}
+
+		@Override
+		public void save() {
 		}
 	}
 

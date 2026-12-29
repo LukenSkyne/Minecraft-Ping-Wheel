@@ -9,6 +9,7 @@ import nx.pingwheel.common.domain.Target;
 import nx.pingwheel.common.marker.MarkerSnapshot;
 import nx.pingwheel.common.marker.ServerMarker;
 import nx.pingwheel.common.marker.TargetKey;
+import nx.pingwheel.common.network.MarkerPacketCodec;
 import nx.pingwheel.common.network.PresentationS2CPacket;
 import nx.pingwheel.common.presentation.PresentationCodec;
 import nx.pingwheel.common.presentation.PresentationPropertyRef;
@@ -76,6 +77,7 @@ final class InventoryInitialPayload {
 	static int bodyUpper(ServerMarker marker, String owner, PresentationPropertyRef defaultRef,
 		int grantBytes, PresentationReceiptContent content, int basicBytes) {
 		int size = 256 + 5 + basicBytes + utf(owner) + utf(marker.targetType().id()) + utf(marker.pingType().id())
+			+ MarkerPacketCodec.EASTER_EGG_BYTES
 			+ utf(defaultRef.adapterId()) + utf(defaultRef.fieldId()) + 5
 			+ grantBytes
 			+ PresentationCodec.receiptContentEncodedSize(content);

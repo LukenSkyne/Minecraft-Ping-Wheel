@@ -1639,6 +1639,13 @@ public final class ClientPingRuntime {
 		if (selector != null && selector.isPreciseBranchActive() && baselineHeld) preciseRefresh.enter(localTick);
 		else preciseRefresh.leave();
 	}
+
+	/** Prepare the shared HUD selection using the same clock that timed first receipt. */
+	public @NotNull @Unmodifiable List<@NotNull HudGroup> prepareMarkerOverlay(@NotNull WorldRenderContext frame) {
+		return MarkerOverlayState.INSTANCE.prepare(frame, markerStore, nameStore, presentation,
+			this::refreshPresentationDisplay, timeSource);
+	}
+
 	public void prepareInventoryTracking(@Nullable WorldRenderContext frame) {
 		prepareInventoryTracking(frame, null);
 	}
@@ -2547,7 +2554,8 @@ public final class ClientPingRuntime {
 			}
 			case CREATED -> {
 				if (!presentation.current(packet) || packet.markerId() == null
-					|| markerStore.isAuthoritativelyRemoved(packet.markerId())) return;
+					|| !packet.markerId().equals(packet.snapshot().id())
+					|| !markerStore.acceptsCreation(packet.snapshot())) return;
 				// The optional inventory sidecar must be installable before any
 				// presentation/name/main-marker or receipt effect. This admission is
 				// pure and credits metadata removed by the accepted create's stale
@@ -2659,7 +2667,7 @@ public final class ClientPingRuntime {
 		String ownerName = packet.ownerName();
 		if (snapshot == null || ownerName == null || markerStore.isAuthoritativelyRemoved(snapshot.id())) return;
 		boolean newlySeen = isNewMarkerReceipt(markerStore, snapshot.id());
-		@Unmodifiable List<ClientMarker> superseded = markerStore.onCreated(snapshot, localTick);
+		@NotNull @Unmodifiable List<@NotNull ClientMarker> superseded = markerStore.onCreated(snapshot, localTick, timeSource);
 		forgetRemovedMarkers(superseded);
 		boolean inventoryKnown = inventory != null && inventory.trackingKind(snapshot.id()).isPresent();
 		if (inventory != null) inventory.markerCreated(snapshot, packet.markerGrant());

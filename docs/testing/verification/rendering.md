@@ -178,6 +178,116 @@ GUI scaling. See the
 and [marker text scenarios](manual-integration.md#marker-names-and-extra-information).
 Live multiplayer display remains unverified.
 
+### Easter egg line coverage
+
+**Timing and sources.** `MarkerHudPreparationTest` measures playback from
+each marker's first acceptance using a controlled millisecond clock.
+
+- One millisecond before two cues change together, the HUD reads the clock
+  once for all sources. After a switch to a dimension with no eligible
+  sources, it makes no clock reads.
+- The prepared sources follow server order even when markers arrive in a
+  different order. They exclude a marker past its display deadline and include
+  a marker with a cue but no property rows. A `NONE` marker has no cue.
+- Refreshing the same marker ID keeps playback on schedule. When the last
+  active cue ends, ordinary rows remain.
+- `RICKROLL` starts one second after `UNDEFINED` on the same target. Both
+  sources have a cue one millisecond before `RICKROLL` ends. At eight seconds
+  of `RICKROLL` playback, only `UNDEFINED` still supplies a cue. Its second
+  message is already six seconds into its animation.
+
+`EasterEggTest` checks each built-in cue's translation key, preset, duration
+and elapsed time at its start and one millisecond before its end. Only
+`celebration` sets the fireworks flag. No built-in cue replaces ordinary rows.
+The test finds no frame before playback starts, at the script's own end or
+for `NONE`. For `RICKROLL`, it checks that no frame is present at 8000 ms
+or 9999 ms.
+
+**Text animation.** `EasterEggAnimationTest` samples cues at controlled
+times and records each change to the text prefix. It checks these cases:
+
+- A Chinese character, a letter with a combining accent, a supplementary
+  character and a joined emoji each appear in one step and disappear in
+  reverse order. The prefix includes or removes a formatting code together
+  with its character.
+- Single and double ellipsis characters and runs of three or four periods
+  each yield three ASCII periods. A separate timing check compares `a...`
+  with `v1.2`. The three dots type more slowly than ordinary characters.
+  The single period keeps the ordinary pace. Deletion intervals stay uniform.
+- A 240-character translation types faster per character than a short one.
+  The complete long text stays visible for at least half the cue.
+- Sampling earlier times or substituting text of the same length preserves
+  the cursor's on and off phases for the tested strings.
+- The static preset keeps the full text. Pop and shimmer are transparent at
+  both ends and fully opaque in the middle.
+- On an uncolored line, the first fully opaque shimmer sample puts the
+  strongest gold on the first character. Earlier samples add no color. As
+  the peak crosses the middle, the trail fades toward the left and extends
+  farther than the leading edge. The test samples until the first character
+  turns gold again, then jumps back to the middle of the first sweep and
+  checks that the same color intensities return.
+- Repeated reads of a shimmering sequence preserve explicit colors and style
+  flags, even after an interrupted read. The original sequence stays unchanged.
+
+**Row placement and color.** `CrosshairIndicatorBatchTest` records text
+transforms for each script other than `NONE`.
+
+| Case | Observation |
+| --- | --- |
+| A property row and a tracking row fill the two available slots | The cue sits above both. Turning off **Show Easter Eggs** removes the cue and leaves both rows' text transforms unchanged. |
+| Line limit of zero | The cue takes the first slot above the name without a gap. |
+| Name coloring enabled | A cue alone allows name coloring. At a line limit of zero, hidden active content still suppresses it. |
+
+In a separate case, the test supplies a replacement frame. The cue takes the
+first extra slot and hides only the property and tracking rows. The name,
+count, author, item painter calls and backplates stay unchanged. Removing the
+replacement reveals the updated property and tracking values.
+
+**Animation in the HUD.** The same recorder uses a font with different
+advances for wide and narrow characters. An older celebration competes for
+the same line. When the selected text is empty or transparent, the recorder
+receives no rocket mesh from that older source.
+
+| Case | Observation |
+| --- | --- |
+| Typing, holding and deleting text with an ellipsis | Partial strings reach the font in order. The text origin and background stay fixed. During the hold the recorder alternates between four edges around an open center beside the text and no cursor geometry. |
+| Both ends of a fade | Sampled text calls never carry alpha values from 0 to 3, which the native font would promote to opaque. The recorder sees intermediate alpha values on entry and exit. |
+| A pop compared with a static label | The text changes scale around its center even at full opacity. The background, icon and author transform stay fixed. |
+| A shimmering celebration | The recorded glyph colors show more gold on the left, then on the right. The text transform, background and untinted rocket quads stay fixed. |
+
+**Celebration rockets.** The same test suite records two cases: a nearby
+marker with item icons off and a distant one with icons on. The cases use
+different extra text scales. In both, the font measures the cue once and the
+Ping icon stays at the projected point. Only the case with item icons on calls
+the item painter.
+
+After the label background, the renderer submits one untinted `POSITION_TEX`
+mesh. Its two quads flank the text inside the scaled background at the same
+depth as the cue. Separate cases check the following outcomes:
+
+- With **Show Easter Eggs** off, the recorder receives no rocket mesh.
+- If measuring the cue fails, the renderer submits no rockets. When measurement
+  succeeds on a later frame, both rockets share one mesh and the cue row has
+  no gap below it.
+- For two overlapping celebrations, each pair keeps its marker's text depth.
+  The recorder counts one host flush.
+- If the callback throws after recording the first rocket mesh, the original
+  exception propagates. The renderer restores graphics state and pose without
+  submitting the mesh again.
+
+**Translations.** `EasterEggLocalizationTest` follows the cue boundaries in
+each script and checks every cue in all eight bundled locales. Each translation
+must be a nonblank string with no placeholders that consume arguments.
+The test compares the fallback component's
+text with the resource value after replacing `%%` with `%`. It allows extra
+keys and does not require fixed wording.
+
+The timing and resource tests neither switch languages in game nor draw text.
+The graphics recorder captures measurements, transforms and submissions. It
+cannot verify localized text on screen, rocket textures, blending, pixels or
+the live HUD. See
+[New Year Easter eggs](manual-integration.md#new-year-easter-eggs).
+
 ## Marker HUD batching and submission
 
 `CrosshairIndicatorBatchTest` records scissor calls, GUI flushes and submitted

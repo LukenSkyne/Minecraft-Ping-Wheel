@@ -33,6 +33,7 @@ The remote update surface contains these top-level fields:
 - `loggingProfile`
 - `previewMonitorEnabled`
 - `trackingMonitorEnabled`
+- `easterEggFrequency`
 
 plus `inventory` administration settings catalogued by
 [server configuration](../../config/server.md#inventory-policy-object). Each
@@ -45,8 +46,8 @@ stops. Decimal values retain the exact grid constraints owned by
 finite display/frame size scalars have no unlimited flag. Each is a single
 finite leaf selected and replaced as one value. Each Tracking partition switch
 is a separate boolean leaf, not a numeric slider or an unlimited-mode pair. The
-logging profile is one independent enum leaf, selected by its own mask bit and
-replaced as one complete value.
+logging profile and Easter egg frequency are independent enum leaves, each
+selected by its own mask bit and replaced as one complete value.
 
 `pingDistance` is explicitly outside this transaction. It is a JSON-only
 server setting catalogued by [server configuration](../../config/server.md) and
@@ -66,23 +67,19 @@ positions are numbered from zero, starting at the least significant bit:
 | 2 | `msToRegenerate` |
 | 3 | `rateLimit` |
 | 4 | `syncDuration` |
-| 5–25 | The twenty-one numeric `inventory` leaves, in their fixed [wire order](../network/protocol.md#server-configuration-routes-server-config-request-v5-server-config-update-v5-server-config-snapshot-v5). |
+| 5–25 | The twenty-one numeric `inventory` leaves, in their fixed [wire order](../network/protocol.md#server-configuration-routes-server-config-request-v6-server-config-update-v6-server-config-snapshot-v6). |
 | 26 | `budgetDelayNotificationsEnabled` |
 | 27 | `inventory.tracking.distinguishFaces` |
 | 28 | `inventory.tracking.distinguishPlayers` |
 | 29 | `loggingProfile` |
 | 30 | `previewMonitorEnabled` |
 | 31 | `trackingMonitorEnabled` |
+| 32 | `easterEggFrequency` |
 
-The complete valid mask spans bits 0 through 31 and is a nonnegative 64-bit
-selection. Bit 31 is the highest defined bit, and every bit above it is unknown.
-The complete all-fields selection is `4294967295`. The inventory-only mask
-contains exactly bits 5–25, 27 and 28. The monitoring, logging-profile and
-monitor-collection bits remain outside it. Existing numeric, monitoring,
-partition and logging-profile bits retain their meanings. Bit 6 selects both
-the pending-memory mode and its retained finite value. Bits 30 and 31 each
-select one independent server monitor collection boolean, and the complete
-fixed-shape payload still carries both values when unselected.
+The mask is a nonnegative 64-bit integer. The all-fields mask (`8589934591`)
+sets bits 0 through 32. Higher bits are unknown. The inventory-only mask
+contains exactly bits 5–25, 27 and 28. Bit 6 selects both the pending-memory
+mode and its retained finite value.
 
 The mask identifies which leaves the sender changed. It is not a partial
 snapshot. The complete fixed-shape values must remain valid even when their bit
@@ -92,7 +89,7 @@ is produced are UI planning details owned by
 [configuration UI](../../UI/settings-screen.md). Wire encoding and rejection
 of non-canonical, negative, overflowing, overlong, or unknown-bit selections
 are owned by
-[network protocol](../network/protocol.md#server-configuration-routes-server-config-request-v5-server-config-update-v5-server-config-snapshot-v5).
+[network protocol](../network/protocol.md#server-configuration-routes-server-config-request-v6-server-config-update-v6-server-config-snapshot-v6).
 
 ## Separate policy selector route
 
@@ -164,16 +161,10 @@ that returns a response.
 
 ## Merge semantics
 
-The server merges a valid update into the current authoritative snapshot. Fields
-selected by the update replace the authoritative value. Every unselected field
-is preserved from that snapshot, including every unselected inventory leaf, the
-logging profile, and both monitor collection switches, subject to the
-profile-derived relationship below. A rate-limit-only update therefore does not
-replace the channel mode, player-tracking flag, regeneration interval,
-synchronization duration, monitor switches, or any inventory administration
-value. A synchronization-duration-only update likewise leaves the other
-selected-surface fields intact. An inventory-only update leaves all top-level
-fields at their current authoritative values.
+The server starts with the current authoritative snapshot and replaces only
+the fields selected by the update. The logging profile can then affect the two
+monitor switches, as described below. `easterEggFrequency` keeps its merged
+value under every logging profile.
 
 The final logging profile and both monitor switches are selected from the
 update's selected values or the current authoritative snapshot before their

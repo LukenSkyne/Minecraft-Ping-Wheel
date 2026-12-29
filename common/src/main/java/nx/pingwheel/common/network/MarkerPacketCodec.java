@@ -12,18 +12,20 @@ import nx.pingwheel.common.domain.EntityLocator;
 import nx.pingwheel.common.domain.MarkerId;
 import nx.pingwheel.common.domain.Target;
 import nx.pingwheel.common.domain.TargetKind;
+import nx.pingwheel.common.easteregg.EasterEgg;
 import nx.pingwheel.common.marker.MarkerAnchor;
 import nx.pingwheel.common.marker.MarkerSnapshot;
 import nx.pingwheel.common.marker.TargetKey;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Centralized, symmetric wire encoding for the marker network model.
  *
-	 * <p>Every write has an exact matching read in the same order. String ids
-	 * (dimension, block registry, provider, stable target, ping/target type, enum
-	 * tags) are capped UTF and preserved verbatim; the opaque external provider
-	 * locator has its own bounded UTF cap. Enums are written by stable
-	 * {@link Enum#name()} (never ordinal) and unknown names are rejected by throwing, which lets
+ * <p>Every write has an exact matching read in the same order. String ids
+ * (dimension, block registry, provider, stable target, ping/target type, enum
+ * tags) are capped UTF and preserved verbatim; the opaque external provider
+ * locator has its own bounded UTF cap. Enums use stable names or explicit wire
+ * ids (never ordinal). Unknown values are rejected by throwing, which lets
  * {@link PacketHandler#readSafe} fall back to a corrupt packet instead of
  * accepting fabricated values.
  *
@@ -35,6 +37,7 @@ public final class MarkerPacketCodec {
 
 	public static final int MAX_ID_LENGTH = 256;
 	public static final int MAX_OWNER_NAME_LENGTH = MAX_ID_LENGTH;
+	public static final int EASTER_EGG_BYTES = Byte.BYTES;
 	public static final int MAX_EXTERNAL_PROVIDER_LOCATOR_LENGTH =
 		Target.ExternalBlockTarget.MAX_PROVIDER_LOCATOR_LENGTH;
 
@@ -330,7 +333,7 @@ public final class MarkerPacketCodec {
 
 	// --- snapshot ---
 
-	public static void writeMarkerSnapshot(FriendlyByteBuf buf, MarkerSnapshot snapshot) {
+	public static void writeMarkerSnapshot(@NotNull FriendlyByteBuf buf, @NotNull MarkerSnapshot snapshot) {
 		writeMarkerId(buf, snapshot.id());
 		buf.writeUUID(snapshot.owner());
 		writeTarget(buf, snapshot.target());
@@ -340,9 +343,10 @@ public final class MarkerPacketCodec {
 		writeMarkerAnchor(buf, snapshot.anchor());
 		buf.writeLong(snapshot.arrivalTick());
 		buf.writeLong(snapshot.expiresAtTick());
+		buf.writeByte(snapshot.easterEgg().wireId());
 	}
 
-	public static MarkerSnapshot readMarkerSnapshot(FriendlyByteBuf buf) {
+	public static @NotNull MarkerSnapshot readMarkerSnapshot(@NotNull FriendlyByteBuf buf) {
 		return new MarkerSnapshot(
 			readMarkerId(buf),
 			buf.readUUID(),
@@ -352,7 +356,8 @@ public final class MarkerPacketCodec {
 			readIdString(buf),
 			readMarkerAnchor(buf),
 			buf.readLong(),
-			buf.readLong()
+			buf.readLong(),
+			EasterEgg.fromWireId(buf.readUnsignedByte())
 		);
 	}
 }

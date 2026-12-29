@@ -32,7 +32,7 @@ owns certification, pool eligibility and transitions. Its
 owns fresh handoff checks. [Shared sources](../architecture/presentation/shared_sources.md)
 keeps generic exact-scope semantics. [Server configuration](../config/server.md#inventory-policy-object),
 [the change transaction](../architecture/config/changing-server-config.md),
-[wire grammar](../architecture/network/protocol.md#server-configuration-routes-server-config-request-v5-server-config-update-v5-server-config-snapshot-v5)
+[wire grammar](../architecture/network/protocol.md#server-configuration-routes-server-config-request-v6-server-config-update-v6-server-config-snapshot-v6)
 and [UI](../UI/settings-screen.md#server-performance-category) own their separate
 administration surfaces. [Create](../integrations/create.md#vault-inventory-provider)
 owns its provider-specific opt-in.

@@ -1,6 +1,7 @@
 package nx.pingwheel.common.config;
 
 import nx.pingwheel.common.diagnostics.LoggingProfile;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -21,7 +22,8 @@ public record ServerConfigUpdate(
 	boolean budgetDelayNotificationsEnabled,
 	@Nullable LoggingProfile loggingProfile,
 	boolean previewMonitorEnabled,
-	boolean trackingMonitorEnabled
+	boolean trackingMonitorEnabled,
+	@Nullable EasterEggFrequency easterEggFrequency
 ) {
 	public static final int DEFAULT_CHANNEL_MODE = 1;
 	public static final int PLAYER_TRACKING_ENABLED = 1 << 1;
@@ -56,6 +58,7 @@ public record ServerConfigUpdate(
 	public static final int LOGGING_PROFILE = 1 << 29;
 	public static final long PREVIEW_MONITOR_ENABLED = 1L << 30;
 	public static final long TRACKING_MONITOR_ENABLED = 1L << 31;
+	public static final long EASTER_EGG_FREQUENCY = 1L << 32;
 	public static final long ALL_FIELDS = DEFAULT_CHANNEL_MODE
 		| PLAYER_TRACKING_ENABLED
 		| MS_TO_REGENERATE
@@ -65,7 +68,8 @@ public record ServerConfigUpdate(
 		| BUDGET_DELAY_NOTIFICATIONS_ENABLED
 		| LOGGING_PROFILE
 		| PREVIEW_MONITOR_ENABLED
-		| TRACKING_MONITOR_ENABLED;
+		| TRACKING_MONITOR_ENABLED
+		| EASTER_EGG_FREQUENCY;
 
 	public ServerConfigUpdate(
 		long changedFields,
@@ -97,6 +101,7 @@ public record ServerConfigUpdate(
 		return changedFields != 0
 			&& (changedFields & ~ALL_FIELDS) == 0
 			&& defaultChannelMode != null
+			&& easterEggFrequency != null
 			&& loggingProfile != null
 			&& msToRegenerate >= 0
 			&& rateLimit >= 0
@@ -171,7 +176,28 @@ public record ServerConfigUpdate(
 		int msToRegenerate, int rateLimit, int syncDuration, @Nullable InventoryConfigValues inventory,
 		boolean budgetDelayNotificationsEnabled, @Nullable LoggingProfile loggingProfile,
 		boolean previewMonitorEnabled, boolean trackingMonitorEnabled) {
-		var update = new ServerConfigUpdate(
+		return validated(changedFields, defaultChannelMode, playerTrackingEnabled, msToRegenerate,
+			rateLimit, syncDuration, inventory, budgetDelayNotificationsEnabled, loggingProfile,
+			previewMonitorEnabled, trackingMonitorEnabled, ConfigDefaults.Server.EASTER_EGG_FREQUENCY);
+	}
+
+	/** Source compatibility only; wire updates always carry the frequency. */
+	public ServerConfigUpdate(
+		long changedFields, @Nullable ChannelMode defaultChannelMode, boolean playerTrackingEnabled,
+		int msToRegenerate, int rateLimit, int syncDuration, @Nullable InventoryConfigValues inventory,
+		boolean budgetDelayNotificationsEnabled, @Nullable LoggingProfile loggingProfile,
+		boolean previewMonitorEnabled, boolean trackingMonitorEnabled) {
+		this(changedFields, defaultChannelMode, playerTrackingEnabled, msToRegenerate, rateLimit,
+			syncDuration, inventory, budgetDelayNotificationsEnabled, loggingProfile,
+			previewMonitorEnabled, trackingMonitorEnabled, ConfigDefaults.Server.EASTER_EGG_FREQUENCY);
+	}
+
+	public static @NotNull Optional<@NotNull ServerConfigUpdate> validated(
+		long changedFields, @Nullable ChannelMode defaultChannelMode, boolean playerTrackingEnabled,
+		int msToRegenerate, int rateLimit, int syncDuration, @Nullable InventoryConfigValues inventory,
+		boolean budgetDelayNotificationsEnabled, @Nullable LoggingProfile loggingProfile,
+		boolean previewMonitorEnabled, boolean trackingMonitorEnabled, @Nullable EasterEggFrequency easterEggFrequency) {
+		@NotNull ServerConfigUpdate update = new ServerConfigUpdate(
 			changedFields,
 			defaultChannelMode,
 			playerTrackingEnabled,
@@ -182,7 +208,8 @@ public record ServerConfigUpdate(
 			budgetDelayNotificationsEnabled,
 			loggingProfile,
 			previewMonitorEnabled,
-			trackingMonitorEnabled);
+			trackingMonitorEnabled,
+			easterEggFrequency);
 		return update.isValid() ? Optional.of(update) : Optional.empty();
 	}
 
@@ -235,6 +262,7 @@ public record ServerConfigUpdate(
 				? budgetDelayNotificationsEnabled : current.budgetDelayNotificationsEnabled(),
 			mergedProfile,
 			mergedProfile == LoggingProfile.DEBUG && mergedPreview,
-			mergedProfile == LoggingProfile.DEBUG && mergedTracking));
+			mergedProfile == LoggingProfile.DEBUG && mergedTracking,
+			(changedFields & EASTER_EGG_FREQUENCY) != 0 ? easterEggFrequency : current.easterEggFrequency()));
 	}
 }
